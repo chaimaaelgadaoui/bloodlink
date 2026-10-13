@@ -76,20 +76,7 @@ git push -u origin feature/SCRUM-XX-description-courte
 # puis ouvrir une Pull Request vers main
 ```
 
----
 
-## 👥 Équipe
-
-> Chaque membre ajoute sa ligne via **sa première Pull Request** (critère d'acceptation de SCRUM-47).
-
-| Membre | Rôle | GitHub |
-|---|---|---|
-| Kaoutar EL KISSANY | Base, sécurité & donneurs | @... |
-| | | |
-| | | |
-| | | |
-
----
 
 ## 📋 Gestion de projet
 
