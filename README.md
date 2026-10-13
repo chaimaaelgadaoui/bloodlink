@@ -1,0 +1,96 @@
+# 🩸 BloodLink
+
+Plateforme de mise en relation entre centres de transfusion et donneurs de sang, basée sur une architecture **microservices** (Spring Boot / Spring Cloud) et une communication événementielle (**Kafka**).
+
+Quand un centre manque d'un groupe sanguin, il crée une **demande urgente** : le système trouve les donneurs compatibles, éligibles et proches, les notifie, suit leurs réponses, valide le don, met à jour le stock et crédite des points de fidélité.
+
+---
+
+## 🏗️ Architecture
+
+| Dossier | Rôle | Port (dev) |
+|---|---|---|
+| `config-server` | Configuration centralisée (Spring Cloud Config) | 8888 |
+| `eureka-server` | Annuaire des services (Service Discovery) | 8761 |
+| `api-gateway` | Point d'entrée unique, routage, JWT, rate limiting | 8080 |
+| `donor-service` | Donneurs, profil, éligibilité, documents | 8081 |
+| `request-service` | Demandes urgentes, réponses des donneurs, dons | 8082 |
+| `matching-service` | Compatibilité sanguine, distance, sélection des donneurs | 8083 |
+| `center-service` | Centres, stock de sang, seuils d'alerte | 8084 |
+| `notification-service` | Emails / SMS simulés | 8085 |
+| `loyalty-service` | Points, niveaux, récompenses | 8086 |
+| `frontend` | Interface web (Angular ou React — à décider) | 4200 / 5173 |
+| `infra` | docker-compose, Prometheus, Grafana, scripts | — |
+| `docs` | Diagrammes, maquettes, rapports | — |
+
+**Événements Kafka :** `demande-creee` → `donneurs-trouves` → `don-valide`
+
+---
+
+## ✅ Prérequis
+
+- **Java 21** (`java -version`)
+- **Maven 3.9+** (ou le wrapper `./mvnw` de chaque service)
+- **Docker** + Docker Compose
+- **Node.js 20+** (frontend)
+- **Git**
+
+---
+
+## 🚀 Lancer le projet
+
+```bash
+# 1. Cloner
+git clone <URL_DU_DEPOT>
+cd bloodlink
+
+# 2. Infrastructure (PostgreSQL, Kafka…) — disponible à partir du sprint 1
+docker compose -f infra/docker-compose.yml up -d
+
+# 3. Démarrer les services dans cet ordre
+#    config-server → eureka-server → api-gateway → autres services
+cd config-server && ./mvnw spring-boot:run
+
+# 4. Frontend
+cd frontend && npm install && npm start
+```
+
+- Tableau Eureka : http://localhost:8761
+- API via la gateway : http://localhost:8080/api/...
+
+> ℹ️ Cette section sera complétée au fur et à mesure (sprint 4 : une seule commande `docker compose up`).
+
+---
+
+## 🤝 Contribuer
+
+Avant de coder, lis **[CONTRIBUTING.md](CONTRIBUTING.md)** : branches `feature/*`, Pull Request obligatoire, format des commits.
+
+En bref :
+```bash
+git checkout main && git pull
+git checkout -b feature/SCRUM-XX-description-courte
+# ... travail ...
+git commit -m "feat(donor): ajouter l'entité Donneur [SCRUM-XX]"
+git push -u origin feature/SCRUM-XX-description-courte
+# puis ouvrir une Pull Request vers main
+```
+
+---
+
+## 👥 Équipe
+
+> Chaque membre ajoute sa ligne via **sa première Pull Request** (critère d'acceptation de SCRUM-47).
+
+| Membre | Rôle | GitHub |
+|---|---|---|
+| Kaoutar EL KISSANY | Base, sécurité & donneurs | @... |
+| | | |
+| | | |
+| | | |
+
+---
+
+## 📋 Gestion de projet
+
+Backlog et sprints sur **Jira** (projet SCRUM). Mettre la clé du ticket (ex. `SCRUM-47`) dans le nom de branche, les commits et le titre de PR : Jira les relie automatiquement au ticket.
