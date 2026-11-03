@@ -8,6 +8,8 @@ spring:
       auto-offset-reset: earliest
   cloud:
     openfeign:
+      circuitbreaker:
+        enabled: true
       client:
         config:
           default:
