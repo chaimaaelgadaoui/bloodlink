@@ -41,6 +41,8 @@ public class DemandeDon {
     @Column(nullable = false, updatable = false)
     private LocalDateTime dateCreation;
 
+    private LocalDateTime dateExpiration;
+
     @PrePersist
     void onCreate() {
         if (dateCreation == null) dateCreation = LocalDateTime.now();
