@@ -8,5 +8,5 @@ import java.util.List;
 
 public interface DemandeDonRepository extends JpaRepository<DemandeDon, Long> {
     List<DemandeDon> findByStatut(StatutDemande statut);
-    List<DemandeDon> findByCentreId(Long centreId);
+    List<DemandeDon> findByCentreIdOrderByDateCreationDesc(Long centreId);
 }
