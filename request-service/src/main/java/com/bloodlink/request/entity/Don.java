@@ -31,6 +31,11 @@ public class Don {
 
     private LocalDateTime dateDon;
 
+    /** Agent du centre qui a validé le don. */
+    private String validePar;
+
+    private LocalDateTime dateValidation;
+
     @PrePersist
     void onCreate() {
         if (statut == null) statut = StatutDon.PLANIFIE;

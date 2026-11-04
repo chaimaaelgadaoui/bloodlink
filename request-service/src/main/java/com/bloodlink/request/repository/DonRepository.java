@@ -8,5 +8,6 @@ import java.util.List;
 
 public interface DonRepository extends JpaRepository<Don, Long> {
     List<Don> findByDemandeId(Long demandeId);
+    List<Don> findByDemandeIdAndStatut(Long demandeId, StatutDon statut);
     List<Don> findByDonneurIdAndStatut(Long donneurId, StatutDon statut);
 }
