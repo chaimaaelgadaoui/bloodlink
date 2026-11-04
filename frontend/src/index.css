@@ -1,0 +1,40 @@
+:root {
+  --color-primary: #c0392b;
+  --color-primary-dark: #922b21;
+  --color-bg: #fdf6f5;
+  --color-text: #2c2c2c;
+  --color-white: #ffffff;
+  --radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+nav {
+  background: var(--color-primary);
+  padding: 1rem 2rem;
+  color: var(--color-white);
+}
+
+nav a {
+  color: var(--color-white);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+h1 {
+  color: var(--color-primary-dark);
+  padding: 1rem 2rem;
+}
