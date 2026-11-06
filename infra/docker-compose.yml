@@ -108,10 +108,60 @@ services:
       - notification-net
     restart: unless-stopped
 
+  # ---- loyalty-service (SCRUM-56) : démarré uniquement avec --profile loyalty ----
+  loyalty-postgres:
+    image: postgres:16
+    container_name: loyalty-postgres
+    profiles: ["loyalty"]
+    environment:
+      POSTGRES_DB: ${LOYALTY_DB_NAME:-loyalty_db}
+      POSTGRES_USER: ${LOYALTY_DB_USERNAME:-loyalty_user}
+      POSTGRES_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${LOYALTY_DB_HOST_PORT:-5434}:5432"
+    volumes:
+      - loyalty-postgres-data:/var/lib/postgresql/data
+    networks:
+      - loyalty-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  loyalty-service:
+    build:
+      context: ../loyalty-service
+    image: bloodlink/loyalty-service:dev
+    container_name: loyalty-service
+    profiles: ["loyalty"]
+    depends_on:
+      loyalty-postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://loyalty-postgres:5432/${LOYALTY_DB_NAME:-loyalty_db}
+      DB_USERNAME: ${LOYALTY_DB_USERNAME:-loyalty_user}
+      DB_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+      # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${LOYALTY_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+    ports:
+      - "8086:8086"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - loyalty-net
+    restart: unless-stopped
+
 networks:
   notification-net:
     name: bloodlink-notification-net
+  loyalty-net:
+    name: bloodlink-loyalty-net
 
 volumes:
   postgres-data:
   notification-postgres-data:
+  loyalty-postgres-data:

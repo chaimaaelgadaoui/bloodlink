@@ -64,4 +64,20 @@ docker exec bloodlink-postgres psql -U bloodlink -d loyalty_db -c '\dt'
 
 ## Docker
 
-L'intégration Docker (Dockerfile, PostgreSQL dédié, profil Compose) fait l'objet d'une étape séparée.
+Profil Compose `loyalty` : deux conteneurs, `loyalty-service` (Spring Boot, image multi-stage JDK 21 → JRE 21, port 8086) et `loyalty-postgres` (PostgreSQL 16 dédié, base `loyalty_db`, utilisateur `loyalty_user`, volume nommé `loyalty-postgres-data`, réseau `bloodlink-loyalty-net`, healthcheck `pg_isready`). Le profil n'affecte pas le reste de la stack ni le profil `notification`.
+
+```bash
+cd infra
+cp .env.example .env                # puis renseigner LOYALTY_DB_PASSWORD (fichier ignoré par Git)
+# ou, pour une saisie masquée du mot de passe, dans PowerShell : .set-loyalty-password.ps1
+docker compose --profile loyalty up -d --build
+docker compose --profile loyalty ps
+docker compose --profile loyalty logs -f loyalty-service
+# arrêt des seuls conteneurs loyalty (le volume est conservé) :
+docker compose --profile loyalty stop loyalty-service loyalty-postgres
+```
+
+Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le conteneur s'y enregistre via `host.docker.internal`.
+Le mot de passe de `loyalty-postgres` n'est lu qu'à la première création du volume.
+
+**Attention :** ne lancez pas `docker compose --profile loyalty down` : cette commande arrête et supprime aussi `bloodlink-postgres`, Kafka et Kafka UI. Ne jamais ajouter `-v` (supprime les volumes).
