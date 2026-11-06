@@ -1,0 +1,50 @@
+package com.bloodlink.loyalty;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/** Critère d'acceptation SCRUM-56 : les 4 tables sont créées au démarrage. */
+@SpringBootTest
+class SchemaCreationTest {
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Test
+    void lesQuatreTablesSontCreees() throws Exception {
+        Set<String> tables = new HashSet<>();
+        try (Connection c = dataSource.getConnection();
+             ResultSet rs = c.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
+            while (rs.next()) {
+                tables.add(rs.getString("TABLE_NAME").toLowerCase());
+            }
+        }
+        assertEquals(Set.of("points_donneur", "partenaire", "recompense", "echange_recompense"), tables);
+    }
+
+    @Test
+    void lesClesEtrangeresAttenduesExistentEtAucuneVersDonneur() throws Exception {
+        Set<String> fks = new HashSet<>();
+        try (Connection c = dataSource.getConnection()) {
+            for (String table : new String[]{"POINTS_DONNEUR", "PARTENAIRE", "RECOMPENSE", "ECHANGE_RECOMPENSE"}) {
+                try (ResultSet rs = c.getMetaData().getImportedKeys(null, null, table)) {
+                    while (rs.next()) {
+                        fks.add(rs.getString("FKTABLE_NAME").toLowerCase() + "." + rs.getString("FKCOLUMN_NAME").toLowerCase()
+                                + "->" + rs.getString("PKTABLE_NAME").toLowerCase());
+                    }
+                }
+            }
+        }
+        // seulement les liens internes ; donneur_id n'a pas de clé étrangère
+        assertEquals(Set.of("recompense.partenaire_id->partenaire", "echange_recompense.recompense_id->recompense"), fks);
+    }
+}
