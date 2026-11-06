@@ -35,3 +35,17 @@ Le service doit apparaître dans http://localhost:8761.
 ## Tests
 
 `./mvnw test` : base H2 en mémoire et Eureka désactivé (`src/test/resources/application.yaml`), sans PostgreSQL ni Docker.
+## Docker (profil Compose `notification`)
+
+Deux conteneurs : `notification-service` (Spring Boot, image multi-stage JDK 21 → JRE 21) et `notification-postgres` (PostgreSQL 16 dédié, volume `notification-postgres-data`). Le profil n'affecte pas le reste de la stack.
+
+```bash
+cd infra
+cp .env.example .env            # puis renseigner NOTIFICATION_DB_PASSWORD (fichier ignoré par Git)
+docker compose --profile notification up -d --build
+docker compose --profile notification ps
+docker compose --profile notification logs -f notification-service
+docker compose --profile notification down        # conserve le volume (ajouter -v pour le supprimer)
+```
+
+Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le conteneur s'y enregistre via `host.docker.internal`.
