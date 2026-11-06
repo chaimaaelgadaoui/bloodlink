@@ -61,5 +61,57 @@ services:
       kafka:
         condition: service_healthy
 
+  # ---- notification-service (SCRUM-55) : démarré uniquement avec --profile notification ----
+  notification-postgres:
+    image: postgres:16
+    container_name: notification-postgres
+    profiles: ["notification"]
+    environment:
+      POSTGRES_DB: ${NOTIFICATION_DB_NAME:-notification_db}
+      POSTGRES_USER: ${NOTIFICATION_DB_USERNAME:-notification_user}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${NOTIFICATION_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - notification-postgres-data:/var/lib/postgresql/data
+    networks:
+      - notification-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: ../notification-service
+    image: bloodlink/notification-service:dev
+    container_name: notification-service
+    profiles: ["notification"]
+    depends_on:
+      notification-postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://notification-postgres:5432/${NOTIFICATION_DB_NAME:-notification_db}
+      DB_USERNAME: ${NOTIFICATION_DB_USERNAME:-notification_user}
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${NOTIFICATION_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+    ports:
+      - "8085:8085"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - notification-net
+    restart: unless-stopped
+
+networks:
+  notification-net:
+    name: bloodlink-notification-net
+
 volumes:
   postgres-data:
+  notification-postgres-data:
