@@ -1,8 +1,10 @@
 package com.bloodlink.donor.controller;
 
+import com.bloodlink.donor.dto.DonResponse;
 import com.bloodlink.donor.dto.EligibiliteResponse;
 import com.bloodlink.donor.dto.ProfilRequest;
 import com.bloodlink.donor.dto.ProfilResponse;
+import com.bloodlink.donor.service.HistoriqueService;
 import com.bloodlink.donor.service.ProfilService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,8 +16,10 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
- * Profil du donneur connecte [SCRUM-62].
+ * Profil du donneur connecte [SCRUM-62], eligibilite [SCRUM-72] et historique des dons [SCRUM-73].
  * Pas d'id dans l'URL : l'identite vient des en-tetes poses par la gateway,
  * donc un donneur ne voit et ne modifie que SON profil.
  */
@@ -27,9 +31,11 @@ public class ProfilController {
     public static final String HEADER_USER_ROLE = "X-User-Role";
 
     private final ProfilService profilService;
+    private final HistoriqueService historiqueService;
 
-    public ProfilController(ProfilService profilService) {
+    public ProfilController(ProfilService profilService, HistoriqueService historiqueService) {
         this.profilService = profilService;
+        this.historiqueService = historiqueService;
     }
 
     /** Consulter mon profil : 200, ou 401 / 403 / 404. */
@@ -60,5 +66,15 @@ public class ProfilController {
             @RequestHeader(value = HEADER_USER_ROLE, required = false) String role) {
         Long utilisateurId = profilService.verifierDonneur(userId, role);
         return EligibiliteResponse.from(profilService.consulterEligibilite(utilisateurId));
+    }
+
+    /** Mon historique de dons, du plus recent au plus ancien : 200, ou 401 / 403 / 404 [SCRUM-73]. */
+    @GetMapping("/donations")
+    public List<DonResponse> donations(
+            @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
+            @RequestHeader(value = HEADER_USER_ROLE, required = false) String role) {
+        Long utilisateurId = profilService.verifierDonneur(userId, role);
+        ProfilResponse profil = profilService.consulter(utilisateurId);
+        return historiqueService.dons(profil.id());
     }
 }

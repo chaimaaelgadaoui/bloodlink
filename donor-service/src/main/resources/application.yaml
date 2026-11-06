@@ -3,3 +3,9 @@ spring:
     name: donor-service
   config:
     import: optional:configserver:http://localhost:8888
+  # Kafka : lecture des evenements don-valide (request-service) [SCRUM-73]
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: donor-service
+      auto-offset-reset: earliest
