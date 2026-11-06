@@ -1,5 +1,6 @@
 package com.bloodlink.donor.controller;
 
+import com.bloodlink.donor.dto.EligibiliteResponse;
 import com.bloodlink.donor.dto.ProfilRequest;
 import com.bloodlink.donor.dto.ProfilResponse;
 import com.bloodlink.donor.service.ProfilService;
@@ -50,5 +51,14 @@ public class ProfilController {
         ProfilService.Resultat resultat = profilService.enregistrer(utilisateurId, request);
         HttpStatus status = resultat.cree() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status).body(resultat.profil());
+    }
+
+    /** Mon eligibilite, calculee a la date du jour : 200, ou 401 / 403 / 404 [SCRUM-72]. */
+    @GetMapping("/eligibility")
+    public EligibiliteResponse eligibilite(
+            @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
+            @RequestHeader(value = HEADER_USER_ROLE, required = false) String role) {
+        Long utilisateurId = profilService.verifierDonneur(userId, role);
+        return EligibiliteResponse.from(profilService.consulterEligibilite(utilisateurId));
     }
 }
