@@ -12,7 +12,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Critère d'acceptation SCRUM-56 : les 4 tables sont créées au démarrage. */
+/** Critère d'acceptation SCRUM-56 : les tables des 4 entités sont créées au démarrage (+ don_credite, SCRUM-81). */
 @SpringBootTest
 class SchemaCreationTest {
 
@@ -20,7 +20,7 @@ class SchemaCreationTest {
     private DataSource dataSource;
 
     @Test
-    void lesQuatreTablesSontCreees() throws Exception {
+    void lesTablesSontCreees() throws Exception {
         Set<String> tables = new HashSet<>();
         try (Connection c = dataSource.getConnection();
              ResultSet rs = c.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
@@ -28,7 +28,7 @@ class SchemaCreationTest {
                 tables.add(rs.getString("TABLE_NAME").toLowerCase());
             }
         }
-        assertEquals(Set.of("points_donneur", "partenaire", "recompense", "echange_recompense"), tables);
+        assertEquals(Set.of("points_donneur", "partenaire", "recompense", "echange_recompense", "don_credite"), tables);
     }
 
     @Test

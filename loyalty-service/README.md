@@ -1,8 +1,8 @@
 # loyalty-service
 
 Socle du service BloodLink dédié à la fidélité des donneurs : points, récompenses, partenaires et échanges.
-Pour l'instant : projet Spring Boot, enregistrement dans Eureka et les 4 entités JPA avec leurs repositories.
-Aucun endpoint, ni consommation Kafka (`don-valide`), ni calcul de points ou de niveaux (autres tickets).
+Il consomme l'événement Kafka `don-valide` pour **créditer des points** à chaque don validé et gérer les **niveaux Bronze / Argent / Or** (SCRUM-81), et porte les 4 entités JPA de fidélité avec leurs repositories.
+Aucun endpoint HTTP pour l'instant (API de lecture et échanges de récompenses : SCRUM-82).
 
 - **Port :** 8086
 - **Base :** PostgreSQL `loyalty_db`
@@ -15,12 +15,12 @@ Conforme à `docs/diagrammes/02-diagramme-classes.md`. Les liens vers le donor-s
 
 | Entité | Table | Attributs | Relations |
 |---|---|---|---|
-| `PointsDonneur` | `points_donneur` | `id`, `donneurId` (unique), `pointsActuels`, `niveau`, `nombreDonsTotal` | `donneurId` → donneur (sans FK) |
+| `PointsDonneur` | `points_donneur` | `id`, `donneurId` (unique), `pointsActuels` (solde dépensable), `pointsCumules` (total gagné, jamais diminué), `niveau` (`BRONZE` / `ARGENT` / `OR`), `nombreDonsTotal` | `donneurId` → donneur (sans FK) |
 | `Partenaire` | `partenaire` | `id`, `nom`, `type`, `adresse` | 1 partenaire → * récompenses |
 | `Recompense` | `recompense` | `id`, `nom`, `description`, `coutPoints`, `type`, `stockDisponible` | `@ManyToOne` obligatoire vers `Partenaire` (`partenaire_id`) |
 | `EchangeRecompense` | `echange_recompense` | `id`, `donneurId`, `dateEchange`, `statut`, `codeUtilisation` | `@ManyToOne` obligatoire vers `Recompense` (`recompense_id`) ; `donneurId` sans FK |
 
-`niveau`, `type` et `statut` sont des chaînes libres : aucune règle métier n'est encore imposée.
+`type` et `statut` (récompenses, échanges) sont des chaînes libres. Une 5e table, `don_credite`, garde la trace des dons déjà crédités (voir ci-dessous).
 Les repositories étendent `JpaRepository` ; quatre méthodes dérivées simples sont ajoutées :
 `PointsDonneurRepository.findByDonneurId`, `RecompenseRepository.findByPartenaireId`, `EchangeRecompenseRepository.findByDonneurId`.
 
@@ -37,9 +37,38 @@ export DB_PASSWORD='...'                                       # obligatoire
 Hibernate utilise `ddl-auto: update` (développement) : les 4 tables sont créées au démarrage.
 `eureka.client.service-url.defaultZone` vaut `http://localhost:8761/eureka/`.
 
+## Points et niveaux après un don validé (SCRUM-81)
+
+Le service consomme le topic **`don-valide`** (producteur : request-service, format dans `docs/kafka-events.md`, `group-id: loyalty-service`) :
+
+```json
+{"eventId":"uuid","donId":108,"demandeId":42,"donneurId":17,"centreId":3,"groupeSanguin":"O_NEGATIF","quantite":1,"dateDon":"2026-10-14T15:40:00"}
+```
+
+- **Points** : `loyalty.points-par-don` (100 par défaut) par don validé, quelle que soit la `quantite`.
+- **Niveaux**, calculés sur les **points cumulés** (`pointsCumules`), seuils inclusifs et configurables :
+
+  | Niveau | Points cumulés (défaut) | Dons (à 100 points) |
+  |---|---|---|
+  | `BRONZE` | moins de 500 | 0 à 4 |
+  | `ARGENT` | 500 à 1499 (`loyalty.niveaux.argent-seuil`) | 5 à 14 |
+  | `OR` | 1500 et plus (`loyalty.niveaux.or-seuil`) | 15 et plus |
+
+  Variables d'environnement : `LOYALTY_POINTS_PAR_DON`, `LOYALTY_SEUIL_ARGENT`, `LOYALTY_SEUIL_OR`. Une configuration incohérente (`argent-seuil` ≥ `or-seuil`, valeurs < 1) empêche le démarrage.
+- **Le niveau ne baisse jamais** : il dépend de `pointsCumules`, qui n'est jamais diminué. Un échange de récompense (SCRUM-82) diminuera seulement `pointsActuels` (le solde dépensable).
+- **Premier don** : la ligne `PointsDonneur` est créée (BRONZE). Le service ne vérifie pas que le donneur existe (il n'accède pas à la base du donor-service) et fait confiance à l'événement.
+- **`donneurId` = id du PROFIL donneur** (`Donneur.id` du donor-service), le même que dans les événements Kafka. Ce n'est **pas** l'id du compte d'authentification (`X-User-Id`).
+- **Anti-doublon sur `donId`** (le producteur génère un nouvel `eventId` à chaque publication) : la table `don_credite` (`donId` unique, `eventId` conservé pour la trace) est écrite dans la **même transaction** que le crédit. Un événement reçu deux fois, ou un même don republié avec un autre `eventId`, ne crédite qu'une fois.
+- **Accès concurrents** : la ligne est créée par `INSERT ... ON CONFLICT (donneur_id) DO NOTHING`, puis relue avec un verrou (`SELECT ... FOR UPDATE`) : deux dons du même donneur se traitent l'un après l'autre, sans perte de points. Ces requêtes sont propres à PostgreSQL.
+- **Événement invalide** (`donId` ou `donneurId` manquant, JSON illisible) : avertissement dans les logs, puis abandon sans relance.
+
+### Pour SCRUM-82 : correspondance compte → profil donneur
+
+Les points sont rangés par `donneurId` (id du **profil**). Or, derrière la gateway, l'utilisateur connecté n'est identifié que par `X-User-Id`, l'id du **compte** d'authentification. Le loyalty-service ne peut pas passer de l'un à l'autre sans interroger le donor-service (la base du donor-service lui est interdite). Aucune API de lecture n'est donc exposée dans ce ticket : SCRUM-82 devra choisir comment obtenir l'id du profil (appel au donor-service, ou autre mécanisme).
+
 ## Lancer
 
-Prérequis : PostgreSQL avec la base `loyalty_db` (créée par `infra/init-db.sql`) et `eureka-server` démarré (8761).
+Prérequis : PostgreSQL avec la base `loyalty_db` (créée par `infra/init-db.sql`), Kafka (`localhost:9092`, topic `don-valide` créé par `infra/`) et `eureka-server` démarré (8761).
 
 ```bash
 cd loyalty-service
@@ -50,11 +79,15 @@ Le service doit apparaître dans http://localhost:8761 et `http://localhost:8086
 
 ## Tests
 
-`./mvnw test` : base H2 en mémoire et Eureka désactivé (`src/test/resources/application.yaml`), sans PostgreSQL ni Docker.
+`./mvnw test` : base H2 en mémoire, Eureka et listener Kafka désactivés (`src/test/resources/application.yaml`). **Docker est nécessaire** pour `DonValideKafkaIntegrationTest` (PostgreSQL via Testcontainers) ; les autres tests n'en ont pas besoin.
 
 - `LoyaltyServiceApplicationTests` : le contexte Spring démarre.
-- `SchemaCreationTest` : les 4 tables sont créées ; seules les clés étrangères internes existent (aucune vers un donneur).
+- `SchemaCreationTest` : les tables sont créées (4 entités + `don_credite`) ; seules les clés étrangères internes existent (aucune vers un donneur).
 - `RepositoryPersistenceTest` : enregistrement et relecture des 4 entités, unicité de `donneurId`, relations Partenaire → Recompense et Recompense → EchangeRecompense, refus d'une récompense sans partenaire et d'un échange sans récompense.
+
+- `NiveauCalculateurTest` : passage de niveau exactement aux seuils (499 / 500 / 1499 / 1500), seuils configurables, configuration incohérente refusée.
+- `PointsServiceTest` (unitaires) et `DonValideConsumerTest` : crédit, 5e et 15e don, solde dépensé sans baisse de niveau, doublon, événement invalide, JSON illisible.
+- `DonValideKafkaIntegrationTest` (Kafka embarqué + PostgreSQL réel) : points +100 après un don, BRONZE → ARGENT au 5e don et ARGENT → OR au 15e, doublons (rejeu, autre `eventId`, plusieurs threads), 20 dons simultanés du même donneur, plusieurs donneurs en parallèle.
 
 La création réelle des tables sur PostgreSQL et l'enregistrement Eureka se vérifient en lançant le service (voir ci-dessus) :
 
@@ -77,7 +110,7 @@ docker compose --profile loyalty logs -f loyalty-service
 docker compose --profile loyalty stop loyalty-service loyalty-postgres
 ```
 
-Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le conteneur s'y enregistre via `host.docker.internal`.
+Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le conteneur s'y enregistre via `host.docker.internal`. Le conteneur rejoint aussi le réseau Compose par défaut pour joindre Kafka (`kafka:29092`) et attend que Kafka soit sain ; les points par don et les seuils se règlent par `LOYALTY_POINTS_PAR_DON`, `LOYALTY_SEUIL_ARGENT`, `LOYALTY_SEUIL_OR` (voir `infra/.env.example`).
 Le mot de passe de `loyalty-postgres` n'est lu qu'à la première création du volume.
 
 **Attention :** ne lancez pas `docker compose --profile loyalty down` : cette commande arrête et supprime aussi `bloodlink-postgres`, Kafka et Kafka UI. Ne jamais ajouter `-v` (supprime les volumes).
