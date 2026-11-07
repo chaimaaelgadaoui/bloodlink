@@ -58,6 +58,7 @@ La première exécution peut télécharger les dépendances Maven, l'image Postg
 Tests de l'API (SCRUM-66) :
 
 - `CentreServiceTest` : tests unitaires Mockito (création, modification, 401, 403, 404).
+- `StockDonServiceTest` (unitaires), `DonValideConsumerTest` et `DonValideKafkaIntegrationTest` (Kafka embarqué + PostgreSQL temporaire) : stock +1, création du groupe avec seuil 0, doublons (même événement, même don avec un autre `eventId`, plusieurs threads), centre inconnu, 20 dons simultanés.
 - `StockServiceTest` (unitaires) et `StockApiIntegrationTest` (MockMvc, PostgreSQL temporaire) : statut d'alerte, un groupe sous son seuil apparaît dans `/alertes`, isolation entre centres, 400/401/403/404.
 - `CentreApiIntegrationTest` : `@SpringBootTest` + MockMvc sur un PostgreSQL temporaire (201/200, isolation entre centres, 400 sur latitude/longitude/champs vides, 401, 403, 404). Eureka est désactivé pour ces tests.
 
@@ -120,7 +121,7 @@ Routes sous `/api/stocks/me/**` (route gateway `/api/stocks/**` déjà existante
 - **Statut « en alerte »** : `enAlerte = quantitePoches < seuilAlerte`. Il est calculé à la lecture, jamais stocké : un stock exactement égal au seuil n'est pas en alerte.
 - `GET /api/stocks/me` ne renvoie que les groupes déjà saisis, triés dans l'ordre de l'enum.
 - Il faut d'abord avoir créé la fiche du centre (`PUT /api/centers/me`), sinon `404`.
-- Pas de `DELETE` ni de lecture du stock d'un autre centre dans ce ticket. Aucun événement Kafka : la mise à jour automatique du stock par `DonValide` est prévue ailleurs.
+- Pas de `DELETE` ni de lecture du stock d'un autre centre dans ce ticket. La mise à jour automatique du stock par l'événement `don-valide` est décrite plus bas (SCRUM-80).
 
 Exemple :
 
@@ -129,9 +130,26 @@ curl -i -X PUT http://localhost:8084/api/stocks/me/O_NEGATIF -H 'Content-Type: a
 curl -i http://localhost:8084/api/stocks/me/alertes -H 'X-User-Id: 1' -H 'X-User-Role: CENTRE'
 ```
 
+## Mise à jour du stock après un don validé (SCRUM-80)
+
+Le service consomme le topic Kafka **`don-valide`** (producteur : request-service, format dans `docs/kafka-events.md`, `group-id: center-service`) et ajoute la poche au stock du bon groupe : **le stock augmente de `quantite` (1) après chaque don validé**.
+
+```json
+{"eventId":"uuid","donId":108,"demandeId":42,"donneurId":17,"centreId":3,"groupeSanguin":"O_NEGATIF","quantite":1,"dateDon":"2026-10-14T15:40:00"}
+```
+
+- ⚠️ **`centreId` = `Centre.id` du center-service** (l'`id` renvoyé par `GET /api/centers/me`), pas l'id du compte (`X-User-Id` / `utilisateurId`). Le request-service reprend le `centreId` envoyé à la création de la demande : le client doit donc fournir cet id. Un autre id ne correspondra à aucun centre (voir « centre inconnu »).
+- **Stock du groupe absent** : la ligne est créée avec `quantitePoches = quantite` et `seuilAlerte = 0` (le groupe n'est donc pas « en alerte » tant que le centre n'a pas réglé son seuil avec `PUT /api/stocks/me/{groupe}`). **Stock existant** : la quantité est augmentée, le seuil n'est pas modifié.
+- **Centre inconnu** : avertissement dans le journal avec `donId` et `centreId` (aucune donnée personnelle), puis abandon, sans relance et sans file d'erreurs. Même traitement pour un groupe sanguin invalide, une quantité absente, ≤ 0 ou > 100000, ou un JSON illisible.
+- **Anti-doublon sur `donId`** (la clé métier : le producteur génère un nouvel `eventId` à chaque publication) : la table `don_comptabilise` (`donId` unique, `eventId` conservé pour la trace) est écrite **dans la même transaction** que l'ajout au stock. Un événement reçu deux fois, ou un même don republié avec un autre `eventId`, n'ajoute qu'une seule poche.
+- **Accès concurrents** : l'ajout est une seule instruction SQL atomique (`INSERT ... ON CONFLICT (centre_id, groupe_sanguin) DO UPDATE SET quantite_poches = quantite_poches + ...`). Deux dons simultanés ne s'écrasent donc pas, y compris quand la ligne n'existe pas encore. Cette requête est propre à PostgreSQL.
+- **Limite connue** : le `PUT /api/stocks/me/{groupe}` du centre **remplace** la quantité (SCRUM-67). S'il est exécuté au même instant qu'un don, ou juste après une lecture ancienne, il peut écraser la poche d'un don très proche. Aucun verrou supplémentaire n'est ajouté dans ce ticket.
+
+Configuration (`application.yml`) : `spring.kafka.bootstrap-servers: localhost:9092`, `consumer.group-id: center-service`, `auto-offset-reset: earliest`. Le topic `don-valide` est créé par le service `kafka-init` de `infra/docker-compose.yml`. Le center-service n'est pas encore conteneurisé (pas de configuration Docker dans ce ticket).
+
 ## Intégrations
 
-Le service s'enregistre dans Eureka (`http://localhost:8761/eureka/`) pour être joignable via `lb://center-service`. Config Server et Kafka ne sont pas encore intégrés.
+Le service s'enregistre dans Eureka (`http://localhost:8761/eureka/`) pour être joignable via `lb://center-service`. Kafka (`don-valide`) est consommé depuis SCRUM-80 ; Config Server n'est pas encore intégré.
 
 ## Entités et repositories
 
