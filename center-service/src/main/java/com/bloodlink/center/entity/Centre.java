@@ -1,5 +1,6 @@
 package com.bloodlink.center.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,6 +14,10 @@ public class Centre {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** Id du compte dans auth-service (en-tete X-User-Id) : proprietaire de la fiche. Sans cle etrangere. [SCRUM-66] */
+    @Column(name = "utilisateur_id", unique = true)
+    private Long utilisateurId;
 
     private String nom;
     private String adresse;
@@ -29,6 +34,14 @@ public class Centre {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getUtilisateurId() {
+        return utilisateurId;
+    }
+
+    public void setUtilisateurId(Long utilisateurId) {
+        this.utilisateurId = utilisateurId;
     }
 
     public String getNom() {

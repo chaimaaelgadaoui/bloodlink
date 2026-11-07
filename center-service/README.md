@@ -2,7 +2,7 @@
 
 Socle du service BloodLink destiné à la gestion des centres, du stock de sang et des seuils d'alerte.
 Le service contient les entités `Centre` et `StockSang` et leurs repositories Spring Data JPA.
-Aucune API métier n'est encore exposée.
+L'API de gestion de la fiche centre (SCRUM-66) est décrite plus bas ; le stock n'a pas encore d'endpoint.
 
 ## Prérequis
 
@@ -55,6 +55,11 @@ Depuis `center-service`, exécuter `mvn test` avec Docker en fonctionnement.
 Les variables `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` ne sont pas nécessaires pour ces tests.
 La première exécution peut télécharger les dépendances Maven, l'image PostgreSQL et une image auxiliaire de nettoyage Testcontainers.
 
+Tests de l'API (SCRUM-66) :
+
+- `CentreServiceTest` : tests unitaires Mockito (création, modification, 401, 403, 404).
+- `CentreApiIntegrationTest` : `@SpringBootTest` + MockMvc sur un PostgreSQL temporaire (201/200, isolation entre centres, 400 sur latitude/longitude/champs vides, 401, 403, 404). Eureka est désactivé pour ces tests.
+
 `RepositoryPersistenceTest` vérifie la génération des identifiants, l'enregistrement et la relecture des attributs de `Centre` et `StockSang`, ainsi que leur relation.
 Chaque scénario force l'écriture SQL puis vide le contexte JPA avant la relecture.
 La date de test respecte la précision microseconde de PostgreSQL.
@@ -70,20 +75,45 @@ Les tests utilisent `@DataJpaTest` sans serveur HTTP et un conteneur PostgreSQL 
 Les tests n'utilisent ni le conteneur `bloodlink-center-postgres`, ni la base `bloodlink_center`, ni le volume `bloodlink-center-pgdata`.
 Si Docker est indisponible, les tests échouent sans basculer vers la base existante.
 
-## Intégrations et endpoints
+## API de gestion de la fiche centre (SCRUM-66)
 
-Aucun endpoint métier n'est exposé ; une réponse HTTP 404 à la racine est normale.
-Eureka, Config Server, API Gateway et Kafka ne sont pas encore intégrés.
+Routes exposées via l'api-gateway (`/api/centers/**`, déjà routées vers `center-service`). L'identité vient **uniquement** des en-têtes posés par la gateway après vérification du JWT : `X-User-Id` (id du compte auth-service) et `X-User-Role` (`DONNEUR`, `CENTRE` ou `ADMIN`). Elle n'est jamais lue dans le body ni dans l'URL.
+
+| Méthode | Route | Accès | Réponses |
+|---|---|---|---|
+| `PUT` | `/api/centers/me` | rôle `CENTRE` | `201` fiche créée, `200` fiche modifiée, `400`, `401`, `403` |
+| `GET` | `/api/centers/me` | rôle `CENTRE` | `200`, `401`, `403`, `404` (pas encore de fiche) |
+| `GET` | `/api/centers/{id}` | tout utilisateur authentifié | `200`, `400` (id non numérique), `401`, `404` |
+| `GET` | `/api/centers` | tout utilisateur authentifié | `200` (liste), `401` |
+
+Corps de `PUT /api/centers/me` :
+
+```json
+{ "nom": "Centre Nord", "adresse": "1 rue A", "latitude": 33.57, "longitude": -7.59, "telephone": "+212 600-000000" }
+```
+
+- Validation : `nom` et `adresse` obligatoires et non vides ; `latitude` obligatoire entre -90 et 90 ; `longitude` obligatoire entre -180 et 180 ; `telephone` optionnel (6 à 20 caractères : chiffres, `+`, espaces, `-`, parenthèses).
+- Réponse : `id, nom, adresse, latitude, longitude, telephone`. L'entité JPA et le propriétaire de la fiche ne sont jamais exposés.
+- Erreurs au format `{"status": 404, "message": "..."}` ; en `400` de validation, un tableau `erreurs` liste les champs fautifs.
+- Un compte `CENTRE` a **une seule fiche** : la colonne `centre.utilisateur_id` (id du compte, sans clé étrangère car le compte appartient à auth-service) est unique. Un centre ne peut donc modifier que sa propre fiche.
+
+**Pas de `DELETE`, volontairement.** La suppression n'est pas demandée par le critère d'acceptation (« créer et modifier sa fiche »). Un centre est aussi référencé par ses stocks de sang (`stock_sang.centre_id`, clé étrangère obligatoire) et, côté autres services, par des identifiants `centreId` (demandes, dons) : supprimer une fiche casserait ces liens. Une désactivation ou une suppression propre pourra faire l'objet d'un ticket dédié.
+
+**Sécurité.** Le service fait confiance aux en-têtes `X-User-*`, car la gateway les efface et les repose à chaque requête. Le port 8084 ne doit donc pas être exposé en dehors de la gateway : un appel direct permettrait de forger ces en-têtes. Tant que la vérification JWT de la gateway (SCRUM-61) n'est pas fusionnée, personne ne pose ces en-têtes et les appels via la gateway reçoivent `401`.
+
+## Intégrations
+
+Le service s'enregistre dans Eureka (`http://localhost:8761/eureka/`) pour être joignable via `lb://center-service`. Config Server et Kafka ne sont pas encore intégrés.
 
 ## Entités et repositories
 
-- `Centre` : identifiant `Long` généré, nom, adresse, latitude et longitude (`double`), téléphone.
+- `Centre` : identifiant `Long` généré, `utilisateurId` (id du compte propriétaire, unique, sans clé étrangère, nullable pour les fiches antérieures à SCRUM-66), nom, adresse, latitude et longitude (`double`), téléphone.
 - `StockSang` : identifiant `Long` généré, centre, groupe sanguin (`String`), quantité de poches et seuil d'alerte (`int`), date de mise à jour (`Instant`).
 - La relation unidirectionnelle `StockSang.centre` utilise `@ManyToOne` en chargement différé et une clé étrangère obligatoire `centre_id` vers `centre.id`. Plusieurs stocks peuvent référencer un centre. Aucune suppression en cascade n'est configurée.
 - `dateMAJ` doit être renseignée explicitement ; aucun callback ne la met à jour automatiquement.
 - `CentreRepository` et `StockSangRepository` étendent `JpaRepository` et fournissent les opérations de persistance standard, sans endpoint HTTP.
 
-Aucune contrainte métier supplémentaire n'est ajoutée : ni unicité centre/groupe, ni liste de groupes imposée, ni validation des quantités.
+Aucune contrainte métier supplémentaire n'est ajoutée sur le stock : ni unicité centre/groupe, ni liste de groupes imposée, ni validation des quantités.
 
 ## Vérification des tables PostgreSQL
 
