@@ -151,10 +151,18 @@ services:
     depends_on:
       loyalty-postgres:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://loyalty-postgres:5432/${LOYALTY_DB_NAME:-loyalty_db}
       DB_USERNAME: ${LOYALTY_DB_USERNAME:-loyalty_user}
       DB_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+      # Kafka (SCRUM-81) : listener interne du broker Compose
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Points de fidelite (SCRUM-81) : valeurs par defaut, surchargeables dans infra/.env
+      LOYALTY_POINTS_PAR_DON: ${LOYALTY_POINTS_PAR_DON:-100}
+      LOYALTY_SEUIL_ARGENT: ${LOYALTY_SEUIL_ARGENT:-500}
+      LOYALTY_SEUIL_OR: ${LOYALTY_SEUIL_OR:-1500}
       # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${LOYALTY_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
@@ -165,6 +173,7 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - loyalty-net
+      - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
     restart: unless-stopped
 
 networks:
