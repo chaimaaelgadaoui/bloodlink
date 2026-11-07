@@ -9,3 +9,13 @@ spring:
     consumer:
       group-id: donor-service
       auto-offset-reset: earliest
+  # Upload des documents : 5 Mo maximum par fichier [SCRUM-74]
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+# Stockage des documents des donneurs (hors du code, jamais dans Git) [SCRUM-74]
+bloodlink:
+  documents:
+    dossier: uploads/documents
