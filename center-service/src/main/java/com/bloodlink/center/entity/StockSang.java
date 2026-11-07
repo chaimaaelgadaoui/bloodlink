@@ -2,7 +2,10 @@ package com.bloodlink.center.entity;
 
 import java.time.Instant;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -10,9 +13,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "stock_sang")
+@Table(name = "stock_sang",
+        uniqueConstraints = @UniqueConstraint(name = "uk_stock_centre_groupe", columnNames = {"centre_id", "groupe_sanguin"}))
 public class StockSang {
 
     @Id
@@ -23,7 +28,10 @@ public class StockSang {
     @JoinColumn(name = "centre_id", nullable = false)
     private Centre centre;
 
-    private String groupeSanguin;
+    /** Un seul stock par (centre, groupe sanguin) [SCRUM-67]. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "groupe_sanguin", nullable = false)
+    private GroupeSanguin groupeSanguin;
     private int quantitePoches;
     private int seuilAlerte;
     private Instant dateMAJ;
@@ -47,11 +55,11 @@ public class StockSang {
         this.centre = centre;
     }
 
-    public String getGroupeSanguin() {
+    public GroupeSanguin getGroupeSanguin() {
         return groupeSanguin;
     }
 
-    public void setGroupeSanguin(String groupeSanguin) {
+    public void setGroupeSanguin(GroupeSanguin groupeSanguin) {
         this.groupeSanguin = groupeSanguin;
     }
 

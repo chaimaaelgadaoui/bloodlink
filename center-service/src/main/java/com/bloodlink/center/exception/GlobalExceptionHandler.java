@@ -1,7 +1,9 @@
 package com.bloodlink.center.exception;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -40,13 +42,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> typeIncorrect(MethodArgumentTypeMismatchException e) {
+        Class<?> type = e.getRequiredType();
+        if (type != null && type.isEnum()) {
+            String valeurs = Arrays.stream(type.getEnumConstants()).map(Object::toString).collect(Collectors.joining(", "));
+            return reponse(HttpStatus.BAD_REQUEST,
+                    "Parametre invalide : " + e.getName() + ". Valeurs acceptees : " + valeurs);
+        }
         return reponse(HttpStatus.BAD_REQUEST, "Parametre invalide : " + e.getName());
     }
 
-    /** Deux creations simultanees pour le meme compte : la contrainte d'unicite refuse la seconde. */
+    /** Deux creations simultanees de la meme ressource : la contrainte d'unicite refuse la seconde. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> conflit(DataIntegrityViolationException e) {
-        return reponse(HttpStatus.CONFLICT, "Conflit : une fiche existe deja pour ce compte");
+        return reponse(HttpStatus.CONFLICT, "Conflit : cette ressource existe deja");
     }
 
     private ResponseEntity<Map<String, Object>> reponse(HttpStatus status, String message) {
