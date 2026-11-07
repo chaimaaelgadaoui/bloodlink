@@ -6,6 +6,7 @@ import java.time.Instant;
 import javax.sql.DataSource;
 
 import com.bloodlink.center.entity.Centre;
+import com.bloodlink.center.entity.GroupeSanguin;
 import com.bloodlink.center.entity.StockSang;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,7 +87,7 @@ class RepositoryPersistenceTest {
         Instant dateMAJ = Instant.parse("2026-11-04T10:15:30.123456Z");
         StockSang stock = new StockSang();
         stock.setCentre(centre);
-        stock.setGroupeSanguin("O+");
+        stock.setGroupeSanguin(GroupeSanguin.O_POSITIF);
         stock.setQuantitePoches(12);
         stock.setSeuilAlerte(4);
         stock.setDateMAJ(dateMAJ);
@@ -100,7 +101,7 @@ class RepositoryPersistenceTest {
         StockSang reloaded = stockSangRepository.findById(stockId).orElseThrow();
         assertThat(reloaded).isNotSameAs(saved);
         assertThat(reloaded.getId()).isEqualTo(stockId);
-        assertThat(reloaded.getGroupeSanguin()).isEqualTo("O+");
+        assertThat(reloaded.getGroupeSanguin()).isEqualTo(GroupeSanguin.O_POSITIF);
         assertThat(reloaded.getQuantitePoches()).isEqualTo(12);
         assertThat(reloaded.getSeuilAlerte()).isEqualTo(4);
         assertThat(reloaded.getDateMAJ()).isEqualTo(dateMAJ);

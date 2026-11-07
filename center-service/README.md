@@ -2,7 +2,7 @@
 
 Socle du service BloodLink destiné à la gestion des centres, du stock de sang et des seuils d'alerte.
 Le service contient les entités `Centre` et `StockSang` et leurs repositories Spring Data JPA.
-L'API de gestion de la fiche centre (SCRUM-66) est décrite plus bas ; le stock n'a pas encore d'endpoint.
+Les API de gestion de la fiche centre (SCRUM-66) et du stock avec seuils d'alerte (SCRUM-67) sont décrites plus bas.
 
 ## Prérequis
 
@@ -58,6 +58,7 @@ La première exécution peut télécharger les dépendances Maven, l'image Postg
 Tests de l'API (SCRUM-66) :
 
 - `CentreServiceTest` : tests unitaires Mockito (création, modification, 401, 403, 404).
+- `StockServiceTest` (unitaires) et `StockApiIntegrationTest` (MockMvc, PostgreSQL temporaire) : statut d'alerte, un groupe sous son seuil apparaît dans `/alertes`, isolation entre centres, 400/401/403/404.
 - `CentreApiIntegrationTest` : `@SpringBootTest` + MockMvc sur un PostgreSQL temporaire (201/200, isolation entre centres, 400 sur latitude/longitude/champs vides, 401, 403, 404). Eureka est désactivé pour ces tests.
 
 `RepositoryPersistenceTest` vérifie la génération des identifiants, l'enregistrement et la relecture des attributs de `Centre` et `StockSang`, ainsi que leur relation.
@@ -101,6 +102,33 @@ Corps de `PUT /api/centers/me` :
 
 **Sécurité.** Le service fait confiance aux en-têtes `X-User-*`, car la gateway les efface et les repose à chaque requête. Le port 8084 ne doit donc pas être exposé en dehors de la gateway : un appel direct permettrait de forger ces en-têtes. Tant que la vérification JWT de la gateway (SCRUM-61) n'est pas fusionnée, personne ne pose ces en-têtes et les appels via la gateway reçoivent `401`.
 
+## API de stock et seuils d'alerte (SCRUM-67)
+
+Routes sous `/api/stocks/me/**` (route gateway `/api/stocks/**` déjà existante). Même identité que la fiche centre : `X-User-Id` / `X-User-Role` posés par la gateway. Le centre est retrouvé via `Centre.utilisateurId` : **un centre ne gère que SON stock**, aucun id de centre n'est accepté dans l'URL ni le body. Accès réservé au rôle `CENTRE`.
+
+| Méthode | Route | Réponses |
+|---|---|---|
+| `PUT` | `/api/stocks/me/{groupe}` | `201` stock créé, `200` remplacé, `400`, `401`, `403`, `404` |
+| `GET` | `/api/stocks/me` | `200` (stocks saisis + `nombreGroupesEnAlerte`), `401`, `403`, `404` |
+| `GET` | `/api/stocks/me/alertes` | `200` (seulement les groupes en alerte), `401`, `403`, `404` |
+| `GET` | `/api/stocks/me/{groupe}` | `200`, `400`, `401`, `403`, `404` (groupe non saisi) |
+
+- `{groupe}` : `A_POSITIF, A_NEGATIF, B_POSITIF, B_NEGATIF, AB_POSITIF, AB_NEGATIF, O_POSITIF, O_NEGATIF` (noms de `docs/kafka-events.md`, en majuscules ; toute autre valeur donne `400`, et le message liste les 8 valeurs acceptées).
+- `PUT` : un seul appel règle la quantité **et** le seuil du groupe ; il remplace les deux valeurs. Corps : `{ "quantitePoches": 12, "seuilAlerte": 5 }`. Les deux champs sont obligatoires, entiers entre 0 et 100000. `dateMAJ` est fixée par le service.
+- Un seul stock par `(centre, groupe)` : contrainte d'unicité `uk_stock_centre_groupe` (`409` en cas de création simultanée).
+- Réponse : `groupeSanguin, quantitePoches, seuilAlerte, enAlerte, dateMAJ`.
+- **Statut « en alerte »** : `enAlerte = quantitePoches < seuilAlerte`. Il est calculé à la lecture, jamais stocké : un stock exactement égal au seuil n'est pas en alerte.
+- `GET /api/stocks/me` ne renvoie que les groupes déjà saisis, triés dans l'ordre de l'enum.
+- Il faut d'abord avoir créé la fiche du centre (`PUT /api/centers/me`), sinon `404`.
+- Pas de `DELETE` ni de lecture du stock d'un autre centre dans ce ticket. Aucun événement Kafka : la mise à jour automatique du stock par `DonValide` est prévue ailleurs.
+
+Exemple :
+
+```bash
+curl -i -X PUT http://localhost:8084/api/stocks/me/O_NEGATIF -H 'Content-Type: application/json'   -H 'X-User-Id: 1' -H 'X-User-Role: CENTRE' -d '{"quantitePoches":3,"seuilAlerte":10}'   # 201, enAlerte=true
+curl -i http://localhost:8084/api/stocks/me/alertes -H 'X-User-Id: 1' -H 'X-User-Role: CENTRE'
+```
+
 ## Intégrations
 
 Le service s'enregistre dans Eureka (`http://localhost:8761/eureka/`) pour être joignable via `lb://center-service`. Config Server et Kafka ne sont pas encore intégrés.
@@ -108,12 +136,12 @@ Le service s'enregistre dans Eureka (`http://localhost:8761/eureka/`) pour être
 ## Entités et repositories
 
 - `Centre` : identifiant `Long` généré, `utilisateurId` (id du compte propriétaire, unique, sans clé étrangère, nullable pour les fiches antérieures à SCRUM-66), nom, adresse, latitude et longitude (`double`), téléphone.
-- `StockSang` : identifiant `Long` généré, centre, groupe sanguin (`String`), quantité de poches et seuil d'alerte (`int`), date de mise à jour (`Instant`).
+- `StockSang` : identifiant `Long` généré, centre, groupe sanguin (enum `GroupeSanguin`, stocké en texte, unique par centre), quantité de poches et seuil d'alerte (`int`), date de mise à jour (`Instant`).
 - La relation unidirectionnelle `StockSang.centre` utilise `@ManyToOne` en chargement différé et une clé étrangère obligatoire `centre_id` vers `centre.id`. Plusieurs stocks peuvent référencer un centre. Aucune suppression en cascade n'est configurée.
-- `dateMAJ` doit être renseignée explicitement ; aucun callback ne la met à jour automatiquement.
+- `dateMAJ` est renseignée par `StockService` à chaque `PUT` ; aucun callback JPA ne la met à jour.
 - `CentreRepository` et `StockSangRepository` étendent `JpaRepository` et fournissent les opérations de persistance standard, sans endpoint HTTP.
 
-Aucune contrainte métier supplémentaire n'est ajoutée sur le stock : ni unicité centre/groupe, ni liste de groupes imposée, ni validation des quantités.
+Depuis SCRUM-67, les groupes sont limités aux 8 de l'enum, l'unicité `(centre, groupe)` est imposée et les quantités sont validées (0 à 100000) par l'API.
 
 ## Vérification des tables PostgreSQL
 
@@ -125,6 +153,6 @@ docker exec bloodlink-center-postgres psql -X -U bloodlink_center -d bloodlink_c
 docker exec bloodlink-center-postgres psql -X -U bloodlink_center -d bloodlink_center -c '\d public.stock_sang'
 ```
 
-Les tables attendues sont `centre` et `stock_sang`, chacune avec une clé primaire `id` générée.
+Les tables attendues sont `centre` et `stock_sang`, chacune avec une clé primaire `id` générée. `stock_sang` porte l'unicité `(centre_id, groupe_sanguin)`.
 La table `stock_sang` doit contenir `centre_id` non nullable et une clé étrangère vers `centre(id)`.
 La création effective du schéma et la persistance doivent être vérifiées sur PostgreSQL ; une compilation réussie ne les valide pas.
