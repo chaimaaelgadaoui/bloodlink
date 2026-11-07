@@ -4,12 +4,18 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "notification")
+@Table(name = "notification",
+        uniqueConstraints = @UniqueConstraint(name = "uk_notification_event_donneur_canal",
+                columnNames = {"event_id", "donneur_id", "canal"}))
 public class Notification {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** UUID de l'evenement donneurs-trouves : evite de notifier deux fois le meme message [SCRUM-68]. */
+    @Column(name = "event_id", length = 64)
+    private String eventId;
 
     @Column(nullable = false)
     private Long donneurId;
@@ -17,11 +23,17 @@ public class Notification {
     @Column(nullable = false)
     private Long demandeId;
 
-    private String canal;
+    @Enumerated(EnumType.STRING)
+    private Canal canal;
 
     private LocalDateTime dateEnvoi;
 
-    private String statut;
+    @Enumerated(EnumType.STRING)
+    private StatutNotification statut;
+
+    /** Code court de l'echec (jamais d'email ni de telephone) [SCRUM-68]. */
+    @Enumerated(EnumType.STRING)
+    private MotifEchec motifEchec;
 
     public Notification() {
     }
@@ -29,18 +41,24 @@ public class Notification {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
+    public String getEventId() { return eventId; }
+    public void setEventId(String eventId) { this.eventId = eventId; }
+
     public Long getDonneurId() { return donneurId; }
     public void setDonneurId(Long donneurId) { this.donneurId = donneurId; }
 
     public Long getDemandeId() { return demandeId; }
     public void setDemandeId(Long demandeId) { this.demandeId = demandeId; }
 
-    public String getCanal() { return canal; }
-    public void setCanal(String canal) { this.canal = canal; }
+    public Canal getCanal() { return canal; }
+    public void setCanal(Canal canal) { this.canal = canal; }
 
     public LocalDateTime getDateEnvoi() { return dateEnvoi; }
     public void setDateEnvoi(LocalDateTime dateEnvoi) { this.dateEnvoi = dateEnvoi; }
 
-    public String getStatut() { return statut; }
-    public void setStatut(String statut) { this.statut = statut; }
+    public StatutNotification getStatut() { return statut; }
+    public void setStatut(StatutNotification statut) { this.statut = statut; }
+
+    public MotifEchec getMotifEchec() { return motifEchec; }
+    public void setMotifEchec(MotifEchec motifEchec) { this.motifEchec = motifEchec; }
 }

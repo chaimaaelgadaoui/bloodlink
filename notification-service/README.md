@@ -1,15 +1,38 @@
 # notification-service
 
-Socle du service BloodLink dédié aux notifications (emails / SMS simulés).
-Pour l'instant : projet Spring Boot, enregistrement dans Eureka, entité `Notification` et son repository JPA.
-Aucun endpoint, ni Kafka, ni envoi réel (autres tickets).
+Service BloodLink qui prévient les donneurs trouvés pour une demande urgente : il consomme l'événement Kafka `donneurs-trouves`, envoie un **email** (Spring Mail, Mailtrap en développement) et un **SMS simulé** (simple log) à chaque donneur, et **enregistre chaque notification**.
+Aucun endpoint HTTP métier.
 
 - **Port :** 8085
 - **Base :** PostgreSQL `notification_db`
 
-## Entité `Notification`
+## Fonctionnement (SCRUM-68)
 
-`id`, `donneurId`, `demandeId`, `canal`, `dateEnvoi`, `statut` (table `notification`).
+1. `DonneursTrouvesConsumer` lit le topic `donneurs-trouves` (`group-id: notification-service`, JSON décrit dans `docs/kafka-events.md`). Un message illisible est journalisé et ignoré.
+2. Pour chaque donneur de l'événement, `NotificationService` demande ses coordonnées au **donor-service** (appel REST via Eureka, voir le contrat ci-dessous) : l'événement ne contient que `donneurId` et `distanceKm`, et ce service n'accède jamais à la base d'un autre service.
+3. Un email, puis un SMS simulé (log `SMS simulé vers ***3456 ...`, numéro masqué), sont « envoyés » ; **chaque tentative est enregistrée** dans `notification`.
+4. **Un échec n'arrête rien** : le statut est `ECHEC` avec un code court, le donneur suivant est traité et le consommateur continue. Il n'y a pas de relance automatique des `ECHEC`.
+5. **Pas de doublon** : la contrainte d'unicité `(event_id, donneur_id, canal)` et un contrôle préalable font qu'un événement reçu deux fois n'envoie rien de plus.
+
+### Entité `Notification` (table `notification`)
+
+`id`, `eventId`, `donneurId`, `demandeId`, `canal` (`EMAIL` ou `SMS`), `dateEnvoi`, `statut` (`ENVOYEE` ou `ECHEC`), `motifEchec`.
+Ni l'email ni le téléphone ne sont stockés. Motifs d'échec : `DONNEUR_INTROUVABLE` (404 du donor-service), `CONTACT_INDISPONIBLE` (donor-service injoignable ou en erreur), `EMAIL_ABSENT`, `TELEPHONE_ABSENT`, `ENVOI_IMPOSSIBLE` (SMTP refusé ou sans réponse).
+
+### Contrat attendu du donor-service (à fournir par son responsable)
+
+Le notification-service appelle `http://donor-service` (résolu par Eureka, `RestClient` `@LoadBalanced`).
+
+**`{id}` est l'id du *profil* donneur (`Donneur.id` du donor-service)**, le même `donneurId` que dans les événements Kafka (`donneurs-trouves`). Ce n'est **pas** l'id du compte d'authentification (`X-User-Id` / `utilisateurId`). Le notification-service transmet le `donneurId` de l'événement tel quel, sans conversion, et l'enregistre tel quel dans `notification.donneur_id`.
+
+```
+GET /internal/donors/{id}/contact
+200 → {"donneurId": 17, "nom": "Sara", "email": "sara@example.com", "telephone": "+212600123456"}
+404 → donneur inconnu
+```
+
+- Endpoint **interne** : il ne doit **pas** être routé par l'api-gateway (aucune route `/internal/**`), car il expose des données personnelles.
+- Tant qu'il n'existe pas, chaque notification est enregistrée en `ECHEC` (`DONNEUR_INTROUVABLE` ou `CONTACT_INDISPONIBLE`) et aucun email n'est envoyé.
 
 ## Configuration
 
@@ -21,9 +44,22 @@ export DB_USERNAME='bloodlink'                                      # optionnel 
 export DB_PASSWORD='...'                                            # obligatoire
 ```
 
+### Kafka et email (variables d'environnement, jamais dans le code)
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `SPRING_KAFKA_BOOTSTRAP_SERVERS` | broker Kafka | `localhost:9092` (`kafka:29092` dans Docker) |
+| `MAIL_HOST` / `MAIL_PORT` | serveur SMTP | `sandbox.smtp.mailtrap.io` / `2525` |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | identifiants Mailtrap | vides : l'envoi échoue proprement (`ECHEC`) |
+| `MAIL_FROM` | expéditeur | `no-reply@bloodlink.local` |
+| `MAIL_MIN_INTERVAL_MS` | délai minimum entre deux emails. Mailtrap gratuit renvoie `550 Too many emails per second` si deux emails partent à moins de ~10 s d'intervalle (mesuré) | `0` (11000 dans Docker). Un événement avec N donneurs prend donc ~11 s × N en Docker/Mailtrap ; à mettre à 0 avec un vrai fournisseur SMTP |
+| `DONOR_SERVICE_URL` | surcharge de `http://donor-service` (test local uniquement) | résolu par Eureka |
+
+Dans Docker, les identifiants Mailtrap se saisissent avec `.\infra\set-mailtrap-credentials.ps1` (saisie masquée, écrit dans `infra/.env`, ignoré par Git). L'indicateur de santé « mail » est désactivé pour que `/actuator/health` ne dépende pas de Mailtrap.
+
 ## Lancer
 
-Prérequis : PostgreSQL avec la base `notification_db`, et `eureka-server` démarré (8761).
+Prérequis : PostgreSQL avec la base `notification_db`, Kafka (topic `donneurs-trouves`, voir `infra/`) et `eureka-server` démarré (8761).
 
 ```bash
 cd notification-service
@@ -34,7 +70,11 @@ Le service doit apparaître dans http://localhost:8761.
 
 ## Tests
 
-`./mvnw test` : base H2 en mémoire et Eureka désactivé (`src/test/resources/application.yaml`), sans PostgreSQL ni Docker.
+`./mvnw test` : base H2 en mémoire, Eureka désactivé et Kafka embarqué (`src/test/resources/application.yaml`), sans PostgreSQL ni Docker, aucun email réel.
+
+- `NotificationServiceTest` : unitaires (envoi, échec SMTP, donneur introuvable, contact absent, doublon, événement incomplet).
+- `DonneursTrouvesConsumerTest` et `RestDonneurContactClientTest` : lecture du JSON de `docs/kafka-events.md`, appel et erreurs du donor-service (faux serveur HTTP).
+- `DonneursTrouvesKafkaIntegrationTest` : Kafka embarqué → consommateur → base H2, `JavaMailSender` et donor-service simulés ; vérifie les emails, les lignes enregistrées, l'échec SMTP et le doublon.
 ## Docker (profil Compose `notification`)
 
 Deux conteneurs : `notification-service` (Spring Boot, image multi-stage JDK 21 → JRE 21) et `notification-postgres` (PostgreSQL 16 dédié, volume `notification-postgres-data`). Le profil n'affecte pas le reste de la stack.
@@ -42,10 +82,11 @@ Deux conteneurs : `notification-service` (Spring Boot, image multi-stage JDK 21 
 ```bash
 cd infra
 cp .env.example .env            # puis renseigner NOTIFICATION_DB_PASSWORD (fichier ignoré par Git)
+.\set-mailtrap-credentials.ps1   # identifiants Mailtrap (saisie masquée) ; sinon les emails sont tracés en ECHEC
 docker compose --profile notification up -d --build
 docker compose --profile notification ps
 docker compose --profile notification logs -f notification-service
 docker compose --profile notification down        # conserve le volume (ajouter -v pour le supprimer)
 ```
 
-Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le conteneur s'y enregistre via `host.docker.internal`.
+Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le conteneur s'y enregistre via `host.docker.internal`. Le conteneur rejoint aussi le réseau Compose par défaut pour joindre Kafka (`kafka:29092`) ; il attend que Kafka soit sain.
