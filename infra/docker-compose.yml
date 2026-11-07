@@ -92,10 +92,21 @@ services:
     depends_on:
       notification-postgres:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://notification-postgres:5432/${NOTIFICATION_DB_NAME:-notification_db}
       DB_USERNAME: ${NOTIFICATION_DB_USERNAME:-notification_user}
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      # Kafka (SCRUM-68) : listener interne du broker Compose
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # SMTP Mailtrap (SCRUM-68) : identifiants saisis via set-mailtrap-credentials.ps1, jamais dans le code
+      MAIL_HOST: ${NOTIFICATION_MAIL_HOST:-sandbox.smtp.mailtrap.io}
+      MAIL_PORT: ${NOTIFICATION_MAIL_PORT:-2525}
+      MAIL_USERNAME: ${NOTIFICATION_MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:-}
+      MAIL_FROM: ${NOTIFICATION_MAIL_FROM:-no-reply@bloodlink.local}
+      MAIL_MIN_INTERVAL_MS: ${NOTIFICATION_MAIL_MIN_INTERVAL_MS:-11000}
       # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${NOTIFICATION_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
@@ -106,6 +117,7 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - notification-net
+      - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
     restart: unless-stopped
 
   # ---- loyalty-service (SCRUM-56) : démarré uniquement avec --profile loyalty ----
