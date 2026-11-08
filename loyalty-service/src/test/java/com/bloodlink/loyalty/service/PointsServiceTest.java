@@ -10,6 +10,10 @@ import com.bloodlink.loyalty.entity.NiveauFidelite;
 import com.bloodlink.loyalty.entity.PointsDonneur;
 import com.bloodlink.loyalty.event.DonValideEvent;
 import com.bloodlink.loyalty.repository.DonCrediteRepository;
+import com.bloodlink.loyalty.repository.EvenementSortantRepository;
+import com.bloodlink.loyalty.entity.EvenementSortant;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.bloodlink.loyalty.repository.PointsDonneurRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,15 +33,18 @@ class PointsServiceTest {
 
     private PointsDonneurRepository pointsRepository;
     private DonCrediteRepository donRepository;
+    private EvenementSortantRepository outboxRepository;
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private PointsService service;
 
     @BeforeEach
     void init() {
         pointsRepository = mock(PointsDonneurRepository.class);
         donRepository = mock(DonCrediteRepository.class);
+        outboxRepository = mock(EvenementSortantRepository.class);
         LoyaltyProperties props = new LoyaltyProperties(100, new LoyaltyProperties.Niveaux(500, 1500));
         service = new PointsService(pointsRepository, donRepository, new NiveauCalculateur(props), props,
-                TransactionOperations.withoutTransaction());
+                TransactionOperations.withoutTransaction(), outboxRepository, jsonMapper);
         when(pointsRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
     }
 
@@ -148,6 +155,61 @@ class PointsServiceTest {
         when(donRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("autre erreur"));
 
         assertThatThrownBy(() -> service.traiter(evenement(108L, 17L))).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private JsonNode evenementPublie() {
+        ArgumentCaptor<EvenementSortant> captor = ArgumentCaptor.forClass(EvenementSortant.class);
+        verify(outboxRepository).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getTopic()).isEqualTo("points-credites");
+        assertThat(captor.getValue().getPublieLe()).isNull();                      // en attente de publication
+        return jsonMapper.readTree(captor.getValue().getPayload());
+    }
+
+    @Test
+    void creditEcritLEvenementPointsCreditesDansLaBoiteDEnvoi_sansDonneesPersonnelles() {
+        when(pointsRepository.findByDonneurIdForUpdate(17L)).thenReturn(Optional.of(ligne(0, 0, 0, NiveauFidelite.BRONZE)));
+
+        service.traiter(evenement(108L, 17L));
+
+        ArgumentCaptor<EvenementSortant> captor = ArgumentCaptor.forClass(EvenementSortant.class);
+        verify(outboxRepository).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getCle()).isEqualTo("17");                    // cle Kafka = donneurId
+        JsonNode json = jsonMapper.readTree(captor.getValue().getPayload());
+        assertThat(json.get("eventId").asText()).isNotBlank();
+        assertThat(json.get("donId").asLong()).isEqualTo(108L);
+        assertThat(json.get("demandeId").asLong()).isEqualTo(42L);
+        assertThat(json.get("donneurId").asLong()).isEqualTo(17L);
+        assertThat(json.get("pointsGagnes").asInt()).isEqualTo(100);
+        assertThat(json.get("pointsActuels").asInt()).isEqualTo(100);
+        assertThat(json.get("pointsCumules").asInt()).isEqualTo(100);
+        assertThat(json.get("niveau").asText()).isEqualTo("BRONZE");
+        assertThat(json.get("niveauPrecedent").asText()).isEqualTo("BRONZE");
+        assertThat(json.get("niveauChange").asBoolean()).isFalse();
+        assertThat(json.get("dateCredit").asText()).matches("\\d{4}-\\d{2}-\\d{2}T.*");   // ISO-8601
+        assertThat(json.has("nom")).isFalse();
+        assertThat(json.has("email")).isFalse();
+    }
+
+    @Test
+    void cinquiemeDon_publieNiveauChangeAvecLAncienEtLeNouveauNiveau() {
+        when(pointsRepository.findByDonneurIdForUpdate(17L)).thenReturn(Optional.of(ligne(400, 400, 4, NiveauFidelite.BRONZE)));
+
+        service.traiter(evenement(109L, 17L));
+
+        JsonNode json = evenementPublie();
+        assertThat(json.get("niveau").asText()).isEqualTo("ARGENT");
+        assertThat(json.get("niveauPrecedent").asText()).isEqualTo("BRONZE");
+        assertThat(json.get("niveauChange").asBoolean()).isTrue();
+        assertThat(json.get("pointsActuels").asInt()).isEqualTo(500);
+    }
+
+    @Test
+    void donDejaCredite_neCreeAucunEvenement() {
+        when(donRepository.existsByDonId(108L)).thenReturn(true);
+
+        service.traiter(evenement(108L, 17L));
+
+        verify(outboxRepository, never()).saveAndFlush(any());
     }
 
     @Test

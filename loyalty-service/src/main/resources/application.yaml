@@ -14,9 +14,19 @@ spring:
     consumer:
       group-id: loyalty-service
       auto-offset-reset: earliest
+    producer:
+      # publication de points-credites (SCRUM-83) : delais courts, la boite d'envoi reessaie si Kafka ne repond pas
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
 
 # Points de fidelite [SCRUM-81] : valeurs par defaut, surchargeables par variables d'environnement
 loyalty:
+  # boite d'envoi des evenements sortants (SCRUM-83)
+  outbox:
+    actif: ${LOYALTY_OUTBOX_ACTIF:true}
+    intervalle-ms: ${LOYALTY_OUTBOX_INTERVALLE_MS:2000}
   points-par-don: ${LOYALTY_POINTS_PAR_DON:100}
   niveaux:
     argent-seuil: ${LOYALTY_SEUIL_ARGENT:500}   # 5 dons avec 100 points par don
