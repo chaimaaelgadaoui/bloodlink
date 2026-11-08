@@ -17,6 +17,9 @@ spring:
 
 # Points de fidelite [SCRUM-81] : valeurs par defaut, surchargeables par variables d'environnement
 loyalty:
+  # donor-service resolu par Eureka (RestClient @LoadBalanced) ; surchargeable pour un test local [SCRUM-82]
+  donor-service:
+    url: ${DONOR_SERVICE_URL:http://donor-service}
   points-par-don: ${LOYALTY_POINTS_PAR_DON:100}
   niveaux:
     argent-seuil: ${LOYALTY_SEUIL_ARGENT:500}   # 5 dons avec 100 points par don

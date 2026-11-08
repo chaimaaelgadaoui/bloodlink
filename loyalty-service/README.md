@@ -2,7 +2,7 @@
 
 Socle du service BloodLink dédié à la fidélité des donneurs : points, récompenses, partenaires et échanges.
 Il consomme l'événement Kafka `don-valide` pour **créditer des points** à chaque don validé et gérer les **niveaux Bronze / Argent / Or** (SCRUM-81), et porte les 4 entités JPA de fidélité avec leurs repositories.
-Aucun endpoint HTTP pour l'instant (API de lecture et échanges de récompenses : SCRUM-82).
+Il expose aussi le **catalogue des récompenses**, l'**échange de points** contre une récompense et les **codes à usage unique** (SCRUM-82).
 
 - **Port :** 8086
 - **Base :** PostgreSQL `loyalty_db`
@@ -18,9 +18,9 @@ Conforme à `docs/diagrammes/02-diagramme-classes.md`. Les liens vers le donor-s
 | `PointsDonneur` | `points_donneur` | `id`, `donneurId` (unique), `pointsActuels` (solde dépensable), `pointsCumules` (total gagné, jamais diminué), `niveau` (`BRONZE` / `ARGENT` / `OR`), `nombreDonsTotal` | `donneurId` → donneur (sans FK) |
 | `Partenaire` | `partenaire` | `id`, `nom`, `type`, `adresse` | 1 partenaire → * récompenses |
 | `Recompense` | `recompense` | `id`, `nom`, `description`, `coutPoints`, `type`, `stockDisponible` | `@ManyToOne` obligatoire vers `Partenaire` (`partenaire_id`) |
-| `EchangeRecompense` | `echange_recompense` | `id`, `donneurId`, `dateEchange`, `statut`, `codeUtilisation` | `@ManyToOne` obligatoire vers `Recompense` (`recompense_id`) ; `donneurId` sans FK |
+| `EchangeRecompense` | `echange_recompense` | `id`, `donneurId`, `dateEchange`, `statut` (`GENERE` / `UTILISE`), `codeUtilisation` (unique), `dateUtilisation`, `pointsDepenses` | `@ManyToOne` obligatoire vers `Recompense` (`recompense_id`) ; `donneurId` sans FK |
 
-`type` et `statut` (récompenses, échanges) sont des chaînes libres. Une 5e table, `don_credite`, garde la trace des dons déjà crédités (voir ci-dessous).
+`type` (partenaires, récompenses) est une chaîne libre. Une 5e table, `don_credite`, garde la trace des dons déjà crédités (voir ci-dessous).
 Les repositories étendent `JpaRepository` ; quatre méthodes dérivées simples sont ajoutées :
 `PointsDonneurRepository.findByDonneurId`, `RecompenseRepository.findByPartenaireId`, `EchangeRecompenseRepository.findByDonneurId`.
 
@@ -62,9 +62,55 @@ Le service consomme le topic **`don-valide`** (producteur : request-service, for
 - **Accès concurrents** : la ligne est créée par `INSERT ... ON CONFLICT (donneur_id) DO NOTHING`, puis relue avec un verrou (`SELECT ... FOR UPDATE`) : deux dons du même donneur se traitent l'un après l'autre, sans perte de points. Ces requêtes sont propres à PostgreSQL.
 - **Événement invalide** (`donId` ou `donneurId` manquant, JSON illisible) : avertissement dans les logs, puis abandon sans relance.
 
-### Pour SCRUM-82 : correspondance compte → profil donneur
+## Récompenses, échanges et codes à usage unique (SCRUM-82)
 
-Les points sont rangés par `donneurId` (id du **profil**). Or, derrière la gateway, l'utilisateur connecté n'est identifié que par `X-User-Id`, l'id du **compte** d'authentification. Le loyalty-service ne peut pas passer de l'un à l'autre sans interroger le donor-service (la base du donor-service lui est interdite). Aucune API de lecture n'est donc exposée dans ce ticket : SCRUM-82 devra choisir comment obtenir l'id du profil (appel au donor-service, ou autre mécanisme).
+Toutes les routes sont sous `/api/loyalty/**` (route de l'api-gateway déjà existante, aucun changement à demander). L'identité vient **uniquement** des en-têtes posés par la gateway après vérification du JWT : `X-User-Id` (id du **compte**) et `X-User-Role` (`DONNEUR`, `CENTRE` ou `ADMIN`).
+
+| Méthode | Route | Accès | Rôle |
+|---|---|---|---|
+| `GET` | `/recompenses` (`?disponibles=true`) et `/recompenses/{id}` | tout utilisateur authentifié | catalogue avec partenaire, coût, stock |
+| `GET` | `/partenaires` | tout utilisateur authentifié | liste des partenaires |
+| `POST` | `/partenaires`, `/recompenses` | `ADMIN` | créer un partenaire / une récompense |
+| `PUT` | `/recompenses/{id}` | `ADMIN` | modifier nom, description, type, coût, stock (réapprovisionnement) |
+| `GET` | `/mes-points` | `DONNEUR` | solde (`pointsActuels`), `pointsCumules`, niveau, nombre de dons |
+| `POST` | `/echanges` | `DONNEUR` | `{ "recompenseId": 3 }` → `201`, avec le code et le solde restant |
+| `GET` | `/mes-echanges` | `DONNEUR` | historique avec code et statut |
+| `GET` | `/codes/{code}` | `ADMIN` | vérifier un code |
+| `POST` | `/codes/{code}/utiliser` | `ADMIN` | utiliser un code (une seule fois) |
+
+- **Pas de suppression** de partenaire ni de récompense (les échanges les référencent par clé étrangère).
+- **Qui utilise un code ?** L'`ADMIN`, au nom du partenaire. Il n'existe pas de rôle `PARTENAIRE` dans auth-service : **un rôle `PARTENAIRE` (compte du partenaire qui valide lui-même les codes) serait une amélioration future.**
+- **Échange** (une seule transaction) : verrou sur la ligne de points du donneur puis sur la récompense (toujours dans cet ordre, donc pas d'interblocage) ; vérification du stock puis du solde ; `pointsActuels -= coût` (**jamais `pointsCumules`** : le niveau ne baisse donc pas) ; `stock - 1` ; création de l'échange (`GENERE`, `pointsDepenses` = coût au moment de l'échange). Si une étape échoue, rien n'est modifié. Deux échanges simultanés ne peuvent pas dépenser deux fois le même solde ni épuiser deux fois le même stock.
+- **Code** : `BL-XXXX-XXXX-XXXX`, tiré avec `SecureRandom` dans un alphabet de 31 caractères sans ambiguïté (ni `0`, `O`, `1`, `I`, `L`), unique en base. Il est accepté en majuscules ou minuscules.
+- **Un code ne s'utilise qu'une fois** : l'utilisation est un `UPDATE ... WHERE statut = 'GENERE'` atomique. Même avec des requêtes simultanées, une seule réussit ; les autres reçoivent `409`.
+- **Erreurs** (JSON `{status, code, message}`) :
+
+  | HTTP | `code` | Cas |
+  |---|---|---|
+  | 400 | `DONNEES_INVALIDES`, `CORPS_INVALIDE`, `PARAMETRE_INVALIDE` | corps invalide, coût < 1, stock < 0, id non numérique |
+  | 401 | `NON_AUTHENTIFIE` | `X-User-Id` absent ou invalide |
+  | 403 | `ACCES_REFUSE` | rôle insuffisant |
+  | 404 | `RECOMPENSE_INCONNUE`, `PARTENAIRE_INCONNU`, `CODE_INCONNU`, `PROFIL_DONNEUR_ABSENT` | ressource ou profil introuvable |
+  | 409 | `SOLDE_INSUFFISANT`, `STOCK_EPUISE`, `CODE_DEJA_UTILISE` | échange ou code refusé |
+  | 503 | `DONOR_SERVICE_INDISPONIBLE` | donor-service injoignable |
+
+### Du compte (`X-User-Id`) au profil donneur : contrat attendu du donor-service
+
+Les points sont rangés par `donneurId` = id du **profil** donneur (`Donneur.id`), alors que `X-User-Id` est l'id du **compte** d'authentification. Le loyalty-service ne lit jamais la base du donor-service : il l'interroge par HTTP, via Eureka (`RestClient` `@LoadBalanced` vers `http://donor-service`).
+
+**Contrat à fournir par le responsable du donor-service :**
+
+```
+GET /internal/donors/by-user/{utilisateurId}
+200 → {"donneurId": 17}
+404 → ce compte n'a pas encore de profil donneur
+```
+
+- `utilisateurId` est l'id du compte (celui de `X-User-Id`) ; le profil est retrouvé par `Donneur.utilisateurId` (déjà indexé côté donor-service).
+- Endpoint **interne** : il ne doit **pas** être routé par l'api-gateway (aucune route `/internal/**`).
+- **Tant qu'il n'existe pas**, les routes donneur (`/mes-points`, `/echanges`, `/mes-echanges`) répondent `503 DONOR_SERVICE_INDISPONIBLE`. **Aucun contournement** n'est prévu (confondre compte et profil créditerait ou débiterait le mauvais donneur). Le catalogue et l'administration n'en ont pas besoin.
+- Si le compte n'a pas de profil (`404`), l'API répond `404 PROFIL_DONNEUR_ABSENT`.
+- Sécurité : comme pour les autres services, les en-têtes `X-User-*` ne sont fiables que derrière la gateway (SCRUM-61) ; le port 8086 ne doit pas être exposé directement.
 
 ## Lancer
 
@@ -79,7 +125,7 @@ Le service doit apparaître dans http://localhost:8761 et `http://localhost:8086
 
 ## Tests
 
-`./mvnw test` : base H2 en mémoire, Eureka et listener Kafka désactivés (`src/test/resources/application.yaml`). **Docker est nécessaire** pour `DonValideKafkaIntegrationTest` (PostgreSQL via Testcontainers) ; les autres tests n'en ont pas besoin.
+`./mvnw test` : base H2 en mémoire, Eureka et listener Kafka désactivés (`src/test/resources/application.yaml`). **Docker est nécessaire** pour `DonValideKafkaIntegrationTest` et `LoyaltyApiIntegrationTest` (PostgreSQL via Testcontainers) ; les autres tests n'en ont pas besoin. Le fichier de test remplace celui de `main` : il redéfinit donc `open-in-view: false`, comme en production.
 
 - `LoyaltyServiceApplicationTests` : le contexte Spring démarre.
 - `SchemaCreationTest` : les tables sont créées (4 entités + `don_credite`) ; seules les clés étrangères internes existent (aucune vers un donneur).
@@ -87,6 +133,8 @@ Le service doit apparaître dans http://localhost:8761 et `http://localhost:8086
 
 - `NiveauCalculateurTest` : passage de niveau exactement aux seuils (499 / 500 / 1499 / 1500), seuils configurables, configuration incohérente refusée.
 - `PointsServiceTest` (unitaires) et `DonValideConsumerTest` : crédit, 5e et 15e don, solde dépensé sans baisse de niveau, doublon, événement invalide, JSON illisible.
+- `EchangeServiceTest`, `CodeServiceTest`, `IdentiteServiceTest`, `CodeGeneratorTest`, `RestDonneurIdentiteClientTest`, `DonorClientConfigTest` (unitaires) : échange (points actuels seulement, stock, code), solde insuffisant, stock épuisé, récompense inconnue, code déjà utilisé, rôles, donor-service 404 / 503, format et unicité des codes.
+- `LoyaltyApiIntegrationTest` (MockMvc + PostgreSQL réel, donor-service simulé) : parcours complet, **même code utilisé deux fois** (`200` puis `409`), **10 utilisations simultanées du même code** (une seule réussit), **deux échanges simultanés** avec un solde pour un seul (un `201`, un `409`), **5 donneurs sur une récompense en stock 1** (un seul réussit, stock jamais négatif), erreurs 400 / 401 / 403 / 404 / 503, gestion du catalogue par l'ADMIN.
 - `DonValideKafkaIntegrationTest` (Kafka embarqué + PostgreSQL réel) : points +100 après un don, BRONZE → ARGENT au 5e don et ARGENT → OR au 15e, doublons (rejeu, autre `eventId`, plusieurs threads), 20 dons simultanés du même donneur, plusieurs donneurs en parallèle.
 
 La création réelle des tables sur PostgreSQL et l'enregistrement Eureka se vérifient en lançant le service (voir ci-dessus) :
