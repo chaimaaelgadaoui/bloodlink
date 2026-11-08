@@ -2,6 +2,7 @@ package com.bloodlink.loyalty.repository;
 
 import com.bloodlink.loyalty.entity.EchangeRecompense;
 import com.bloodlink.loyalty.entity.Partenaire;
+import com.bloodlink.loyalty.entity.NiveauFidelite;
 import com.bloodlink.loyalty.entity.PointsDonneur;
 import com.bloodlink.loyalty.entity.Recompense;
 import jakarta.persistence.EntityManager;
@@ -54,7 +55,8 @@ class RepositoryPersistenceTest {
         PointsDonneur p = new PointsDonneur();
         p.setDonneurId(17L);
         p.setPointsActuels(250);
-        p.setNiveau("ARGENT");
+        p.setNiveau(NiveauFidelite.ARGENT);
+        p.setPointsCumules(500);
         p.setNombreDonsTotal(5);
         PointsDonneur saved = pointsRepository.saveAndFlush(p);
         em.clear();
@@ -62,7 +64,8 @@ class RepositoryPersistenceTest {
         assertNotNull(saved.getId());
         PointsDonneur found = pointsRepository.findByDonneurId(17L).orElseThrow();
         assertEquals(250, found.getPointsActuels());
-        assertEquals("ARGENT", found.getNiveau());
+        assertEquals(NiveauFidelite.ARGENT, found.getNiveau());
+        assertEquals(500, found.getPointsCumules());
         assertEquals(5, found.getNombreDonsTotal());
     }
 
