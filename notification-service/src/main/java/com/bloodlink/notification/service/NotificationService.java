@@ -10,6 +10,7 @@ import com.bloodlink.notification.entity.Canal;
 import com.bloodlink.notification.entity.MotifEchec;
 import com.bloodlink.notification.entity.Notification;
 import com.bloodlink.notification.entity.StatutNotification;
+import com.bloodlink.notification.entity.TypeNotification;
 import com.bloodlink.notification.event.DonneursTrouvesEvent;
 import com.bloodlink.notification.event.DonneursTrouvesEvent.DonneurTrouve;
 import com.bloodlink.notification.repository.NotificationRepository;
@@ -129,6 +130,7 @@ public class NotificationService {
                              MotifEchec motif) {
         Notification n = new Notification();
         n.setEventId(event.eventId());
+        n.setType(TypeNotification.DEMANDE_URGENTE);
         n.setDonneurId(donneurId);
         n.setDemandeId(event.demandeId());
         n.setCanal(canal);
