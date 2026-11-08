@@ -34,6 +34,8 @@ public class StockSang {
     private GroupeSanguin groupeSanguin;
     private int quantitePoches;
     private int seuilAlerte;
+    /** Nom de colonne fixe (= celui deja genere par la strategie de nommage) : utilise par la requete native de SCRUM-80. */
+    @Column(name = "datemaj")
     private Instant dateMAJ;
 
     public StockSang() {

@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** API de stock et seuils d'alerte [SCRUM-67] contre un PostgreSQL temporaire (Testcontainers). */
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false",
+        "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 @Import(StockApiIntegrationTest.ContainerConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

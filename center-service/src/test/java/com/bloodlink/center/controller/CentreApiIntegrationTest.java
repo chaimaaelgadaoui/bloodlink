@@ -23,7 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** API de la fiche centre [SCRUM-66] contre un PostgreSQL temporaire (Testcontainers). */
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false",
+        "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 @Import(CentreApiIntegrationTest.ContainerConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
