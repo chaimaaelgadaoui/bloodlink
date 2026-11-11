@@ -3,3 +3,19 @@ spring:
     name: donor-service
   config:
     import: optional:configserver:http://localhost:8888
+  # Kafka : lecture des evenements don-valide (request-service) [SCRUM-73]
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: donor-service
+      auto-offset-reset: earliest
+  # Upload des documents : 5 Mo maximum par fichier [SCRUM-74]
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+# Stockage des documents des donneurs (hors du code, jamais dans Git) [SCRUM-74]
+bloodlink:
+  documents:
+    dossier: uploads/documents
