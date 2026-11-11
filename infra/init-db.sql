@@ -4,3 +4,4 @@ CREATE DATABASE matching_db;
 CREATE DATABASE center_db;
 CREATE DATABASE notification_db;
 CREATE DATABASE loyalty_db;
+CREATE DATABASE auth_db;

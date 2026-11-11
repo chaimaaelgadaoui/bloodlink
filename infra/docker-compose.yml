@@ -44,7 +44,7 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        for topic in demande-creee donneurs-trouves don-valide; do
+        for topic in demande-creee donneurs-trouves don-valide points-credites; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
@@ -61,5 +61,128 @@ services:
       kafka:
         condition: service_healthy
 
+  # ---- notification-service (SCRUM-55) : démarré uniquement avec --profile notification ----
+  notification-postgres:
+    image: postgres:16
+    container_name: notification-postgres
+    profiles: ["notification"]
+    environment:
+      POSTGRES_DB: ${NOTIFICATION_DB_NAME:-notification_db}
+      POSTGRES_USER: ${NOTIFICATION_DB_USERNAME:-notification_user}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${NOTIFICATION_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - notification-postgres-data:/var/lib/postgresql/data
+    networks:
+      - notification-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: ../notification-service
+    image: bloodlink/notification-service:dev
+    container_name: notification-service
+    profiles: ["notification"]
+    depends_on:
+      notification-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://notification-postgres:5432/${NOTIFICATION_DB_NAME:-notification_db}
+      DB_USERNAME: ${NOTIFICATION_DB_USERNAME:-notification_user}
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      # Kafka (SCRUM-68) : listener interne du broker Compose
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # SMTP Mailtrap (SCRUM-68) : identifiants saisis via set-mailtrap-credentials.ps1, jamais dans le code
+      MAIL_HOST: ${NOTIFICATION_MAIL_HOST:-sandbox.smtp.mailtrap.io}
+      MAIL_PORT: ${NOTIFICATION_MAIL_PORT:-2525}
+      MAIL_USERNAME: ${NOTIFICATION_MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:-}
+      MAIL_FROM: ${NOTIFICATION_MAIL_FROM:-no-reply@bloodlink.local}
+      MAIL_MIN_INTERVAL_MS: ${NOTIFICATION_MAIL_MIN_INTERVAL_MS:-11000}
+      # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${NOTIFICATION_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+    ports:
+      - "8085:8085"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - notification-net
+      - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
+    restart: unless-stopped
+
+  # ---- loyalty-service (SCRUM-56) : démarré uniquement avec --profile loyalty ----
+  loyalty-postgres:
+    image: postgres:16
+    container_name: loyalty-postgres
+    profiles: ["loyalty"]
+    environment:
+      POSTGRES_DB: ${LOYALTY_DB_NAME:-loyalty_db}
+      POSTGRES_USER: ${LOYALTY_DB_USERNAME:-loyalty_user}
+      POSTGRES_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${LOYALTY_DB_HOST_PORT:-5434}:5432"
+    volumes:
+      - loyalty-postgres-data:/var/lib/postgresql/data
+    networks:
+      - loyalty-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  loyalty-service:
+    build:
+      context: ../loyalty-service
+    image: bloodlink/loyalty-service:dev
+    container_name: loyalty-service
+    profiles: ["loyalty"]
+    depends_on:
+      loyalty-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://loyalty-postgres:5432/${LOYALTY_DB_NAME:-loyalty_db}
+      DB_USERNAME: ${LOYALTY_DB_USERNAME:-loyalty_user}
+      DB_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+      # Kafka (SCRUM-81) : listener interne du broker Compose
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Points de fidelite (SCRUM-81) : valeurs par defaut, surchargeables dans infra/.env
+      LOYALTY_POINTS_PAR_DON: ${LOYALTY_POINTS_PAR_DON:-100}
+      LOYALTY_SEUIL_ARGENT: ${LOYALTY_SEUIL_ARGENT:-500}
+      LOYALTY_SEUIL_OR: ${LOYALTY_SEUIL_OR:-1500}
+      # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${LOYALTY_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+    ports:
+      - "8086:8086"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - loyalty-net
+      - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
+    restart: unless-stopped
+
+networks:
+  notification-net:
+    name: bloodlink-notification-net
+  loyalty-net:
+    name: bloodlink-loyalty-net
+
 volumes:
   postgres-data:
+  notification-postgres-data:
+  loyalty-postgres-data:

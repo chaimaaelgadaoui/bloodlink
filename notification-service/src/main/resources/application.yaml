@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notification_db}
+    username: ${DB_USERNAME:bloodlink}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+  # SMTP : Mailtrap en developpement. Identifiants UNIQUEMENT par variables d'environnement.
+  mail:
+    host: ${MAIL_HOST:sandbox.smtp.mailtrap.io}
+    port: ${MAIL_PORT:2525}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+management:
+  health:
+    # sinon /actuator/health ouvre une connexion SMTP et passe le service en DOWN si Mailtrap est injoignable
+    mail:
+      enabled: false
+
+notification:
+  mail:
+    from: ${MAIL_FROM:no-reply@bloodlink.local}
+    # delai minimum entre deux emails (Mailtrap gratuit : 1 email/seconde max) ; 0 = pas d'attente
+    min-interval-ms: ${MAIL_MIN_INTERVAL_MS:0}
+  donor-service:
+    # resolu par Eureka (RestClient @LoadBalanced) ; surchargeable pour un test local
+    url: ${DONOR_SERVICE_URL:http://donor-service}
+
+server:
+  port: 8085
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true

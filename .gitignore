@@ -27,3 +27,6 @@ logs/
 !.env.example
 *.pem
 *.key
+
+# Documents deposes par les donneurs : donnees personnelles, jamais dans Git [SCRUM-74]
+uploads/

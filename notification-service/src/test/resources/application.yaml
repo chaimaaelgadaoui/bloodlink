@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:notification_test;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+  kafka:
+    listener:
+      auto-startup: false
+  # hote factice : aucun email reel n'est envoye dans les tests (JavaMailSender mocke ou envoi non appele)
+  mail:
+    host: localhost
+    port: 2525
+
+management:
+  health:
+    mail:
+      enabled: false
+
+notification:
+  mail:
+    from: test@bloodlink.local
+
+eureka:
+  client:
+    enabled: false
