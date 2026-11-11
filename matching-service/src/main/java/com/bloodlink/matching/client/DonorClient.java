@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.List;
 import java.util.Set;
 
-@FeignClient(name = "donor-service")
+@FeignClient(name = "donor-service", fallbackFactory = DonorClientFallbackFactory.class)
 public interface DonorClient {
 
     /** GET /api/donors?groupes=O_NEGATIF&groupes=A_NEGATIF... */
