@@ -43,7 +43,7 @@ function CenterDashboardPage() {
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const [c, s, r] = await Promise.all([centerApi.me(), centerApi.stock(), requestApi.list()]);
+      const [c, s, r] = await Promise.all([centerApi.me().catch(() => null), centerApi.stock().catch(() => []), requestApi.list()]);
       const active = r.filter((d) => !isRequestExpired(d));
       // Donors who confirmed and still have to be validated at the center.
       const responses = await Promise.all(

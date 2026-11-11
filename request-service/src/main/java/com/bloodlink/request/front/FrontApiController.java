@@ -60,16 +60,28 @@ public class FrontApiController {
                     .toList();
         }
         if ("DONNEUR".equals(u.role())) {
-            Map<Long, String> mesReponses = reponseRepository.findByDonneurId(u.id()).stream()
-                    .collect(Collectors.toMap(r -> r.getDemande().getId(), r -> r.getReponse().name(), (a, b) -> a));
+            Map<Long, String> mesReponses = new HashMap<>();
+            for (var r : reponseRepository.findByDonneurId(u.id())) {
+                if (r.getDemande() != null && r.getReponse() != null) {
+                    mesReponses.putIfAbsent(r.getDemande().getId(), r.getReponse().name());
+                }
+            }
             LocalDateTime maintenant = LocalDateTime.now();
-            return demandeRepository.findAll().stream()
+            List<DemandeFront> resultat = new ArrayList<>();
+            demandeRepository.findAll().stream()
                     .filter(d -> mesReponses.containsKey(d.getId())
-                            || (STATUTS_OUVERTS.contains(d.getStatut().name())
+                            || (d.getStatut() != null && STATUTS_OUVERTS.contains(d.getStatut().name())
                                 && (d.getDateExpiration() == null || d.getDateExpiration().isAfter(maintenant))))
-                    .sorted(Comparator.comparing(DemandeDon::getDateCreation).reversed())
-                    .map(d -> FrontMapper.demande(d, mesReponses.get(d.getId())))
-                    .toList();
+                    .sorted(Comparator.comparing(DemandeDon::getDateCreation,
+                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .forEach(d -> {
+                        try {
+                            resultat.add(FrontMapper.demande(d, mesReponses.get(d.getId())));
+                        } catch (RuntimeException e) {
+                            System.err.println("Demande " + d.getId() + " ignoree : " + e);
+                        }
+                    });
+            return resultat;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Rôle non autorisé");
     }

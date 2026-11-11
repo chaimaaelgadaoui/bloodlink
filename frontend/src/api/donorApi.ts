@@ -34,5 +34,5 @@ export const donorApi = {
       ? mockResult(() => mockDb.donations.filter((d) => d.donneurId === 1))
       : http<Don[]>("/api/donors/me/donations"),
   alerts: () =>
-    useMock ? mockResult(() => mockAlerts()) : http<DemandeDon[]>("/api/donors/me/alerts"),
+    useMock ? mockResult(() => mockAlerts()) : http<DemandeDon[]>("/api/requests"),
 };
