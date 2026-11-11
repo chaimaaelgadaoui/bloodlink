@@ -8,6 +8,7 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 | `demande-creee` | request-service | matching-service | Un centre crée une demande urgente |
 | `donneurs-trouves` | matching-service | notification-service, request-service | Donneurs compatibles et proches trouvés |
 | `don-valide` | request-service | center-service, loyalty-service | Le centre valide un don |
+| `points-credites` | loyalty-service | notification-service | Les points d'un don valide viennent d'être crédités |
 
 ## demande-creee
 ```json
@@ -26,6 +27,16 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 {"eventId":"uuid","donId":108,"demandeId":42,"donneurId":17,"centreId":3,"groupeSanguin":"O_NEGATIF","quantite":1,"dateDon":"2026-10-14T15:40:00"}
 ```
 - center-service : augmente le stock ; loyalty-service : crédite des points au donneur.
+
+## points-credites
+```json
+{"eventId":"uuid","donId":108,"demandeId":42,"donneurId":17,"pointsGagnes":100,"pointsActuels":500,"pointsCumules":500,"niveau":"ARGENT","niveauPrecedent":"BRONZE","niveauChange":true,"dateCredit":"2026-10-14T15:40:05"}
+```
+- Publié par loyalty-service **après** le crédit des points d'un `don-valide` ; clé du message : `donneurId`.
+- `donneurId` : id du profil donneur. `pointsActuels` : solde dépensable ; `pointsCumules` : total gagné (détermine le niveau).
+- `niveau` / `niveauPrecedent` : BRONZE, ARGENT, OR ; `niveauChange` vaut `true` si le niveau vient de changer.
+- notification-service : envoie au donneur un email de confirmation avec les points gagnés. Un seul email par `donId` (publication « au moins une fois »).
+- Aucune donnée personnelle dans l'événement (ni nom, ni email, ni téléphone).
 
 ## Règles
 - `eventId` (UUID) pour ne pas traiter deux fois un message.

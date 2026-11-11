@@ -12,7 +12,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Critère d'acceptation SCRUM-56 : les tables des 4 entités sont créées au démarrage (+ don_credite, SCRUM-81). */
+/** Critère d'acceptation SCRUM-56 : les tables des 4 entités sont créées au démarrage (+ don_credite SCRUM-81, + evenement_sortant SCRUM-83). */
 @SpringBootTest
 class SchemaCreationTest {
 
@@ -28,7 +28,7 @@ class SchemaCreationTest {
                 tables.add(rs.getString("TABLE_NAME").toLowerCase());
             }
         }
-        assertEquals(Set.of("points_donneur", "partenaire", "recompense", "echange_recompense", "don_credite"), tables);
+        assertEquals(Set.of("points_donneur", "partenaire", "recompense", "echange_recompense", "don_credite", "evenement_sortant"), tables);
     }
 
     @Test

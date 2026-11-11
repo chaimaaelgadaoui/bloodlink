@@ -5,8 +5,11 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "notification",
-        uniqueConstraints = @UniqueConstraint(name = "uk_notification_event_donneur_canal",
-                columnNames = {"event_id", "donneur_id", "canal"}))
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_notification_event_donneur_canal",
+                        columnNames = {"event_id", "donneur_id", "canal"}),
+                // une seule confirmation par don et par canal [SCRUM-83] (don_id nul pour les autres types : sans effet)
+                @UniqueConstraint(name = "uk_notification_don_canal", columnNames = {"don_id", "canal"})})
 public class Notification {
 
     @Id
@@ -16,6 +19,14 @@ public class Notification {
     /** UUID de l'evenement donneurs-trouves : evite de notifier deux fois le meme message [SCRUM-68]. */
     @Column(name = "event_id", length = 64)
     private String eventId;
+
+    /** Nature de la notification (nul pour les lignes anterieures a SCRUM-83, qui sont des demandes urgentes). */
+    @Enumerated(EnumType.STRING)
+    private TypeNotification type;
+
+    /** Don confirme (type CONFIRMATION_DON) : cle de dedoublonnage metier, une confirmation par don [SCRUM-83]. */
+    @Column(name = "don_id")
+    private Long donId;
 
     @Column(nullable = false)
     private Long donneurId;
@@ -43,6 +54,12 @@ public class Notification {
 
     public String getEventId() { return eventId; }
     public void setEventId(String eventId) { this.eventId = eventId; }
+
+    public TypeNotification getType() { return type; }
+    public void setType(TypeNotification type) { this.type = type; }
+
+    public Long getDonId() { return donId; }
+    public void setDonId(Long donId) { this.donId = donId; }
 
     public Long getDonneurId() { return donneurId; }
     public void setDonneurId(Long donneurId) { this.donneurId = donneurId; }

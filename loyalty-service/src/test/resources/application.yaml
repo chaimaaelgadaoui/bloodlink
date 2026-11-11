@@ -11,6 +11,10 @@ spring:
     listener:
       auto-startup: false
 
+loyalty:
+  outbox:
+    actif: false   # le publieur est active explicitement par les tests d'integration Kafka
+
 eureka:
   client:
     enabled: false
