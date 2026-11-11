@@ -1,7 +1,7 @@
 import { http, useMock, mockResult } from "./client";
 import { mockAlerts, mockDb, nextEligibleDate, requireMockRole } from "./mock";
 import { profileSchema } from "./validation";
-import type { Donneur, Don, DemandeDon, Eligibility } from "./models";
+import type { Donneur, Don, DemandeDon, Eligibility, Centre } from "./models";
 export const donorApi = {
   me: () =>
     useMock
@@ -34,5 +34,13 @@ export const donorApi = {
       ? mockResult(() => mockDb.donations.filter((d) => d.donneurId === 1))
       : http<Don[]>("/api/donors/me/donations"),
   alerts: () =>
-    useMock ? mockResult(() => mockAlerts()) : http<DemandeDon[]>("/api/requests"),
+    useMock
+      ? mockResult(() => mockAlerts())
+      : Promise.all([
+          http<DemandeDon[]>("/api/requests"),
+          // Nom et adresse des centres : center-service (si indisponible, on affiche seulement le numero)
+          http<Centre[]>("/api/centers").catch(() => [] as Centre[]),
+        ]).then(([demandes, centres]) =>
+          demandes.map((d) => ({ ...d, centre: d.centre ?? centres.find((c) => c.id === d.centreId) })),
+        ),
 };

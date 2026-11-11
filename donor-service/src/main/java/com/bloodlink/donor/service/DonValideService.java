@@ -51,8 +51,8 @@ public class DonValideService {
             return Resultat.DOUBLON;
         }
 
-        // 3. donneurId = id du PROFIL donneur (Donneur.id)
-        Optional<Donneur> trouve = donneurRepository.findById(event.donneurId());
+        // 3. donneurId = id du COMPTE (auth-service), comme dans tout BloodLink (request-service, loyalty-service)
+        Optional<Donneur> trouve = donneurRepository.findByUtilisateurId(event.donneurId());
         if (trouve.isEmpty()) {
             log.warn("don-valide ignore : donneur {} introuvable (don {})", event.donneurId(), event.donId());
             return Resultat.DONNEUR_INCONNU;
