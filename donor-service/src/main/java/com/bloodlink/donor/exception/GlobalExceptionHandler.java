@@ -8,15 +8,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Transforme les exceptions en reponses HTTP claires (JSON + bon code) [SCRUM-62]. */
+/** Transforme les exceptions en reponses HTTP claires (JSON + bon code) [SCRUM-62, SCRUM-74]. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -43,6 +47,37 @@ public class GlobalExceptionHandler {
                 request, null);
     }
 
+    // 400 : fichier vide, type non autorise ou contenu falsifie [SCRUM-74]
+    @ExceptionHandler(FichierInvalideException.class)
+    public ResponseEntity<ErreurResponse> fichierInvalide(FichierInvalideException ex,
+                                                         HttpServletRequest request) {
+        return construire(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
+    }
+
+    // 400 : champ "fichier" absent de la requete [SCRUM-74]
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErreurResponse> fichierManquant(MissingServletRequestPartException ex,
+                                                         HttpServletRequest request) {
+        return construire(HttpStatus.BAD_REQUEST,
+                "Le fichier est obligatoire (champ 'fichier')", request, null);
+    }
+
+    // 413 : fichier de plus de 5 Mo [SCRUM-74]
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErreurResponse> tropVolumineux(MaxUploadSizeExceededException ex,
+                                                        HttpServletRequest request) {
+        return construire(HttpStatus.CONTENT_TOO_LARGE,
+                "Fichier trop volumineux : 5 Mo maximum", request, null);
+    }
+
+    // 400 : requete qui n'est pas en multipart/form-data [SCRUM-74]
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErreurResponse> multipartInvalide(MultipartException ex,
+                                                           HttpServletRequest request) {
+        return construire(HttpStatus.BAD_REQUEST,
+                "La requete doit etre envoyee en multipart/form-data", request, null);
+    }
+
     // 401 : pas d'identite (requete qui n'est pas passee par la gateway)
     @ExceptionHandler(NonAuthentifieException.class)
     public ResponseEntity<ErreurResponse> nonAuthentifie(NonAuthentifieException ex,
@@ -64,6 +99,13 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.NOT_FOUND, ex.getMessage(), request, null);
     }
 
+    // 404 : document inexistant OU d'un autre donneur (on ne revele pas qu'il existe) [SCRUM-74]
+    @ExceptionHandler(DocumentIntrouvableException.class)
+    public ResponseEntity<ErreurResponse> documentIntrouvable(DocumentIntrouvableException ex,
+                                                              HttpServletRequest request) {
+        return construire(HttpStatus.NOT_FOUND, ex.getMessage(), request, null);
+    }
+
     // 409 : email deja pris par un autre donneur
     @ExceptionHandler(EmailDejaUtiliseException.class)
     public ResponseEntity<ErreurResponse> emailPris(EmailDejaUtiliseException ex,
@@ -71,9 +113,14 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.CONFLICT, ex.getMessage(), request, null);
     }
 
+    // Erreurs Spring classiques (405 mauvaise methode, 404 URL inconnue...) : garder leur vrai code
     // 500 : erreur imprevue -> details dans les logs, jamais envoyes au client
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErreurResponse> inattendue(Exception ex, HttpServletRequest request) {
+        if (ex instanceof ErrorResponse erreurSpring) {
+            HttpStatus status = HttpStatus.valueOf(erreurSpring.getStatusCode().value());
+            return construire(status, status.getReasonPhrase(), request, null);
+        }
         log.error("Erreur inattendue sur {}", request.getRequestURI(), ex);
         return construire(HttpStatus.INTERNAL_SERVER_ERROR,
                 "Erreur interne, reessayez plus tard", request, null);
