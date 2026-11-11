@@ -3,6 +3,7 @@
 Socle du service BloodLink dédié à la fidélité des donneurs : points, récompenses, partenaires et échanges.
 Il consomme l'événement Kafka `don-valide` pour **créditer des points** à chaque don validé et gérer les **niveaux Bronze / Argent / Or** (SCRUM-81), et porte les 4 entités JPA de fidélité avec leurs repositories.
 Il expose aussi le **catalogue des récompenses**, l'**échange de points** contre une récompense et les **codes à usage unique** (SCRUM-82).
+Après chaque crédit, il **publie l'événement `points-credites`** (SCRUM-83) pour que le notification-service confirme le don par email. Aucun endpoint HTTP pour l'instant (API de lecture et échanges de récompenses : SCRUM-82).
 
 - **Port :** 8086
 - **Base :** PostgreSQL `loyalty_db`
@@ -112,6 +113,21 @@ GET /internal/donors/by-user/{utilisateurId}
 - Si le compte n'a pas de profil (`404`), l'API répond `404 PROFIL_DONNEUR_ABSENT`.
 - Sécurité : comme pour les autres services, les en-têtes `X-User-*` ne sont fiables que derrière la gateway (SCRUM-61) ; le port 8086 ne doit pas être exposé directement.
 
+## Publication de `points-credites` (SCRUM-83)
+
+Après le crédit des points d'un don, le service publie sur le topic **`points-credites`** (clé = `donneurId`, consommateur : notification-service, format dans `docs/kafka-events.md`). L'événement ne contient **aucune donnée personnelle**, seulement des identifiants :
+
+```json
+{"eventId":"uuid","donId":108,"demandeId":42,"donneurId":17,"pointsGagnes":100,"pointsActuels":500,"pointsCumules":500,
+ "niveau":"ARGENT","niveauPrecedent":"BRONZE","niveauChange":true,"dateCredit":"2026-11-08T10:00:00"}
+```
+
+- **Pourquoi un événement ?** Les points et les niveaux sont calculés ici (propriétaire de la règle) : le notification-service ne peut ni les recalculer ni les connaître sans dupliquer la règle. Cet événement est publié **après** le crédit, donc ses valeurs sont exactes.
+- **Publication fiable (boîte d'envoi / outbox)** : l'événement est écrit dans la table `evenement_sortant` **dans la même transaction que le crédit** (avec `don_credite`). Un publieur planifié (`PublicationOutbox`, toutes les 2 s) l'envoie à Kafka et ne le marque `publieLe` qu'**après l'accusé de réception**. Si Kafka est indisponible, la ligne reste en attente (compteur `tentatives`) et est réessayée au passage suivant : le crédit n'est jamais publié « à moitié », et une confirmation n'est que **retardée**, jamais perdue.
+- **Au moins une fois** : si l'accusé est perdu, l'événement peut être publié deux fois ; le consommateur dédoublonne par `donId`. Un `don-valide` rejoué ne crée pas de nouvel événement (la ligne d'outbox naît avec `don_credite`).
+- **Configuration** : `loyalty.outbox.actif` (`LOYALTY_OUTBOX_ACTIF`, `true` par défaut) et `loyalty.outbox.intervalle-ms` (`LOYALTY_OUTBOX_INTERVALLE_MS`, 2000). Le producteur a des délais courts (`max.block.ms` 5 s, `delivery.timeout.ms` 10 s) pour ne pas bloquer le publieur si Kafka est arrêté.
+- Plusieurs instances du service pourraient publier la même ligne : acceptable grâce au dédoublonnage côté consommateur.
+
 ## Lancer
 
 Prérequis : PostgreSQL avec la base `loyalty_db` (créée par `infra/init-db.sql`), Kafka (`localhost:9092`, topic `don-valide` créé par `infra/`) et `eureka-server` démarré (8761).
@@ -126,15 +142,17 @@ Le service doit apparaître dans http://localhost:8761 et `http://localhost:8086
 ## Tests
 
 `./mvnw test` : base H2 en mémoire, Eureka et listener Kafka désactivés (`src/test/resources/application.yaml`). **Docker est nécessaire** pour `DonValideKafkaIntegrationTest` et `LoyaltyApiIntegrationTest` (PostgreSQL via Testcontainers) ; les autres tests n'en ont pas besoin. Le fichier de test remplace celui de `main` : il redéfinit donc `open-in-view: false`, comme en production.
+`./mvnw test` : base H2 en mémoire, Eureka et listener Kafka désactivés (`src/test/resources/application.yaml`). **Docker est nécessaire** pour `DonValideKafkaIntegrationTest` et `PointsCreditesKafkaIntegrationTest` (PostgreSQL via Testcontainers) ; les autres tests n'en ont pas besoin.
 
 - `LoyaltyServiceApplicationTests` : le contexte Spring démarre.
-- `SchemaCreationTest` : les tables sont créées (4 entités + `don_credite`) ; seules les clés étrangères internes existent (aucune vers un donneur).
+- `SchemaCreationTest` : les tables sont créées (4 entités + `don_credite` + `evenement_sortant`) ; seules les clés étrangères internes existent (aucune vers un donneur).
 - `RepositoryPersistenceTest` : enregistrement et relecture des 4 entités, unicité de `donneurId`, relations Partenaire → Recompense et Recompense → EchangeRecompense, refus d'une récompense sans partenaire et d'un échange sans récompense.
 
 - `NiveauCalculateurTest` : passage de niveau exactement aux seuils (499 / 500 / 1499 / 1500), seuils configurables, configuration incohérente refusée.
 - `PointsServiceTest` (unitaires) et `DonValideConsumerTest` : crédit, 5e et 15e don, solde dépensé sans baisse de niveau, doublon, événement invalide, JSON illisible.
 - `EchangeServiceTest`, `CodeServiceTest`, `IdentiteServiceTest`, `CodeGeneratorTest`, `RestDonneurIdentiteClientTest`, `DonorClientConfigTest` (unitaires) : échange (points actuels seulement, stock, code), solde insuffisant, stock épuisé, récompense inconnue, code déjà utilisé, rôles, donor-service 404 / 503, format et unicité des codes.
 - `LoyaltyApiIntegrationTest` (MockMvc + PostgreSQL réel, donor-service simulé) : parcours complet, **même code utilisé deux fois** (`200` puis `409`), **10 utilisations simultanées du même code** (une seule réussit), **deux échanges simultanés** avec un solde pour un seul (un `201`, un `409`), **5 donneurs sur une récompense en stock 1** (un seul réussit, stock jamais négatif), erreurs 400 / 401 / 403 / 404 / 503, gestion du catalogue par l'ADMIN.
+- `PublicationOutboxTest` (unitaires) et `PointsCreditesKafkaIntegrationTest` (Kafka embarqué + PostgreSQL réel) : l'événement `points-credites` est publié avec les bons champs et la clé `donneurId`, `niveauChange` au 5e don (BRONZE → ARGENT), un `don-valide` rejoué ne produit qu'un événement, un échec Kafka laisse la ligne en attente puis elle est republiée.
 - `DonValideKafkaIntegrationTest` (Kafka embarqué + PostgreSQL réel) : points +100 après un don, BRONZE → ARGENT au 5e don et ARGENT → OR au 15e, doublons (rejeu, autre `eventId`, plusieurs threads), 20 dons simultanés du même donneur, plusieurs donneurs en parallèle.
 
 La création réelle des tables sur PostgreSQL et l'enregistrement Eureka se vérifient en lançant le service (voir ci-dessus) :

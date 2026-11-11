@@ -44,7 +44,7 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        for topic in demande-creee donneurs-trouves don-valide; do
+        for topic in demande-creee donneurs-trouves don-valide points-credites; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list

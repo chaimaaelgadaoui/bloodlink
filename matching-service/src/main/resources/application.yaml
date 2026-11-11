@@ -6,6 +6,15 @@ spring:
     consumer:
       group-id: matching-service
       auto-offset-reset: earliest
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
 
 server:
   port: 8083
@@ -16,3 +25,8 @@ eureka:
       defaultZone: http://localhost:8761/eureka/
   instance:
     prefer-ip-address: true
+
+bloodlink:
+  matching:
+    rayon-km: 10
+    delai-min-jours: 56

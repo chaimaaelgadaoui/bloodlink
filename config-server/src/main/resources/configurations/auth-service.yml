@@ -1,0 +1,17 @@
+server:
+  port: 8087
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/auth_db
+    username: bloodlink
+    password: bloodlink
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+jwt:
+  # Clé de signature des tokens (en dev : valeur par défaut ; en prod : variable d'environnement JWT_SECRET)
+  secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
+  expiration-ms: 3600000

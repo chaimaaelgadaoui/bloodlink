@@ -1,7 +1,7 @@
 # notification-service
 
 Service BloodLink qui prévient les donneurs trouvés pour une demande urgente : il consomme l'événement Kafka `donneurs-trouves`, envoie un **email** (Spring Mail, Mailtrap en développement) et un **SMS simulé** (simple log) à chaque donneur, et **enregistre chaque notification**.
-Aucun endpoint HTTP métier.
+Il envoie aussi, à chaque don validé, un **email de confirmation avec les points gagnés** (SCRUM-83). Aucun endpoint HTTP métier.
 
 - **Port :** 8085
 - **Base :** PostgreSQL `notification_db`
@@ -14,9 +14,20 @@ Aucun endpoint HTTP métier.
 4. **Un échec n'arrête rien** : le statut est `ECHEC` avec un code court, le donneur suivant est traité et le consommateur continue. Il n'y a pas de relance automatique des `ECHEC`.
 5. **Pas de doublon** : la contrainte d'unicité `(event_id, donneur_id, canal)` et un contrôle préalable font qu'un événement reçu deux fois n'envoie rien de plus.
 
+### Confirmation d'un don validé (SCRUM-83)
+
+`PointsCreditesConsumer` lit le topic **`points-credites`** (`group-id: notification-service`, publié par le loyalty-service **après** le crédit des points, format dans `docs/kafka-events.md`). Le service ne consomme pas `don-valide` : les points et le niveau sont calculés par le loyalty-service, et l'événement `points-credites` contient exactement les valeurs à afficher (pas de règle dupliquée, pas de course avec le crédit).
+
+L'email (un seul canal, pas de SMS) contient : la confirmation du don, les **points gagnés**, le **solde** actuel et le **niveau** ; si `niveauChange` est vrai, un message spécial (« Félicitations ! Vous passez au niveau Argent ! »). Les coordonnées viennent du donor-service, comme pour SCRUM-68 (`GET /internal/donors/{id}/contact`, `donneurId` = id du profil).
+
+- **Une seule confirmation par don** : clé métier `donId` (colonne `notification.don_id`, unicité `(don_id, canal)`), en plus d'un contrôle préalable. Le même événement reçu deux fois, ou republié avec un autre `eventId` (la publication est « au moins une fois »), n'envoie qu'un email.
+- **Échec** (contact introuvable ou indisponible, adresse absente, SMTP refusé) : ligne `ECHEC` avec un code court (`DONNEUR_INTROUVABLE`, `CONTACT_INDISPONIBLE`, `EMAIL_ABSENT`, `ENVOI_IMPOSSIBLE`), sans relance automatique et sans interrompre le consommateur. L'email n'est jamais stocké.
+- Colonnes ajoutées à `notification` : `type` (`DEMANDE_URGENTE` pour SCRUM-68, `CONFIRMATION_DON` pour SCRUM-83) et `don_id`, nullables (les lignes de SCRUM-68 ne sont pas affectées).
+- Limite Mailtrap gratuit : voir `MAIL_MIN_INTERVAL_MS` ci-dessus (un email toutes les ~10 s, quota mensuel limité).
+
 ### Entité `Notification` (table `notification`)
 
-`id`, `eventId`, `donneurId`, `demandeId`, `canal` (`EMAIL` ou `SMS`), `dateEnvoi`, `statut` (`ENVOYEE` ou `ECHEC`), `motifEchec`.
+`id`, `eventId`, `type`, `donId`, `donneurId`, `demandeId`, `canal` (`EMAIL` ou `SMS`), `dateEnvoi`, `statut` (`ENVOYEE` ou `ECHEC`), `motifEchec`.
 Ni l'email ni le téléphone ne sont stockés. Motifs d'échec : `DONNEUR_INTROUVABLE` (404 du donor-service), `CONTACT_INDISPONIBLE` (donor-service injoignable ou en erreur), `EMAIL_ABSENT`, `TELEPHONE_ABSENT`, `ENVOI_IMPOSSIBLE` (SMTP refusé ou sans réponse).
 
 ### Contrat attendu du donor-service (à fournir par son responsable)
@@ -74,6 +85,7 @@ Le service doit apparaître dans http://localhost:8761.
 
 - `NotificationServiceTest` : unitaires (envoi, échec SMTP, donneur introuvable, contact absent, doublon, événement incomplet).
 - `DonneursTrouvesConsumerTest` et `RestDonneurContactClientTest` : lecture du JSON de `docs/kafka-events.md`, appel et erreurs du donor-service (faux serveur HTTP).
+- `ConfirmationDonServiceTest`, `PointsCreditesConsumerTest` et `PointsCreditesKafkaIntegrationTest` (SCRUM-83) : contenu de l'email (points gagnés, total, niveau, message de changement de niveau), une seule confirmation par `donId` (rejeu, autre `eventId`), contact absent, SMTP en panne, message illisible.
 - `DonneursTrouvesKafkaIntegrationTest` : Kafka embarqué → consommateur → base H2, `JavaMailSender` et donor-service simulés ; vérifie les emails, les lignes enregistrées, l'échec SMTP et le doublon.
 ## Docker (profil Compose `notification`)
 

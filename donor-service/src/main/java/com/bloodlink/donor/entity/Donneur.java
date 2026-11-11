@@ -11,6 +11,10 @@ public class Donneur {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Id du compte dans auth-service (en-tete X-User-Id) : relie le profil a son proprietaire [SCRUM-62] */
+    @Column(unique = true)
+    private Long utilisateurId;
+
     @Column(nullable = false)
     private String nom;
 
@@ -39,6 +43,9 @@ public class Donneur {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public Long getUtilisateurId() { return utilisateurId; }
+    public void setUtilisateurId(Long utilisateurId) { this.utilisateurId = utilisateurId; }
 
     public String getNom() { return nom; }
     public void setNom(String nom) { this.nom = nom; }
