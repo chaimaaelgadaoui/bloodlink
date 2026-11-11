@@ -8,8 +8,25 @@ spring:
     gateway:
       server:
         webflux:
+          # Autorise le frontend (Vite) à appeler la gateway depuis le navigateur
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "http://localhost:5173"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
           routes:
-            # /api/donors/** -> donor-service (adresse trouvée via Eureka)
+            # /auth/** (frontend) -> /api/auth/** (auth-service)
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/auth/**
+              filters:
+                - RewritePath=/auth/(?<segment>.*), /api/auth/${segment}
+
             - id: donor-service
               uri: lb://donor-service
               predicates:
