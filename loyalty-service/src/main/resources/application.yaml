@@ -23,6 +23,9 @@ spring:
 
 # Points de fidelite [SCRUM-81] : valeurs par defaut, surchargeables par variables d'environnement
 loyalty:
+  # donor-service resolu par Eureka (RestClient @LoadBalanced) ; surchargeable pour un test local [SCRUM-82]
+  donor-service:
+    url: ${DONOR_SERVICE_URL:http://donor-service}
   # boite d'envoi des evenements sortants (SCRUM-83)
   outbox:
     actif: ${LOYALTY_OUTBOX_ACTIF:true}
