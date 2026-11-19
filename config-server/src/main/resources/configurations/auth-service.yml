@@ -10,8 +10,29 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+  # Envoi des emails (SMTP Gmail). Identifiants UNIQUEMENT par variables d'environnement [verification email]
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 jwt:
   # Clé de signature des tokens (en dev : valeur par défaut ; en prod : variable d'environnement JWT_SECRET)
   secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
   expiration-ms: 3600000
+
+# Verification de l'email a l'inscription [verification email]
+bloodlink:
+  verification:
+    # Duree de validite du code a 6 chiffres envoye par email
+    expiration-minutes: 5

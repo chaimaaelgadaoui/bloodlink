@@ -7,6 +7,7 @@ import com.bloodlink.auth.dto.UtilisateurResponse;
 import com.bloodlink.auth.entity.Role;
 import com.bloodlink.auth.entity.Utilisateur;
 import com.bloodlink.auth.exception.EmailDejaUtiliseException;
+import com.bloodlink.auth.exception.EmailNonVerifieException;
 import com.bloodlink.auth.exception.IdentifiantsInvalidesException;
 import com.bloodlink.auth.exception.RoleNonAutoriseException;
 import com.bloodlink.auth.repository.UtilisateurRepository;
@@ -20,13 +21,16 @@ public class AuthService {
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final VerificationEmailService verificationEmailService;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       VerificationEmailService verificationEmailService) {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.verificationEmailService = verificationEmailService;
     }
 
     @Transactional
@@ -48,9 +52,13 @@ public class AuthService {
         utilisateur.setEmail(email);
         utilisateur.setMotDePasse(passwordEncoder.encode(request.password()));
         utilisateur.setRole(request.role());
+        utilisateur.setEmailVerifie(false); // compte inactif avant le clic sur le lien [verification email]
 
         // 4. Enregistrement dans auth_db
         Utilisateur sauvegarde = utilisateurRepository.save(utilisateur);
+
+        // 5. Envoi du code de verification par email [verification email]
+        verificationEmailService.envoyerCode(sauvegarde);
         return new UtilisateurResponse(
                 sauvegarde.getId(),
                 sauvegarde.getNom(),
@@ -67,6 +75,11 @@ public class AuthService {
 
         if (!passwordEncoder.matches(request.password(), utilisateur.getMotDePasse())) {
             throw new IdentifiantsInvalidesException();
+        }
+
+        // Mot de passe correct mais email pas encore confirme -> 403 [verification email]
+        if (!utilisateur.isEmailVerifie()) {
+            throw new EmailNonVerifieException();
         }
 
         String token = jwtService.generateToken(utilisateur);
