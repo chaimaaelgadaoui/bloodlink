@@ -1,0 +1,37 @@
+# Détection de secrets avec Gitleaks (SCRUM-110, DevSecOps).
+# Le pipeline échoue si un mot de passe, une clé ou un jeton est trouvé dans le code
+# ou dans l'historique Git. Le rapport ne montre jamais la valeur du secret (--redact).
+name: Gitleaks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: Détection de secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer tout l'historique Git
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scanner le dépôt avec Gitleaks
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
+            detect --source /repo --redact --verbose \
+            --report-format sarif --report-path /repo/gitleaks.sarif --exit-code 1
+
+      - name: Garder le rapport (sans les secrets)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-gitleaks
+          path: gitleaks.sarif
+          if-no-files-found: ignore
