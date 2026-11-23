@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// Ces tests utilisent le mode mock : on les saute quand on teste le vrai backend.
+test.skip(!!process.env["E2E_REEL"], "Mode mock seulement");
+
 // Le mock vit en mémoire : un rechargement de page le remet à zéro. Après le premier
 // chargement, on ne navigue donc qu'en cliquant (navigation côté client), comme un utilisateur.
 
