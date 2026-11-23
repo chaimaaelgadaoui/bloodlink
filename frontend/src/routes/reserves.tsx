@@ -13,7 +13,7 @@ import {
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { MapView } from "@/components/map/map-view";
-import { PageError, PageLoading } from "@/components/app-shell";
+import { EmptyState, PageError, PageLoading } from "@/components/app-shell";
 import { ReserveDrop } from "@/components/reserves/reserve-drop";
 import { useReserves } from "@/hooks/use-reserves";
 import { formatDateTime, ltr } from "@/lib/format";
@@ -58,7 +58,11 @@ function ReservesPage() {
           {state === "loading" && <PageLoading />}
           {state === "error" && <PageError message={t("error")} onRetry={() => void reload()} />}
 
-          {state === "ready" && (
+          {state === "ready" && reserves.length === 0 && (
+            <EmptyState>{t("reservesUnavailable")}</EmptyState>
+          )}
+
+          {state === "ready" && reserves.length > 0 && (
             <>
               <section className="surface">
                 <div className="surface-head">

@@ -15,12 +15,13 @@ import type {
 } from "./models";
 import { decodeToken, readToken } from "./session";
 import { distanceKm } from "@/lib/geo";
+import { LOYALTY_LEVELS } from "./backend";
 
 const DAY = 24 * 3600 * 1000;
 const HOUR = 3600 * 1000;
 
-/** Délai minimum entre deux dons, en jours (valeurs de référence à confirmer). */
-export const MIN_DAYS_BETWEEN_DONATIONS: Record<string, number> = { M: 60, F: 90 };
+/** Délai minimum entre deux dons, en jours : même valeur que le donor-service et le matching. */
+export const MIN_DAYS_BETWEEN_DONATIONS = 56;
 
 /** Quels groupes peuvent donner à un receveur donné. */
 export const COMPATIBLE_DONORS: Record<string, string[]> = {
@@ -35,9 +36,9 @@ export const COMPATIBLE_DONORS: Record<string, string[]> = {
 };
 
 /** Date à partir de laquelle un donneur peut de nouveau donner. */
-export function nextEligibleDate(d: Pick<Donneur, "dateDernierDon" | "sexe">): Date {
+export function nextEligibleDate(d: Pick<Donneur, "dateDernierDon">): Date {
   if (!d.dateDernierDon) return new Date(0);
-  const gap = MIN_DAYS_BETWEEN_DONATIONS[d.sexe ?? "M"] ?? 60;
+  const gap = MIN_DAYS_BETWEEN_DONATIONS;
   return new Date(new Date(d.dateDernierDon).getTime() + gap * DAY);
 }
 
@@ -92,6 +93,10 @@ const responses: DonorResponse[] = seed.responses.flatMap((r) => {
 
 const seedPoints = seed.points[0] as (typeof seed.points)[number];
 
+function levelFor(pointsCumules: number): string {
+  return [...LOYALTY_LEVELS].reverse().find((l) => pointsCumules >= l.min)?.niveau ?? "Bronze";
+}
+
 export const mockDb = {
   donor,
   center,
@@ -108,12 +113,13 @@ export const mockDb = {
   requests,
   donations: seed.donations.map((d) => ({ ...d, centre: centerOf(d.centreId) })) as Don[],
   responses,
-  levels: seed.levels,
+  /** Mêmes niveaux que le loyalty-service. */
+  levels: LOYALTY_LEVELS,
   points: {
     id: 1,
     donneurId: 1,
     pointsActuels: seedPoints.pointsActuels,
-    niveau: seedPoints.niveau,
+    niveau: levelFor(seedPoints.pointsCumules),
     nombreDonsTotal: seedPoints.nombreDonsTotal,
   } as PointsDonneur,
   pointsCumules: seedPoints.pointsCumules,

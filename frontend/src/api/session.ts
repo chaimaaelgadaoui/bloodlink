@@ -1,5 +1,7 @@
 import type { Role } from "./models";
-export function decodeToken(token: string): { sub: string; role: Role; exp: number } | null {
+export function decodeToken(
+  token: string,
+): { sub: string; role: Role; exp: number; email?: string } | null {
   try {
     const part = token.split(".")[1];
     if (!part) return null;
@@ -7,7 +9,12 @@ export function decodeToken(token: string): { sub: string; role: Role; exp: numb
     const role = data.role ?? data.roles?.[0];
     if (!["DONNEUR", "CENTRE", "ADMIN"].includes(role) || typeof data.exp !== "number" || !data.sub)
       return null;
-    return { sub: String(data.sub), role, exp: data.exp };
+    return {
+      sub: String(data.sub),
+      role,
+      exp: data.exp,
+      ...(typeof data.email === "string" ? { email: data.email } : {}),
+    };
   } catch {
     return null;
   }

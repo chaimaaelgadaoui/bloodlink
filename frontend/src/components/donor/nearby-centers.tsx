@@ -14,7 +14,7 @@ const levelKey = { critical: "levelCritical", low: "levelLow", ok: "levelOk" } a
 export function NearbyCenters({ donor }: { donor: Donneur }) {
   const { t } = useTranslation();
   const { state, reserves } = useReserves();
-  if (state !== "ready") return null;
+  if (state !== "ready" || reserves.length === 0) return null;
 
   const closest = reserves
     .map((r) => ({ ...r, km: distanceKm(donor, r.centre) }))

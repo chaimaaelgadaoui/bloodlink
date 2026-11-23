@@ -51,7 +51,7 @@ function CenterStockPage() {
   async function save(row: StockSang) {
     setBusyId(row.id);
     try {
-      const updated = await centerApi.updateStock(row.id, { seuilAlerte: Number(draft[row.id]) });
+      const updated = await centerApi.updateStock(row, { seuilAlerte: Number(draft[row.id]) });
       setStock((list) =>
         list.map((s) =>
           s.id === row.id

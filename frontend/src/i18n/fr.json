@@ -243,7 +243,7 @@
   "ruleWeight": "Peser au moins 50 kg",
   "ruleWeightText": "Un prélèvement de sang total dure environ 10 minutes.",
   "ruleDelay": "Respecter le délai entre deux dons",
-  "ruleDelayText": "Environ 2 mois pour les hommes et 3 mois pour les femmes.",
+  "ruleDelayText": "Au moins 56 jours (8 semaines) entre deux dons de sang.",
   "rulesNote": "Conditions indicatives : le personnel du centre confirme votre aptitude le jour du don.",
   "todayReserves": "Les réserves aujourd'hui",
   "todayReservesText": "Le niveau national de chaque groupe sanguin, mis à jour par les centres.",
@@ -286,5 +286,7 @@
   "mainNav": "Navigation principale",
   "sex": "Sexe",
   "sexM": "Homme",
-  "sexF": "Femme"
+  "sexF": "Femme",
+  "weakPassword": "8 à 72 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial, sans espace.",
+  "reservesUnavailable": "Les réserves publiques ne sont pas encore disponibles. Réessayez plus tard."
 }

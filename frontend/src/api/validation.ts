@@ -25,16 +25,20 @@ export const profileSchema = z.object({
   email: z.string().trim().email("invalidEmail").max(255),
   telephone: phone,
   groupeSanguin: z.enum(bloodGroups, { errorMap: () => ({ message: "invalid" }) }),
-  // Le délai entre deux dons dépend du sexe (environ 2 mois pour un homme, 3 pour une femme).
-  sexe: z.enum(["M", "F"], { errorMap: () => ({ message: "required" }) }),
   dateNaissance: z.string().refine(isValidDonorBirthDate, "invalid"),
   poids: z.coerce.number().min(50, "invalid").max(500, "invalid"),
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
 });
 
+// Mêmes règles que l'auth-service : 8 à 72 caractères, une minuscule, une majuscule, un chiffre,
+// un caractère spécial et aucun espace.
 export const registerSchema = profileSchema.extend({
-  password: loginSchema.shape.password,
+  password: z
+    .string()
+    .min(8, "weakPassword")
+    .max(72, "weakPassword")
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S+$/, "weakPassword"),
 });
 
 export const requestSchema = z.object({

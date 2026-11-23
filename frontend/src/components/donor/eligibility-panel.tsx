@@ -18,7 +18,10 @@ export function EligibilityPanel({
   donations: Don[];
 }) {
   const { t } = useTranslation();
-  const next = new Date(eligibility.dateEligibilite).getTime();
+  // dateEligibilite est vide quand le backend ne peut pas la prévoir (âge, poids…).
+  const next = eligibility.dateEligibilite
+    ? new Date(eligibility.dateEligibilite).getTime()
+    : Date.now();
   const last = donor.dateDernierDon ? new Date(donor.dateDernierDon).getTime() : null;
   const daysLeft = Math.max(0, Math.ceil((next - Date.now()) / DAY));
   // Share of the waiting period already done (100 % when the donor can give).
