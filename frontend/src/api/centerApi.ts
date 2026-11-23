@@ -32,7 +32,7 @@ async function realStock(): Promise<StockSang[]> {
 }
 
 /**
- * Dons validés par mois sur les 6 derniers mois complets. Le backend n'a pas encore de route de
+ * Dons validés par mois sur les 6 derniers mois, mois en cours inclus. Le backend n'a pas encore de route de
  * statistiques : on additionne les dons validés de chaque demande du centre (request-service).
  */
 async function realMonthly(): Promise<CenterStats["monthly"]> {
@@ -43,7 +43,7 @@ async function realMonthly(): Promise<CenterStats["monthly"]> {
   ).flat();
   const today = new Date();
   const months: CenterStats["monthly"] = [];
-  for (let k = 6; k >= 1; k--) {
+  for (let k = 5; k >= 0; k--) {
     const first = new Date(today.getFullYear(), today.getMonth() - k, 1);
     const last = new Date(today.getFullYear(), today.getMonth() - k + 1, 1);
     const count = dons.filter((d) => {
