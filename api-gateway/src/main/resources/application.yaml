@@ -33,10 +33,13 @@ spring:
               predicates:
                 - Path=/api/donors/**
 
+            # Le request-service expose /requests et /dons (sans /api) : on retire /api avant de router.
             - id: request-service
               uri: lb://request-service
               predicates:
-                - Path=/api/requests/**, /api/donations/**
+                - Path=/api/requests/**, /api/dons/**, /api/donations/**
+              filters:
+                - RewritePath=/api/(?<segment>.*), /$\{segment}
 
             - id: matching-service
               uri: lb://matching-service
