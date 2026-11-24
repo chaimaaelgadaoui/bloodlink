@@ -30,3 +30,6 @@ logs/
 
 # Documents deposes par les donneurs : donnees personnelles, jamais dans Git [SCRUM-74]
 uploads/
+
+*-log.txt
+build-*.txt

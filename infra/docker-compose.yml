@@ -228,6 +228,57 @@ services:
       - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
     restart: unless-stopped
 
+  # ---- request-service (SCRUM-90) : demarre uniquement avec --profile request ----
+  request-service:
+    build:
+      context: ../request-service
+    image: bloodlink/request-service:dev
+    container_name: request-service
+    profiles: ["request"]
+    depends_on:
+      postgres:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    environment:
+      # Base request_db du PostgreSQL partage (creee par init-db.sql)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/request_db
+      SPRING_DATASOURCE_USERNAME: bloodlink
+      SPRING_DATASOURCE_PASSWORD: bloodlink
+      # Kafka : listener interne du broker Compose
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Eureka est lance sur l'hote ; on s'y enregistre avec un hostname joignable depuis l'hote
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${REQUEST_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+      TZ: Africa/Casablanca
+    ports:
+      - "8082:8082"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # ---- matching-service (SCRUM-90) : demarre uniquement avec --profile matching ----
+  matching-service:
+    build:
+      context: ../matching-service
+    image: bloodlink/matching-service:dev
+    container_name: matching-service
+    profiles: ["matching"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${MATCHING_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+      TZ: Africa/Casablanca
+    ports:
+      - "8083:8083"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
 networks:
   notification-net:
     name: bloodlink-notification-net
