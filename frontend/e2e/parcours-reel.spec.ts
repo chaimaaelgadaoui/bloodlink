@@ -2,11 +2,13 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 
 // Parcours complet sur le VRAI backend (SCRUM-101). Prérequis : tous les services démarrés
 // (gateway sur 8080) et le front lancé avec VITE_USE_MOCK=false.
+// L'auth-service doit tourner avec un code OTP fixe : OTP_CODE_FIXE=424242 (même valeur que E2E_OTP_CODE).
 // Lancement : E2E_REEL=1 npx playwright test e2e/parcours-reel.spec.ts
 test.skip(!process.env["E2E_REEL"], "Test sur le vrai backend : définir E2E_REEL=1");
 
 const API = process.env["E2E_API_URL"] ?? "http://localhost:8080";
 const PASSWORD = "Idammen2026!";
+const OTP = process.env["E2E_OTP_CODE"] ?? "424242";
 const suffix = Date.now() % 1_000_000;
 const donorEmail = `soukaina.bachir${suffix}@exemple.ma`;
 const centreEmail = `crts.casablanca${suffix}@sante.gov.ma`;
@@ -19,7 +21,9 @@ async function createCentre(api: APIRequestContext) {
   const login = await api.post(`${API}/api/auth/login`, {
     data: { email: centreEmail, password: PASSWORD },
   });
-  const { token } = await login.json();
+  const { defiId } = await login.json();
+  const verify = await api.post(`${API}/api/auth/verify-otp`, { data: { defiId, code: OTP } });
+  const { token } = await verify.json();
   const headers = { Authorization: `Bearer ${token}` };
   await api.put(`${API}/api/centers/me`, {
     headers,
@@ -54,6 +58,13 @@ async function login(page: Page, email: string, pro: boolean) {
     .fill(email);
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await otp(page);
+}
+
+/** Deuxième étape de la connexion : le code OTP (fixe pendant les tests). */
+async function otp(page: Page) {
+  await page.getByLabel("Code de vérification").fill(OTP);
+  await page.getByRole("button", { name: "Vérifier" }).click();
 }
 
 async function stockOPlus(page: Page) {
@@ -84,6 +95,7 @@ test("parcours réel : inscription, demande, réponse, validation, stock, éligi
   await page.getByLabel("Date de naissance").fill("2003-05-14");
   await page.getByLabel("Poids (kg)").fill("58");
   await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await otp(page);
   await expect(page.getByRole("heading", { name: "Bonjour Soukaina" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vous pouvez donner votre sang" })).toBeVisible();
 
