@@ -113,3 +113,12 @@ export const cities = [
   { key: "Oujda", latitude: 34.6814, longitude: -1.9086 },
   { key: "Meknes", latitude: 33.8935, longitude: -5.5473 },
 ];
+
+/** Document médical déposé par un donneur (donor-service, SCRUM-74). */
+export interface DocumentDonneur {
+  id: number;
+  nomOriginal: string;
+  typeMime: string;
+  taille: number;
+  dateDepot: string;
+}

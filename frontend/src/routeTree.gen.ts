@@ -21,6 +21,7 @@ import { Route as CenterResponsesRouteImport } from './routes/center.responses'
 import { Route as CenterStatsRouteImport } from './routes/center.stats'
 import { Route as CenterStockRouteImport } from './routes/center.stock'
 import { Route as DonorAlertsRouteImport } from './routes/donor.alerts'
+import { Route as DonorDocumentsRouteImport } from './routes/donor.documents'
 import { Route as DonorLoyaltyRouteImport } from './routes/donor.loyalty'
 import { Route as DonorProfileRouteImport } from './routes/donor.profile'
 
@@ -84,6 +85,11 @@ const DonorAlertsRoute = DonorAlertsRouteImport.update({
   path: '/donor/alerts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DonorDocumentsRoute = DonorDocumentsRouteImport.update({
+  id: '/donor/documents',
+  path: '/donor/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DonorLoyaltyRoute = DonorLoyaltyRouteImport.update({
   id: '/donor/loyalty',
   path: '/donor/loyalty',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/center/stats': typeof CenterStatsRoute
   '/center/stock': typeof CenterStockRoute
   '/donor/alerts': typeof DonorAlertsRoute
+  '/donor/documents': typeof DonorDocumentsRoute
   '/donor/loyalty': typeof DonorLoyaltyRoute
   '/donor/profile': typeof DonorProfileRoute
 }
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/center/stats': typeof CenterStatsRoute
   '/center/stock': typeof CenterStockRoute
   '/donor/alerts': typeof DonorAlertsRoute
+  '/donor/documents': typeof DonorDocumentsRoute
   '/donor/loyalty': typeof DonorLoyaltyRoute
   '/donor/profile': typeof DonorProfileRoute
 }
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/center/stats': typeof CenterStatsRoute
   '/center/stock': typeof CenterStockRoute
   '/donor/alerts': typeof DonorAlertsRoute
+  '/donor/documents': typeof DonorDocumentsRoute
   '/donor/loyalty': typeof DonorLoyaltyRoute
   '/donor/profile': typeof DonorProfileRoute
 }
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/center/stats'
     | '/center/stock'
     | '/donor/alerts'
+    | '/donor/documents'
     | '/donor/loyalty'
     | '/donor/profile'
   fileRoutesByTo: FileRoutesByTo
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/center/stats'
     | '/center/stock'
     | '/donor/alerts'
+    | '/donor/documents'
     | '/donor/loyalty'
     | '/donor/profile'
   id:
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/center/stats'
     | '/center/stock'
     | '/donor/alerts'
+    | '/donor/documents'
     | '/donor/loyalty'
     | '/donor/profile'
   fileRoutesById: FileRoutesById
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   CenterStatsRoute: typeof CenterStatsRoute
   CenterStockRoute: typeof CenterStockRoute
   DonorAlertsRoute: typeof DonorAlertsRoute
+  DonorDocumentsRoute: typeof DonorDocumentsRoute
   DonorLoyaltyRoute: typeof DonorLoyaltyRoute
   DonorProfileRoute: typeof DonorProfileRoute
 }
@@ -298,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DonorAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/donor/documents': {
+      id: '/donor/documents'
+      path: '/donor/documents'
+      fullPath: '/donor/documents'
+      preLoaderRoute: typeof DonorDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/donor/loyalty': {
       id: '/donor/loyalty'
       path: '/donor/loyalty'
@@ -328,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   CenterStatsRoute: CenterStatsRoute,
   CenterStockRoute: CenterStockRoute,
   DonorAlertsRoute: DonorAlertsRoute,
+  DonorDocumentsRoute: DonorDocumentsRoute,
   DonorLoyaltyRoute: DonorLoyaltyRoute,
   DonorProfileRoute: DonorProfileRoute,
 }
