@@ -69,7 +69,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, gateway
+        include: health,info,prometheus
 
 # Cle partagee avec auth-service pour verifier la signature des tokens [SCRUM-61]
 jwt:

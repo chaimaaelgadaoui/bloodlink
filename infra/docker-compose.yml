@@ -176,13 +176,68 @@ services:
       - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
     restart: unless-stopped
 
+  # ---- center-service (SCRUM-94) : démarré uniquement avec --profile center ----
+  center-postgres:
+    image: postgres:16
+    container_name: center-postgres
+    profiles: ["center"]
+    environment:
+      POSTGRES_DB: ${CENTER_DB_NAME:-center_db}
+      POSTGRES_USER: ${CENTER_DB_USERNAME:-center_user}
+      POSTGRES_PASSWORD: ${CENTER_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${CENTER_DB_HOST_PORT:-5435}:5432"
+    volumes:
+      - center-postgres-data:/var/lib/postgresql/data
+    networks:
+      - center-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  center-service:
+    build:
+      context: ../center-service
+    image: bloodlink/center-service:dev
+    container_name: center-service
+    profiles: ["center"]
+    depends_on:
+      center-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://center-postgres:5432/${CENTER_DB_NAME:-center_db}
+      DB_USERNAME: ${CENTER_DB_USERNAME:-center_user}
+      DB_PASSWORD: ${CENTER_DB_PASSWORD:-}
+      # Kafka : listener interne du broker Compose
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${CENTER_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+    ports:
+      - "8084:8084"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - center-net
+      - default   # reseau Compose par defaut : necessaire pour joindre kafka:29092
+    restart: unless-stopped
+
 networks:
   notification-net:
     name: bloodlink-notification-net
   loyalty-net:
     name: bloodlink-loyalty-net
+  center-net:
+    name: bloodlink-center-net
 
 volumes:
   postgres-data:
   notification-postgres-data:
   loyalty-postgres-data:
+  center-postgres-data:

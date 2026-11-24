@@ -19,3 +19,9 @@ spring:
 bloodlink:
   documents:
     dossier: uploads/documents
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
