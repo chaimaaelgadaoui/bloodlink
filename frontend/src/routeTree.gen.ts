@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReservesRouteImport } from './routes/reserves'
+import { Route as VerifyOtpRouteImport } from './routes/verify-otp'
 import { Route as CenterDashboardRouteImport } from './routes/center.dashboard'
 import { Route as CenterMapRouteImport } from './routes/center.map'
 import { Route as CenterRequestsRouteImport } from './routes/center.requests'
@@ -41,6 +42,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ReservesRoute = ReservesRouteImport.update({
   id: '/reserves',
   path: '/reserves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyOtpRoute = VerifyOtpRouteImport.update({
+  id: '/verify-otp',
+  path: '/verify-otp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CenterDashboardRoute = CenterDashboardRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   ReservesRoute: typeof ReservesRoute
+  VerifyOtpRoute: typeof VerifyOtpRoute
   CenterDashboardRoute: typeof CenterDashboardRoute
   CenterMapRoute: typeof CenterMapRoute
   CenterRequestsRoute: typeof CenterRequestsRoute
@@ -227,6 +240,13 @@ declare module '@tanstack/react-router' {
       path: '/reserves'
       fullPath: '/reserves'
       preLoaderRoute: typeof ReservesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-otp': {
+      id: '/verify-otp'
+      path: '/verify-otp'
+      fullPath: '/verify-otp'
+      preLoaderRoute: typeof VerifyOtpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/center/dashboard': {
@@ -300,6 +320,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ReservesRoute: ReservesRoute,
+  VerifyOtpRoute: VerifyOtpRoute,
   CenterDashboardRoute: CenterDashboardRoute,
   CenterMapRoute: CenterMapRoute,
   CenterRequestsRoute: CenterRequestsRoute,

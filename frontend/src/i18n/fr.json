@@ -288,5 +288,14 @@
   "sexM": "Homme",
   "sexF": "Femme",
   "weakPassword": "8 à 72 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial, sans espace.",
-  "reservesUnavailable": "Les réserves publiques ne sont pas encore disponibles. Réessayez plus tard."
+  "reservesUnavailable": "Les réserves publiques ne sont pas encore disponibles. Réessayez plus tard.",
+  "otpTitle": "Vérification du code",
+  "otpDescription": "Une étape de plus pour protéger votre compte.",
+  "otpSentTo": "Un code à 6 chiffres a été envoyé à",
+  "otpCode": "Code de vérification",
+  "otpVerify": "Vérifier",
+  "otpResend": "Renvoyer le code",
+  "otpResent": "Un nouveau code a été envoyé.",
+  "otpInvalid": "Le code contient 6 chiffres.",
+  "otpDemoHint": "Mode démo : le code est"
 }

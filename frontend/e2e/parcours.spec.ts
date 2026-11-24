@@ -142,6 +142,9 @@ test("inscription d'un nouveau donneur", async ({ page }) => {
   await page.getByLabel("Date de naissance").fill("1998-03-21");
   await page.getByLabel("Poids (kg)").fill("58");
   await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/verify-otp/);
+  await page.getByLabel("Code de vérification").fill("123456");
+  await page.getByRole("button", { name: "Vérifier" }).click();
   await expect(page).toHaveURL(/\/donor\/profile/);
   await expect(page.getByRole("heading", { name: "Bonjour Salma" })).toBeVisible();
   await expect(page.locator(".donor-card-group")).toHaveText("A-");

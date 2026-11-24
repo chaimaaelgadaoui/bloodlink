@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { authApi } from "@/api/authApi";
+import { authApi, savePendingOtp } from "@/api/authApi";
 import { useMock } from "@/api/client";
 import { loginSchema } from "@/api/validation";
 import { decodeToken, roleHome, saveToken } from "@/api/session";
@@ -57,8 +57,10 @@ function LoginPage() {
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      const { token } = await authApi.login(values);
-      enter(token);
+      // Mot de passe correct : un code est envoyé par e-mail, on passe à sa vérification.
+      const challenge = await authApi.login(values);
+      savePendingOtp(challenge);
+      void navigate({ to: "/verify-otp" });
     } catch (e) {
       toast.error(errorMessage(e, t));
     }
