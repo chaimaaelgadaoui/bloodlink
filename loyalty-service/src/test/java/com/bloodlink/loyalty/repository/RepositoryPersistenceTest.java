@@ -3,6 +3,7 @@ package com.bloodlink.loyalty.repository;
 import com.bloodlink.loyalty.entity.EchangeRecompense;
 import com.bloodlink.loyalty.entity.Partenaire;
 import com.bloodlink.loyalty.entity.NiveauFidelite;
+import com.bloodlink.loyalty.entity.StatutEchange;
 import com.bloodlink.loyalty.entity.PointsDonneur;
 import com.bloodlink.loyalty.entity.Recompense;
 import jakarta.persistence.EntityManager;
@@ -121,16 +122,18 @@ class RepositoryPersistenceTest {
         e.setDonneurId(4242L); // aucun donneur n'existe dans cette base : pas de clé étrangère
         e.setRecompense(recompense);
         e.setDateEchange(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
-        e.setStatut("VALIDE");
-        e.setCodeUtilisation("ABC-123");
+        e.setStatut(StatutEchange.GENERE);
+        e.setCodeUtilisation("BL-ABCD-EFGH-JKMN");
+        e.setPointsDepenses(300);
         EchangeRecompense saved = echangeRepository.saveAndFlush(e);
         em.clear();
 
         EchangeRecompense found = echangeRepository.findById(saved.getId()).orElseThrow();
         assertEquals(4242L, found.getDonneurId());
         assertEquals(recompense.getId(), found.getRecompense().getId());
-        assertEquals("VALIDE", found.getStatut());
-        assertEquals("ABC-123", found.getCodeUtilisation());
+        assertEquals(StatutEchange.GENERE, found.getStatut());
+        assertEquals("BL-ABCD-EFGH-JKMN", found.getCodeUtilisation());
+        assertEquals(300, found.getPointsDepenses());
         assertNotNull(found.getDateEchange());
         assertTrue(echangeRepository.findByDonneurId(4242L).size() == 1);
     }

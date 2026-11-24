@@ -28,6 +28,10 @@ spring:
       mail.smtp.writetimeout: 5000
 
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
   health:
     # sinon /actuator/health ouvre une connexion SMTP et passe le service en DOWN si Mailtrap est injoignable
     mail:

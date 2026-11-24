@@ -8,25 +8,29 @@ spring:
     gateway:
       server:
         webflux:
-          # Autorise le frontend (Vite) à appeler la gateway depuis le navigateur
+          # CORS : seul le front a le droit d'appeler la gateway depuis un navigateur [SCRUM-61]
+          # 5173 = npm run dev et Docker ; 4173 = npm run preview (voir frontend/README.md)
           globalcors:
             add-to-simple-url-handler-mapping: true
             cors-configurations:
               '[/**]':
-                allowedOrigins: "http://localhost:5173"
-                allowedMethods: "*"
-                allowedHeaders: "*"
+                allowed-origins:
+                  - http://localhost:5173
+                  - http://localhost:4173
+                allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+                allowed-headers: Authorization, Content-Type
+                max-age: 3600
+          # Evite les en-tetes CORS en double si un service ajoute aussi les siens
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
           routes:
-            # /auth/** (frontend) -> /api/auth/** (auth-service)
+            # /api/auth/** -> auth-service (inscription / connexion, sans token) [SCRUM-61]
             - id: auth-service
               uri: lb://auth-service
               predicates:
-                - Path=/auth/**
-              filters:
-                - RewritePath=/auth/(?<segment>.*), /api/auth/${segment}
+                - Path=/api/auth/**
 
+            # /api/donors/** -> donor-service (adresse trouvee via Eureka)
             - id: donor-service
               uri: lb://donor-service
               predicates:
@@ -68,4 +72,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, gateway
+        include: health,info,prometheus
+
+# Cle partagee avec auth-service pour verifier la signature des tokens [SCRUM-61]
+jwt:
+  secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}

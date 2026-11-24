@@ -6,6 +6,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+    # comme src/main/resources/application.yaml (ce fichier de test le remplace) : sinon la session reste ouverte
+    # pendant toute la requete et les lectures verrouillees renvoient des copies perimees
+    open-in-view: false
 
   kafka:
     listener:
