@@ -33,3 +33,9 @@ otp:
   expediteur: ${GMAIL_ADRESSE:}
   # Tests e2e seulement : code toujours identique. Vide = code aleatoire.
   code-fixe: ${OTP_CODE_FIXE:}
+
+# L'envoi d'e-mails ne doit pas rendre le service "DOWN" dans /actuator/health (Gmail optionnel en dev)
+management:
+  health:
+    mail:
+      enabled: false
