@@ -2,7 +2,12 @@
   application:
     name: auth-service
   config:
-    import: optional:configserver:http://localhost:8888
+    import:
+      - optional:configserver:http://localhost:8888
+      # Identifiants Gmail de l'OTP, saisis avec infra/set-gmail-credentials.ps1 (fichier ignore par Git).
+      # Lance depuis auth-service (mvnw) ou depuis la racine du depot (IDE).
+      - optional:file:../infra/.env[.properties]
+      - optional:file:./infra/.env[.properties]
 
 management:
   endpoints:
