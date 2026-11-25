@@ -41,6 +41,10 @@ export const donorApi = {
           // Nom et adresse des centres : center-service (si indisponible, on affiche seulement le numero)
           http<Centre[]>("/api/centers").catch(() => [] as Centre[]),
         ]).then(([demandes, centres]) =>
-          demandes.map((d) => ({ ...d, centre: d.centre ?? centres.find((c) => c.id === d.centreId) })),
+          demandes.map((d): DemandeDon => {
+            // Centre absent de la liste : on garde la demande sans fiche centre
+            const centre = d.centre ?? centres.find((c) => c.id === d.centreId);
+            return centre ? { ...d, centre } : d;
+          }),
         ),
 };

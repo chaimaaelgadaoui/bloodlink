@@ -34,7 +34,7 @@ function versStock(index: number, s?: StockApi): StockSang {
   return {
     id: index + 1,
     centreId: 0,
-    groupeSanguin: bloodGroups[index],
+    groupeSanguin: bloodGroups[index] ?? "",
     quantitePoches: s?.quantitePoches ?? 0,
     seuilAlerte: s?.seuilAlerte ?? 0,
     dateMAJ: s?.dateMAJ ?? "",
