@@ -3,6 +3,7 @@ package com.bloodlink.donor.repository;
 import com.bloodlink.donor.entity.Donneur;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface DonneurRepository extends JpaRepository<Donneur, Long> {
@@ -15,4 +16,7 @@ public interface DonneurRepository extends JpaRepository<Donneur, Long> {
 
     /** Modification : l'email est-il utilise par UN AUTRE donneur ? */
     boolean existsByEmailAndIdNot(String email, Long id);
+
+    /** Donneurs du carre (latitude/longitude) qui entoure un point : premier filtre avant le calcul de distance [SCRUM-248]. */
+    List<Donneur> findByLatitudeBetweenAndLongitudeBetween(double latMin, double latMax, double lonMin, double lonMax);
 }
