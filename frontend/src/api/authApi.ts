@@ -17,7 +17,7 @@ export const authApi = {
               : "DONNEUR",
           ),
         }))
-      : http<{ token: string }>("/auth/login", "POST", data);
+      : http<{ token: string }>("/api/auth/login", "POST", data);
   },
   register: async (input: unknown) => {
     const data = registerSchema.parse(input);
@@ -27,7 +27,7 @@ export const authApi = {
           Object.assign(mockDb.donor, profile);
           return { token: mockToken("DONNEUR") };
         })
-      : http<{ token: string }>("/auth/register", "POST", data);
+      : http<{ token: string }>("/api/auth/register", "POST", data);
   },
   demo: (role: Role) => mockResult(() => ({ token: mockToken(role) })),
 };
