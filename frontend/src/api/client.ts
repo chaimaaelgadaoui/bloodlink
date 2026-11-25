@@ -15,15 +15,6 @@ export class ApiError extends Error {
 }
 
 /**
- * Appel à la gateway. Ajoute le JWT, déconnecte sur 401 et transforme les erreurs en ApiError.
- * `token` sert à appeler l'API juste après la connexion, avant d'avoir enregistré le jeton.
- */
-export async function http<T>(
-  path: string,
-  method = "GET",
-  body?: unknown,
-  options: { token?: string } = {},
-): Promise<T> {
  * Envoie la requête à la gateway : ajoute le JWT, déconnecte sur 401 et transforme les erreurs en ApiError.
  * `token` sert à appeler l'API juste après la connexion, avant d'avoir enregistré le jeton.
  */
@@ -56,8 +47,6 @@ async function send(
     } | null;
     throw new ApiError(response.status, payload?.message ?? "error", payload?.details ?? {});
   }
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
   return response;
 }
 
