@@ -7,11 +7,46 @@ import {
   requireMockRole,
 } from "./mock";
 import { stockSchema } from "./validation";
-import type { Centre, StockSang, Donneur, ReserveCentre } from "./models";
+import { bloodGroups, type Centre, type StockSang, type Donneur, type ReserveCentre } from "./models";
+
 export interface CenterStats {
   monthly: { month: number; dons: number }[];
   stock: StockSang[];
 }
+
+/** Noms des groupes cote center-service, dans le meme ordre que bloodGroups ("A+" ... "O-"). */
+const GROUPES_API = [
+  "A_POSITIF", "A_NEGATIF", "B_POSITIF", "B_NEGATIF",
+  "AB_POSITIF", "AB_NEGATIF", "O_POSITIF", "O_NEGATIF",
+] as const;
+
+/** Format renvoye par le center-service (StockResponse). */
+interface StockApi {
+  groupeSanguin: string;
+  quantitePoches: number;
+  seuilAlerte: number;
+  enAlerte: boolean;
+  dateMAJ: string | null;
+}
+
+/** Adapte un stock du center-service au format du frontend (id = position du groupe, de 1 a 8). */
+function versStock(index: number, s?: StockApi): StockSang {
+  return {
+    id: index + 1,
+    centreId: 0,
+    groupeSanguin: bloodGroups[index] ?? "",
+    quantitePoches: s?.quantitePoches ?? 0,
+    seuilAlerte: s?.seuilAlerte ?? 0,
+    dateMAJ: s?.dateMAJ ?? "",
+  };
+}
+
+/** Les 8 groupes du centre connecte ; un groupe jamais saisi vaut 0 poche. */
+async function stockReel(): Promise<StockSang[]> {
+  const res = await http<{ nombreGroupesEnAlerte: number; stocks: StockApi[] }>("/api/stocks/me");
+  return bloodGroups.map((_, i) => versStock(i, res.stocks.find((s) => s.groupeSanguin === GROUPES_API[i])));
+}
+
 export const centerApi = {
   me: () =>
     useMock
@@ -27,8 +62,7 @@ export const centerApi = {
           return Object.assign(mockDb.center, input);
         })
       : http<Centre>("/api/centers/me", "PUT", input),
-  stock: () =>
-    useMock ? mockResult(() => mockDb.stock) : http<StockSang[]>("/api/centers/me/stock"),
+  stock: () => (useMock ? mockResult(() => mockDb.stock) : stockReel()),
   updateStock: (id: number, input: unknown) => {
     const data = stockSchema.parse(input);
     return useMock
@@ -38,7 +72,7 @@ export const centerApi = {
           if (!stock) throw new Error("error");
           return Object.assign(stock, data);
         })
-      : http<StockSang>(`/api/centers/me/stock/${id}`, "PUT", data);
+      : http<StockApi>(`/api/stocks/me/${GROUPES_API[id - 1]}`, "PUT", data).then((s) => versStock(id - 1, s));
   },
   nearby: () =>
     useMock
@@ -50,8 +84,8 @@ export const centerApi = {
           monthly: mockMonthlyDonations(),
           stock: mockDb.stock,
         }))
-      : http<CenterStats>("/api/centers/me/stats"),
-  /** Public, sans connexion : réserves par centre et par groupe, sans donnée personnelle. */
+      : stockReel().then((stock) => ({ monthly: [], stock })),
+  /** Public, sans connexion : reserves par centre et par groupe, sans donnee personnelle. */
   reserves: () =>
     useMock ? mockResult(() => mockReserves()) : http<ReserveCentre[]>("/api/public/reserves"),
 };

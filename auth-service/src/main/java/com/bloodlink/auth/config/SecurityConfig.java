@@ -28,10 +28,12 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/register", "/api/auth/login",
+                                "/api/auth/verify-otp", "/api/auth/resend-otp").permitAll()
+                        // Supervision (healthchecks Docker et Prometheus) : sans token [SCRUM-95]
+                        .requestMatchers("/actuator/health", "/actuator/health/**",
+                                "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/error").permitAll()
-                        // Healthchecks et métriques lus par Docker et Prometheus (pas de JWT)
-                        .requestMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
                         .anyRequest().authenticated())
                 // Non authentifie -> 401 (et pas 403)
                 .exceptionHandling(ex ->

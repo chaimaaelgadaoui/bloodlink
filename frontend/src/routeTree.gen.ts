@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReservesRouteImport } from './routes/reserves'
+import { Route as VerifyOtpRouteImport } from './routes/verify-otp'
 import { Route as CenterDashboardRouteImport } from './routes/center.dashboard'
 import { Route as CenterMapRouteImport } from './routes/center.map'
 import { Route as CenterRequestsRouteImport } from './routes/center.requests'
@@ -20,6 +21,7 @@ import { Route as CenterResponsesRouteImport } from './routes/center.responses'
 import { Route as CenterStatsRouteImport } from './routes/center.stats'
 import { Route as CenterStockRouteImport } from './routes/center.stock'
 import { Route as DonorAlertsRouteImport } from './routes/donor.alerts'
+import { Route as DonorDocumentsRouteImport } from './routes/donor.documents'
 import { Route as DonorLoyaltyRouteImport } from './routes/donor.loyalty'
 import { Route as DonorProfileRouteImport } from './routes/donor.profile'
 
@@ -41,6 +43,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ReservesRoute = ReservesRouteImport.update({
   id: '/reserves',
   path: '/reserves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyOtpRoute = VerifyOtpRouteImport.update({
+  id: '/verify-otp',
+  path: '/verify-otp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CenterDashboardRoute = CenterDashboardRouteImport.update({
@@ -78,6 +85,11 @@ const DonorAlertsRoute = DonorAlertsRouteImport.update({
   path: '/donor/alerts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DonorDocumentsRoute = DonorDocumentsRouteImport.update({
+  id: '/donor/documents',
+  path: '/donor/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DonorLoyaltyRoute = DonorLoyaltyRouteImport.update({
   id: '/donor/loyalty',
   path: '/donor/loyalty',
@@ -94,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -101,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/center/stats': typeof CenterStatsRoute
   '/center/stock': typeof CenterStockRoute
   '/donor/alerts': typeof DonorAlertsRoute
+  '/donor/documents': typeof DonorDocumentsRoute
   '/donor/loyalty': typeof DonorLoyaltyRoute
   '/donor/profile': typeof DonorProfileRoute
 }
@@ -109,6 +123,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -116,6 +131,7 @@ export interface FileRoutesByTo {
   '/center/stats': typeof CenterStatsRoute
   '/center/stock': typeof CenterStockRoute
   '/donor/alerts': typeof DonorAlertsRoute
+  '/donor/documents': typeof DonorDocumentsRoute
   '/donor/loyalty': typeof DonorLoyaltyRoute
   '/donor/profile': typeof DonorProfileRoute
 }
@@ -125,6 +141,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -132,6 +149,7 @@ export interface FileRoutesById {
   '/center/stats': typeof CenterStatsRoute
   '/center/stock': typeof CenterStockRoute
   '/donor/alerts': typeof DonorAlertsRoute
+  '/donor/documents': typeof DonorDocumentsRoute
   '/donor/loyalty': typeof DonorLoyaltyRoute
   '/donor/profile': typeof DonorProfileRoute
 }
@@ -142,6 +160,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -149,6 +168,7 @@ export interface FileRouteTypes {
     | '/center/stats'
     | '/center/stock'
     | '/donor/alerts'
+    | '/donor/documents'
     | '/donor/loyalty'
     | '/donor/profile'
   fileRoutesByTo: FileRoutesByTo
@@ -157,6 +177,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -164,6 +185,7 @@ export interface FileRouteTypes {
     | '/center/stats'
     | '/center/stock'
     | '/donor/alerts'
+    | '/donor/documents'
     | '/donor/loyalty'
     | '/donor/profile'
   id:
@@ -172,6 +194,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -179,6 +202,7 @@ export interface FileRouteTypes {
     | '/center/stats'
     | '/center/stock'
     | '/donor/alerts'
+    | '/donor/documents'
     | '/donor/loyalty'
     | '/donor/profile'
   fileRoutesById: FileRoutesById
@@ -188,6 +212,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   ReservesRoute: typeof ReservesRoute
+  VerifyOtpRoute: typeof VerifyOtpRoute
   CenterDashboardRoute: typeof CenterDashboardRoute
   CenterMapRoute: typeof CenterMapRoute
   CenterRequestsRoute: typeof CenterRequestsRoute
@@ -195,6 +220,7 @@ export interface RootRouteChildren {
   CenterStatsRoute: typeof CenterStatsRoute
   CenterStockRoute: typeof CenterStockRoute
   DonorAlertsRoute: typeof DonorAlertsRoute
+  DonorDocumentsRoute: typeof DonorDocumentsRoute
   DonorLoyaltyRoute: typeof DonorLoyaltyRoute
   DonorProfileRoute: typeof DonorProfileRoute
 }
@@ -227,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/reserves'
       fullPath: '/reserves'
       preLoaderRoute: typeof ReservesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-otp': {
+      id: '/verify-otp'
+      path: '/verify-otp'
+      fullPath: '/verify-otp'
+      preLoaderRoute: typeof VerifyOtpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/center/dashboard': {
@@ -278,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DonorAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/donor/documents': {
+      id: '/donor/documents'
+      path: '/donor/documents'
+      fullPath: '/donor/documents'
+      preLoaderRoute: typeof DonorDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/donor/loyalty': {
       id: '/donor/loyalty'
       path: '/donor/loyalty'
@@ -300,6 +340,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ReservesRoute: ReservesRoute,
+  VerifyOtpRoute: VerifyOtpRoute,
   CenterDashboardRoute: CenterDashboardRoute,
   CenterMapRoute: CenterMapRoute,
   CenterRequestsRoute: CenterRequestsRoute,
@@ -307,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   CenterStatsRoute: CenterStatsRoute,
   CenterStockRoute: CenterStockRoute,
   DonorAlertsRoute: DonorAlertsRoute,
+  DonorDocumentsRoute: DonorDocumentsRoute,
   DonorLoyaltyRoute: DonorLoyaltyRoute,
   DonorProfileRoute: DonorProfileRoute,
 }

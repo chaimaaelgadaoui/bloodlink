@@ -38,7 +38,7 @@ function DonorAlertsPage() {
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const [list, me] = await Promise.all([donorApi.alerts(), donorApi.me()]);
+      const [list, me] = await Promise.all([donorApi.alerts(), donorApi.me().catch(() => null)]);
       setAlerts(list);
       setDonor(me);
       setState("ready");

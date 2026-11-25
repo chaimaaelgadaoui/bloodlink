@@ -49,6 +49,18 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, null);
     }
 
+    // 401 : code OTP incorrect, expire ou trop d'essais
+    @ExceptionHandler(OtpInvalideException.class)
+    public ResponseEntity<ErreurResponse> otp(OtpInvalideException ex, HttpServletRequest request) {
+        return construire(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, null);
+    }
+
+    // 429 : nouveau code demande trop vite
+    @ExceptionHandler(OtpRenvoiTropTotException.class)
+    public ResponseEntity<ErreurResponse> renvoi(OtpRenvoiTropTotException ex, HttpServletRequest request) {
+        return construire(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request, null);
+    }
+
     // 403 : inscription en ADMIN interdite
     @ExceptionHandler(RoleNonAutoriseException.class)
     public ResponseEntity<ErreurResponse> role(RoleNonAutoriseException ex,
