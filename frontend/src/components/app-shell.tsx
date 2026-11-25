@@ -6,6 +6,7 @@ import {
   BarChart3,
   Bell,
   Droplets,
+  FolderOpen,
   Gift,
   LayoutDashboard,
   MapPinned,
@@ -33,6 +34,7 @@ const navItems: Record<Space, NavItem[]> = {
     { to: "/donor/profile", key: "profile", icon: UserRound },
     { to: "/donor/alerts", key: "alerts", icon: Bell },
     { to: "/donor/loyalty", key: "loyalty", icon: Gift },
+    { to: "/donor/documents", key: "documents", icon: FolderOpen },
   ],
 };
 
