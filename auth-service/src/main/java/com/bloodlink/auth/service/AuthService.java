@@ -2,6 +2,7 @@ package com.bloodlink.auth.service;
 
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.auth.dto.LoginRequest;
+import com.bloodlink.auth.dto.OtpDefiResponse;
 import com.bloodlink.auth.dto.RegisterRequest;
 import com.bloodlink.auth.dto.UtilisateurResponse;
 import com.bloodlink.auth.entity.Role;
@@ -20,13 +21,16 @@ public class AuthService {
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final OtpService otpService;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       OtpService otpService) {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.otpService = otpService;
     }
 
     @Transactional
@@ -58,7 +62,11 @@ public class AuthService {
                 sauvegarde.getRole());
     }
 
-    public AuthResponse login(LoginRequest request) {
+    /**
+     * Connexion, etape 1 : verifie le mot de passe puis envoie un code OTP par e-mail.
+     * Aucun JWT ici : il faut d'abord saisir le code (etape 2, verifierOtp).
+     */
+    public OtpDefiResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase();
 
         // Meme erreur si l'email n'existe pas OU si le mot de passe est faux
@@ -69,6 +77,16 @@ public class AuthService {
             throw new IdentifiantsInvalidesException();
         }
 
+        OtpService.NouveauDefi defi = otpService.creer(utilisateur.getId(), utilisateur.getEmail());
+        return new OtpDefiResponse(true, defi.defiId(), masquer(utilisateur.getEmail()), defi.dureeSecondes());
+    }
+
+    /** Connexion, etape 2 : code OTP correct -> JWT. */
+    public AuthResponse verifierOtp(String defiId, String code) {
+        Long utilisateurId = otpService.verifier(defiId, code);
+        Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId)
+                .orElseThrow(IdentifiantsInvalidesException::new);
+
         String token = jwtService.generateToken(utilisateur);
         return new AuthResponse(
                 token,
@@ -77,5 +95,21 @@ public class AuthService {
                 utilisateur.getEmail(),
                 utilisateur.getRole(),
                 jwtService.getExpirationMs() / 1000);
+    }
+
+    /** Envoie un nouveau code pour un defi en cours. */
+    public OtpDefiResponse renvoyerOtp(String defiId) {
+        OtpService.NouveauDefi defi = otpService.renvoyer(defiId);
+        return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes());
+    }
+
+    /** "soukaina.bachir@gmail.com" -> "s***r@gmail.com" : on montre ou le code est parti, sans tout reveler. */
+    static String masquer(String email) {
+        int arobase = email.indexOf('@');
+        if (arobase <= 1) {
+            return email;
+        }
+        String nom = email.substring(0, arobase);
+        return nom.charAt(0) + "***" + nom.charAt(nom.length() - 1) + email.substring(arobase);
     }
 }

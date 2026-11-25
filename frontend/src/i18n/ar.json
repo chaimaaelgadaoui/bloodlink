@@ -321,5 +321,14 @@
   "pointsCost_two": "{{count}} نقطة",
   "pointsCost_few": "{{count}} نقطة",
   "pointsCost_many": "{{count}} نقطة",
-  "pointsCost_other": "{{count}} نقطة"
+  "pointsCost_other": "{{count}} نقطة",
+  "otpTitle": "التحقق من الرمز",
+  "otpDescription": "خطوة إضافية لحماية حسابك.",
+  "otpSentTo": "تم إرسال رمز من 6 أرقام إلى",
+  "otpCode": "رمز التحقق",
+  "otpVerify": "تحقق",
+  "otpResend": "إعادة إرسال الرمز",
+  "otpResent": "تم إرسال رمز جديد.",
+  "otpInvalid": "يتكون الرمز من 6 أرقام.",
+  "otpDemoHint": "الوضع التجريبي: الرمز هو"
 }

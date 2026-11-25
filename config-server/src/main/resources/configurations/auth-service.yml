@@ -10,8 +10,32 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+  # Envoi des codes OTP par Gmail : identifiants dans des variables d'environnement, jamais ici
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${GMAIL_ADRESSE:}
+    password: ${GMAIL_MOT_DE_PASSE_APP:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
 
 jwt:
   # Clé de signature des tokens (en dev : valeur par défaut ; en prod : variable d'environnement JWT_SECRET)
   secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
   expiration-ms: 3600000
+
+# Double authentification par code OTP
+otp:
+  duree-secondes: 300        # le code est valable 5 minutes
+  essais-max: 5              # au 5e code faux, il faut se reconnecter
+  delai-renvoi-secondes: 30  # un nouveau code au plus toutes les 30 secondes
+  expediteur: ${GMAIL_ADRESSE:}
+  # Tests e2e seulement : code toujours identique. Vide = code aleatoire.
+  code-fixe: ${OTP_CODE_FIXE:}
+
+# L'envoi d'e-mails ne doit pas rendre le service "DOWN" dans /actuator/health (Gmail optionnel en dev)
+management:
+  health:
+    mail:
+      enabled: false

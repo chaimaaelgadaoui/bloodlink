@@ -283,5 +283,14 @@
   "backHome": "Retour à l'accueil",
   "errorPageTitle": "Cette page n'a pas pu se charger",
   "errorPageText": "Une erreur est survenue. Vous pouvez réessayer ou retourner à l'accueil.",
-  "mainNav": "Navigation principale"
+  "mainNav": "Navigation principale",
+  "otpTitle": "Vérification du code",
+  "otpDescription": "Une étape de plus pour protéger votre compte.",
+  "otpSentTo": "Un code à 6 chiffres a été envoyé à",
+  "otpCode": "Code de vérification",
+  "otpVerify": "Vérifier",
+  "otpResend": "Renvoyer le code",
+  "otpResent": "Un nouveau code a été envoyé.",
+  "otpInvalid": "Le code contient 6 chiffres.",
+  "otpDemoHint": "Mode démo : le code est"
 }
