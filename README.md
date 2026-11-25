@@ -55,6 +55,18 @@ cd config-server && ./mvnw spring-boot:run
 cd frontend && npm install && npm start
 ```
 
+### 📊 Monitoring (Prometheus + Grafana)
+
+```bash
+# 1. Copier infra/.env.example vers infra/.env et renseigner GRAFANA_ADMIN_PASSWORD
+# 2. Démarrer le monitoring
+docker compose -f infra/docker-compose.yml --profile monitoring up -d
+```
+
+- Prometheus : http://localhost:9090 (onglet *Status → Targets* : un service éteint apparaît DOWN)
+- Grafana : http://localhost:3000, dashboard **BloodLink - Services** (UP/DOWN, requêtes/s, temps de réponse, erreurs 5xx, mémoire)
+- Les métriques viennent de `/actuator/prometheus` sur chaque service ; les cibles sont dans `infra/prometheus/prometheus.yml`.
+
 - Tableau Eureka : http://localhost:8761
 - API via la gateway : http://localhost:8080/api/...
 
