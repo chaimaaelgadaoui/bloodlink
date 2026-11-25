@@ -1,5 +1,6 @@
 package com.bloodlink.request.front;
 
+import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.dto.CreerDemandeRequest;
 import com.bloodlink.request.dto.DemandeResponse;
 import com.bloodlink.request.dto.RepondreRequest;
@@ -47,6 +48,7 @@ public class FrontApiController {
     private final DemandeDonRepository demandeRepository;
     private final ReponseDonneurRepository reponseRepository;
     private final DonRepository donRepository;
+    private final CentreClient centreClient;
 
     /** Centre : ses demandes. Donneur : les demandes ouvertes (alertes) + celles auxquelles il a répondu. */
     @GetMapping("/requests")
@@ -102,8 +104,11 @@ public class FrontApiController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date d'expiration doit être dans le futur");
         }
 
+        // Position de la demande = position du centre ; sans position si indisponible [SCRUM-245]
+        CentreClient.Position position = centreClient.positionDuCentre(u.id())
+                .orElse(new CentreClient.Position(null, null));
         DemandeResponse creee = demandeService.creer(new CreerDemandeRequest(
-                u.id(), groupe, body.quantiteNecessaire(), urgence, null, null, expiration));
+                u.id(), groupe, body.quantiteNecessaire(), urgence, position.latitude(), position.longitude(), expiration));
         DemandeDon demande = demandeRepository.findById(creee.id()).orElseThrow();
         return ResponseEntity.status(HttpStatus.CREATED).body(FrontMapper.demande(demande, null));
     }
