@@ -292,7 +292,6 @@
   "otpResend": "Renvoyer le code",
   "otpResent": "Un nouveau code a été envoyé.",
   "otpInvalid": "Le code contient 6 chiffres.",
-  "otpDemoHint": "Mode démo : le code est"
   "otpDemoHint": "Mode démo : le code est",
   "documents": "Mes documents",
   "documentsIntro": "Votre casier personnel : gardez vos papiers médicaux sous la main pour le jour du don.",
