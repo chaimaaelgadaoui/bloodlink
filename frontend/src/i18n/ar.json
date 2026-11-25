@@ -331,4 +331,17 @@
   "otpResent": "تم إرسال رمز جديد.",
   "otpInvalid": "يتكون الرمز من 6 أرقام.",
   "otpDemoHint": "الوضع التجريبي: الرمز هو"
+  "otpDemoHint": "الوضع التجريبي: الرمز هو",
+  "documents": "وثائقي",
+  "documentsIntro": "خزانتك الشخصية: احتفظ بوثائقك الطبية في متناول يدك يوم التبرع.",
+  "documentAddTitle": "إضافة وثيقة",
+  "documentRules": "تحليل الدم، بطاقة الفصيلة، شهادة طبية… بصيغة PDF أو PNG أو JPEG، بحد أقصى 5 ميغابايت.",
+  "documentChoose": "اختيار ملف",
+  "documentUploaded": "تمت إضافة الوثيقة.",
+  "documentListTitle": "وثائقي المحفوظة",
+  "documentNone": "لا توجد وثائق حالياً.",
+  "documentDownload": "تحميل",
+  "documentTooBig": "الملف كبير جداً: 5 ميغابايت كحد أقصى.",
+  "documentBadType": "تُقبل فقط ملفات PDF وPNG وJPEG.",
+  "documentEmpty": "الملف فارغ."
 }

@@ -293,4 +293,17 @@
   "otpResent": "Un nouveau code a été envoyé.",
   "otpInvalid": "Le code contient 6 chiffres.",
   "otpDemoHint": "Mode démo : le code est"
+  "otpDemoHint": "Mode démo : le code est",
+  "documents": "Mes documents",
+  "documentsIntro": "Votre casier personnel : gardez vos papiers médicaux sous la main pour le jour du don.",
+  "documentAddTitle": "Ajouter un document",
+  "documentRules": "Analyse de sang, carte de groupe sanguin, certificat médical… Formats PDF, PNG ou JPEG, 5 Mo maximum.",
+  "documentChoose": "Choisir un fichier",
+  "documentUploaded": "Document ajouté.",
+  "documentListTitle": "Mes documents enregistrés",
+  "documentNone": "Aucun document pour l'instant.",
+  "documentDownload": "Télécharger",
+  "documentTooBig": "Fichier trop volumineux : 5 Mo maximum.",
+  "documentBadType": "Seuls les fichiers PDF, PNG et JPEG sont acceptés.",
+  "documentEmpty": "Le fichier est vide."
 }

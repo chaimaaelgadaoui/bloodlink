@@ -293,4 +293,17 @@
   "otpResent": "ⵜⵜⵓⵣⵏ ⵜⵏⴰⵍⵜ ⵜⴰⵎⴰⵢⵏⵓⵜ.",
   "otpInvalid": "ⵜⵏⴰⵍⵜ ⵖⵓⵔⵙ 6 ⵉⵡⵟⵟⴰⵏ.",
   "otpDemoHint": "ⴰⵙⴽⴰⵔ ⵏ ⵓⵔⵎ: ⵜⵏⴰⵍⵜ ⴷ"
+  "otpDemoHint": "ⴰⵙⴽⴰⵔ ⵏ ⵓⵔⵎ: ⵜⵏⴰⵍⵜ ⴷ",
+  "documents": "ⵉⵙⵎⵉⵍⵏ ⵉⵏⵓ",
+  "documentsIntro": "ⴰⵙⵏⴷⵓⵇ ⵏⵏⴽ: ⵃⴹⵓ ⵉⵙⵎⵉⵍⵏ ⵏⵏⴽ ⵏ ⵜⴷⵓⵙⵉ ⵉ ⵡⴰⵙⵙ ⵏ ⵓⴼⴽⴰ.",
+  "documentAddTitle": "ⵔⵏⵓ ⴰⵙⵎⵉⵍ",
+  "documentRules": "ⴰⵙⵎⵉⵍ ⵏ ⵉⴷⴰⵎⵎⵏ, ⵜⴰⴽⴰⵔⴹⴰ ⵏ ⵜⵔⴰⴱⴱⵓⵜ, ⴰⵙⵖⵉⵡⵙ ⵏ ⵜⴷⵓⵙⵉ… PDF, PNG ⵏⵖ JPEG, 5 Mo ⵓⴳⴳⴰⵔ.",
+  "documentChoose": "ⵙⵜⵉ ⴰⴼⴰⵢⵍⵓ",
+  "documentUploaded": "ⵉⵜⵜⵓⵔⵏⴰ ⵓⵙⵎⵉⵍ.",
+  "documentListTitle": "ⵉⵙⵎⵉⵍⵏ ⵉⵏⵓ ⵉⵜⵜⵓⵃⴹⴰⵏ",
+  "documentNone": "ⵓⵍⴰ ⴰⵙⵎⵉⵍ ⴰⵔ ⴷⵖⵉ.",
+  "documentDownload": "ⴰⴳⵎ",
+  "documentTooBig": "ⴰⴼⴰⵢⵍⵓ ⵉⵎⵇⵇⵓⵔ ⴱⴰⵀⵔⴰ: 5 Mo ⵓⴳⴳⴰⵔ.",
+  "documentBadType": "ⵖⴰⵙ ⵉⴼⵓⵢⵍⴰ PDF, PNG ⴷ JPEG.",
+  "documentEmpty": "ⴰⴼⴰⵢⵍⵓ ⵢⵓⵔⵏ ⵉⵍⵍⴰ."
 }
