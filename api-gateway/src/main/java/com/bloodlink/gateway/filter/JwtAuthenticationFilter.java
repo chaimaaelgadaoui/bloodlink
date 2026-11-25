@@ -41,6 +41,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private static final List<String> ROUTES_PUBLIQUES = List.of(
             "/api/auth/register",
             "/api/auth/login",
+            "/api/auth/verify-otp",
+            "/api/auth/resend-otp",
             "/actuator/health");
 
     private final SecretKey key;

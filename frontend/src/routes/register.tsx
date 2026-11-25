@@ -4,9 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { authApi } from "@/api/authApi";
+import { authApi, savePendingOtp } from "@/api/authApi";
 import { registerSchema } from "@/api/validation";
-import { roleHome, saveToken } from "@/api/session";
 import { cities, bloodGroups } from "@/api/models";
 import { errorMessage } from "@/lib/errors";
 import { AuthLayout } from "@/components/auth-layout";
@@ -67,10 +66,10 @@ function RegisterPage() {
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      const { token } = await authApi.register(values);
-      saveToken(token);
-      // Cast: the donor routes are not in the generated route tree yet.
-      void navigate({ to: roleHome("DONNEUR") as "/", replace: true });
+      // Compte créé : on vérifie l'adresse e-mail avec le code reçu, puis on enregistre le profil.
+      const pending = await authApi.register(values);
+      savePendingOtp(pending);
+      void navigate({ to: "/verify-otp" });
     } catch (e) {
       toast.error(errorMessage(e, t));
     }
