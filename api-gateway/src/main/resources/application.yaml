@@ -39,7 +39,7 @@ spring:
             - id: request-service
               uri: lb://request-service
               predicates:
-                - Path=/api/requests/**, /api/donations/**
+                - Path=/api/requests/**, /api/donations/**, /api/demo/**
 
             - id: matching-service
               uri: lb://matching-service
