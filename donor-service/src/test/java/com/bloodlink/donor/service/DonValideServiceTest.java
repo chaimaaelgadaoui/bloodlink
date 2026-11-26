@@ -58,7 +58,7 @@ class DonValideServiceTest {
     @Test
     @DisplayName("1. Critere : apres validation du don, le donneur devient NON_ELIGIBLE")
     void apresValidationNonEligible() {
-        when(donneurRepository.findById(1L)).thenReturn(Optional.of(youssef));
+        when(donneurRepository.findByUtilisateurId(1L)).thenReturn(Optional.of(youssef));
 
         var resultat = service.traiter(don(15L, 1L, AUJOURDHUI.atTime(10, 30)), AUJOURDHUI);
 
@@ -89,7 +89,7 @@ class DonValideServiceTest {
     @Test
     @DisplayName("3. Donneur introuvable : rien n'est enregistre")
     void donneurInconnu() {
-        when(donneurRepository.findById(99L)).thenReturn(Optional.empty());
+        when(donneurRepository.findByUtilisateurId(99L)).thenReturn(Optional.empty());
 
         var resultat = service.traiter(don(15L, 99L, AUJOURDHUI.atTime(10, 30)), AUJOURDHUI);
 
@@ -111,7 +111,7 @@ class DonValideServiceTest {
     @DisplayName("5. Vieux don arrive en retard : la date la plus recente est gardee")
     void vieuxDonEnRetard() {
         youssef.setDateDernierDon(LocalDate.of(2026, 11, 1));
-        when(donneurRepository.findById(1L)).thenReturn(Optional.of(youssef));
+        when(donneurRepository.findByUtilisateurId(1L)).thenReturn(Optional.of(youssef));
 
         service.traiter(don(9L, 1L, LocalDate.of(2026, 9, 1).atTime(9, 0)), AUJOURDHUI);
 
@@ -123,7 +123,7 @@ class DonValideServiceTest {
     @Test
     @DisplayName("6. Don valide il y a plus de 56 jours : le donneur reste ELIGIBLE")
     void donAncienResteEligible() {
-        when(donneurRepository.findById(1L)).thenReturn(Optional.of(youssef));
+        when(donneurRepository.findByUtilisateurId(1L)).thenReturn(Optional.of(youssef));
         LocalDate ilYa100Jours = AUJOURDHUI.minusDays(100);
 
         service.traiter(don(5L, 1L, ilYa100Jours.atTime(8, 0)), AUJOURDHUI);
