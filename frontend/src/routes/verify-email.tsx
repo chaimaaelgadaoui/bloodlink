@@ -4,7 +4,7 @@ import { MailCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { authApi, MOCK_OTP, readPendingRegistration } from "@/api/authApi";
+import { authApi, clearPendingProfile, MOCK_OTP, readPendingRegistration } from "@/api/authApi";
 import { useMock } from "@/api/client";
 import { errorMessage } from "@/lib/errors";
 import { AuthLayout } from "@/components/auth-layout";
@@ -19,7 +19,8 @@ export const Route = createFileRoute("/verify-email")({
   component: VerifyEmailPage,
 });
 
-const RESEND_DELAY = 30;
+// [SCRUM-249] Meme delai que le backend (VerificationEmailService : 1 minute entre deux envois).
+const RESEND_DELAY = 60;
 
 function VerifyEmailPage() {
   const { t } = useTranslation();
@@ -27,7 +28,8 @@ function VerifyEmailPage() {
   const [pending] = useState(readPendingRegistration);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(RESEND_DELAY);
+  // Arrive depuis la connexion : l'ancien code a sans doute expire, renvoi possible tout de suite.
+  const [wait, setWait] = useState(pending?.depuisConnexion ? 0 : RESEND_DELAY);
 
   // Sans inscription en cours (page ouverte directement), retour a l'inscription.
   useEffect(() => {
@@ -52,6 +54,8 @@ function VerifyEmailPage() {
     setBusy(true);
     try {
       await authApi.verifyEmail(pending.email, code);
+      // Sans profil a enregistrer, plus rien a garder.
+      if (!pending.profile) clearPendingProfile();
       toast.success(t("emailVerified", "Compte activ\u00e9 ! Connectez-vous pour continuer."));
       void navigate({ to: "/login" as "/", replace: true });
     } catch (e) {
