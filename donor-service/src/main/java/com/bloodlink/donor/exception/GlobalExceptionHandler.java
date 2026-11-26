@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -114,6 +115,14 @@ public class GlobalExceptionHandler {
     }
 
     // Erreurs Spring classiques (405 mauvaise methode, 404 URL inconnue...) : garder leur vrai code
+    // Erreurs levees avec un statut precis (ex. 400 groupe inconnu, 403 appel externe) : on garde le message [SCRUM-244]
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErreurResponse> statutExplicite(ResponseStatusException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        String message = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
+        return construire(status, message, request, null);
+    }
+
     // 500 : erreur imprevue -> details dans les logs, jamais envoyes au client
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErreurResponse> inattendue(Exception ex, HttpServletRequest request) {

@@ -19,4 +19,7 @@ public interface DonneurRepository extends JpaRepository<Donneur, Long> {
 
     /** Donneurs du carre (latitude/longitude) qui entoure un point : premier filtre avant le calcul de distance [SCRUM-248]. */
     List<Donneur> findByLatitudeBetweenAndLongitudeBetween(double latMin, double latMax, double lonMin, double lonMax);
+
+    /** Donneurs dont le groupe sanguin est dans la liste (ex. O-, O_NEGATIF) : recherche du matching-service [SCRUM-244]. */
+    List<Donneur> findByGroupeSanguinIn(List<String> groupes);
 }
