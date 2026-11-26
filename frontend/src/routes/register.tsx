@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { authApi, savePendingOtp } from "@/api/authApi";
+import { authApi } from "@/api/authApi";
 import { registerSchema } from "@/api/validation";
 import { cities, bloodGroups } from "@/api/models";
 import { errorMessage } from "@/lib/errors";
@@ -67,9 +67,9 @@ function RegisterPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       // Compte créé : on vérifie l'adresse e-mail avec le code reçu, puis on enregistre le profil.
-      const pending = await authApi.register(values);
-      savePendingOtp(pending);
-      void navigate({ to: "/verify-otp" });
+      await authApi.register(values);
+      // [SCRUM-249] Le compte doit d'abord etre active avec le code recu par e-mail.
+      void navigate({ to: "/verify-email" as "/" });
     } catch (e) {
       toast.error(errorMessage(e, t));
     }

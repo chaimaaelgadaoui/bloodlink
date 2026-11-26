@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReservesRouteImport } from './routes/reserves'
+import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as VerifyOtpRouteImport } from './routes/verify-otp'
 import { Route as CenterDashboardRouteImport } from './routes/center.dashboard'
 import { Route as CenterMapRouteImport } from './routes/center.map'
@@ -43,6 +44,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ReservesRoute = ReservesRouteImport.update({
   id: '/reserves',
   path: '/reserves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyEmailRoute = VerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyOtpRoute = VerifyOtpRouteImport.update({
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/verify-otp': typeof VerifyOtpRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-email'
     | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-email'
     | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reserves'
+    | '/verify-email'
     | '/verify-otp'
     | '/center/dashboard'
     | '/center/map'
@@ -212,6 +224,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   ReservesRoute: typeof ReservesRoute
+  VerifyEmailRoute: typeof VerifyEmailRoute
   VerifyOtpRoute: typeof VerifyOtpRoute
   CenterDashboardRoute: typeof CenterDashboardRoute
   CenterMapRoute: typeof CenterMapRoute
@@ -253,6 +266,13 @@ declare module '@tanstack/react-router' {
       path: '/reserves'
       fullPath: '/reserves'
       preLoaderRoute: typeof ReservesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-email': {
+      id: '/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify-otp': {
@@ -340,6 +360,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ReservesRoute: ReservesRoute,
+  VerifyEmailRoute: VerifyEmailRoute,
   VerifyOtpRoute: VerifyOtpRoute,
   CenterDashboardRoute: CenterDashboardRoute,
   CenterMapRoute: CenterMapRoute,

@@ -21,6 +21,31 @@ export type PendingOtp = OtpChallenge & { profile?: DonorProfile };
 
 const PENDING_KEY = "bloodlink_otp";
 
+/** [SCRUM-249] Profil saisi a l'inscription, garde jusqu'a la 1re connexion (apres activation de l'e-mail). */
+const PROFIL_KEY = "bloodlink_profil_inscription";
+type PendingRegistration = { email: string; profile: DonorProfile };
+
+export function savePendingProfile(email: string, profile: DonorProfile) {
+  sessionStorage.setItem(PROFIL_KEY, JSON.stringify({ email, profile }));
+}
+
+export function readPendingRegistration(): PendingRegistration | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PROFIL_KEY) ?? "null") as PendingRegistration | null;
+  } catch {
+    return null;
+  }
+}
+
+function readPendingProfile(email: string): DonorProfile | undefined {
+  const p = readPendingRegistration();
+  return p && p.email.toLowerCase() === email.toLowerCase() ? p.profile : undefined;
+}
+
+function clearPendingProfile() {
+  sessionStorage.removeItem(PROFIL_KEY);
+}
+
 export function savePendingOtp(pending: PendingOtp) {
   sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
 }
@@ -51,7 +76,11 @@ export const authApi = {
           email: data.email,
           expiresIn: 300,
         }))
-      : http<OtpChallenge>("/api/auth/login", "POST", data);
+      : http<OtpChallenge>("/api/auth/login", "POST", data).then((ch): PendingOtp => {
+          // [SCRUM-249] Profil saisi a l'inscription : rattache a la 1re connexion pour etre enregistre apres le code.
+          const profile = readPendingProfile(data.email);
+          return profile ? { ...ch, profile } : ch;
+        });
   },
   /** Étape 2 : POST /api/auth/verify-otp -> { token, ... }. */
   verifyOtp: async (defiId: string, code: string) => {
@@ -73,13 +102,14 @@ export const authApi = {
    * 2. connexion : un code OTP est envoyé par e-mail ;
    * 3. après le code, saveProfile crée le profil (PUT /api/donors/me).
    */
-  register: async (input: unknown): Promise<PendingOtp> => {
+  register: async (input: unknown): Promise<{ email: string }> => {
     const data = registerSchema.parse(input);
     const { password, ...profile } = data;
     if (useMock) {
       return mockResult(() => {
         Object.assign(mockDb.donor, profile);
-        return { defiId: "mock-DONNEUR", email: data.email, expiresIn: 300 };
+        savePendingProfile(data.email, profile);
+        return { email: data.email };
       });
     }
     await http("/api/auth/register", "POST", {
@@ -88,14 +118,26 @@ export const authApi = {
       password,
       role: "DONNEUR",
     });
-    const challenge = await http<OtpChallenge>("/api/auth/login", "POST", {
-      email: data.email,
-      password,
-    });
-    return { ...challenge, profile };
+    // [SCRUM-249] Le compte doit d'abord etre active avec le code recu par e-mail (SCRUM-60) :
+    // le profil est garde et sera enregistre apres la premiere connexion.
+    savePendingProfile(data.email, profile);
+    return { email: data.email };
   },
+  /** [SCRUM-249] POST /api/auth/verify-email : active le compte avec le code a 6 chiffres. */
+  verifyEmail: async (email: string, code: string) => {
+    if (useMock) {
+      if (code !== MOCK_OTP) throw new ApiError(400, "Code incorrect");
+      return mockResult(() => ({ message: "ok" }));
+    }
+    return http<Record<string, string>>("/api/auth/verify-email", "POST", { email, code });
+  },
+  /** [SCRUM-249] POST /api/auth/resend-verification : nouveau code d'activation. */
+  resendVerification: async (email: string) =>
+    useMock
+      ? mockResult(() => ({ message: "ok" }))
+      : http<Record<string, string>>("/api/auth/resend-verification", "POST", { email }),
   /** Fin de l'inscription : crée le profil donneur avec le jeton obtenu après le code. */
   saveProfile: (profile: DonorProfile, token: string) =>
-    useMock ? Promise.resolve() : http("/api/donors/me", "PUT", profile, { token }),
+    (useMock ? Promise.resolve() : http("/api/donors/me", "PUT", profile, { token })).then(() => clearPendingProfile()),
   demo: (role: Role) => mockResult(() => ({ token: mockToken(role) })),
 };
