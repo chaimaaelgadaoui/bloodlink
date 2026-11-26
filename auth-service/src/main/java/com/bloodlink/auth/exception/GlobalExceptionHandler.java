@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -68,6 +69,20 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.FORBIDDEN, ex.getMessage(), request, null);
     }
 
+    // 400 : code de verification faux, expire ou bloque [verification email]
+    @ExceptionHandler(CodeVerificationInvalideException.class)
+    public ResponseEntity<ErreurResponse> codeInvalide(CodeVerificationInvalideException ex,
+                                                       HttpServletRequest request) {
+        return construire(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
+    }
+
+    // 403 : mot de passe correct mais email pas encore confirme [verification email]
+    @ExceptionHandler(EmailNonVerifieException.class)
+    public ResponseEntity<ErreurResponse> emailNonVerifie(EmailNonVerifieException ex,
+                                                          HttpServletRequest request) {
+        return construire(HttpStatus.FORBIDDEN, ex.getMessage(), request, null);
+    }
+
     // 409 : email deja utilise
     @ExceptionHandler(EmailDejaUtiliseException.class)
     public ResponseEntity<ErreurResponse> emailPris(EmailDejaUtiliseException ex,
@@ -78,6 +93,11 @@ public class GlobalExceptionHandler {
     // 500 : erreur imprevue -> details dans les logs, jamais envoyes au client
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErreurResponse> inattendue(Exception ex, HttpServletRequest request) {
+        // Erreurs Spring classiques (405 mauvaise methode, 404 URL inconnue...) : garder leur vrai code
+        if (ex instanceof ErrorResponse erreurSpring) {
+            HttpStatus status = HttpStatus.valueOf(erreurSpring.getStatusCode().value());
+            return construire(status, status.getReasonPhrase(), request, null);
+        }
         log.error("Erreur inattendue sur {}", request.getRequestURI(), ex);
         return construire(HttpStatus.INTERNAL_SERVER_ERROR,
                 "Erreur interne, reessayez plus tard", request, null);

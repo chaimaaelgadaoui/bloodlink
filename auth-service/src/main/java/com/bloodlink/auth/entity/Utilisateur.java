@@ -27,6 +27,9 @@ public class Utilisateur {
 
     private LocalDateTime dateCreation;
 
+    // Email confirme par le lien recu ? (null = compte cree avant cette fonctionnalite -> considere verifie)
+    private Boolean emailVerifie;
+
     @PrePersist
     void avantEnregistrement() {
         this.dateCreation = LocalDateTime.now();
@@ -45,4 +48,8 @@ public class Utilisateur {
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
     public LocalDateTime getDateCreation() { return dateCreation; }
+
+    /** Les anciens comptes (valeur null) sont consideres comme verifies. */
+    public boolean isEmailVerifie() { return !Boolean.FALSE.equals(emailVerifie); }
+    public void setEmailVerifie(boolean emailVerifie) { this.emailVerifie = emailVerifie; }
 }
