@@ -63,6 +63,22 @@ function CenterRequestsPage() {
     void load();
   }, [load]);
 
+  // Bouton de demo [SCRUM-93] : visible seulement si VITE_DEMO=true (ou en mode maquette)
+  const afficherDemo = import.meta.env["VITE_DEMO"] === "true" || import.meta.env["VITE_USE_MOCK"] === "true";
+  const [demoEnCours, setDemoEnCours] = useState(false);
+  const lancerDemo = async () => {
+    setDemoEnCours(true);
+    try {
+      const res = await requestApi.demo();
+      await load();
+      toast.success(t("demoLaunched", "Demande de d\u00e9mo cr\u00e9\u00e9e : n\u00b0") + res.demandeId);
+    } catch (e) {
+      toast.error(errorMessage(e, t));
+    } finally {
+      setDemoEnCours(false);
+    }
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       const created = await requestApi.create(values);
@@ -156,6 +172,17 @@ function CenterRequestsPage() {
               >
                 {t("publishRequest")}
               </button>
+              {afficherDemo && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ justifySelf: "start" }}
+                  onClick={lancerDemo}
+                  disabled={demoEnCours}
+                >
+                  {demoEnCours ? "..." : t("demoLaunch", "Lancer la d\u00e9mo")}
+                </button>
+              )}
             </form>
           </section>
 
