@@ -8,4 +8,5 @@ import java.util.List;
 public interface ReponseDonneurRepository extends JpaRepository<ReponseDonneur, Long> {
     boolean existsByDemandeIdAndDonneurId(Long demandeId, Long donneurId);
     List<ReponseDonneur> findByDemandeIdOrderByDateReponseDesc(Long demandeId);
+    List<ReponseDonneur> findByDonneurId(Long donneurId);
 }

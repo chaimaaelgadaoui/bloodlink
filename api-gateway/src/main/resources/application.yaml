@@ -20,6 +20,9 @@ spring:
                 allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
                 allowed-headers: Authorization, Content-Type
                 max-age: 3600
+          # Evite les en-tetes CORS en double si un service ajoute aussi les siens
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
           routes:
             # /api/auth/** -> auth-service (inscription / connexion, sans token) [SCRUM-61]
             - id: auth-service
@@ -27,7 +30,7 @@ spring:
               predicates:
                 - Path=/api/auth/**
 
-            # /api/donors/** -> donor-service (adresse trouvée via Eureka)
+            # /api/donors/** -> donor-service (adresse trouvee via Eureka)
             - id: donor-service
               uri: lb://donor-service
               predicates:
