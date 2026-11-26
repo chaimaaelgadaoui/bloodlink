@@ -29,7 +29,8 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/register", "/api/auth/login",
-                                "/api/auth/verify-otp", "/api/auth/resend-otp").permitAll()
+                                "/api/auth/verify-otp", "/api/auth/resend-otp",
+                                "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
                         // Supervision (healthchecks Docker et Prometheus) : sans token [SCRUM-95]
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/actuator/info", "/actuator/prometheus").permitAll()

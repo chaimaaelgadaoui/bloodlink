@@ -43,6 +43,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/auth/login",
             "/api/auth/verify-otp",
             "/api/auth/resend-otp",
+            "/api/auth/verify-email",
+            "/api/auth/resend-verification",
             "/actuator/health");
 
     private final SecretKey key;

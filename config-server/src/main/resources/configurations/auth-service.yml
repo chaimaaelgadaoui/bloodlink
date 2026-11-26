@@ -10,27 +10,34 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
-  # Envoi des codes OTP par Gmail : identifiants dans des variables d'environnement, jamais ici
+  # Envoi des emails (SMTP Gmail) : codes OTP de connexion ET verification de l'email a l'inscription.
+  # Identifiants UNIQUEMENT par variables d'environnement (GMAIL_* pour l'equipe, MAIL_* accepte en secours).
   mail:
-    host: smtp.gmail.com
-    port: 587
-    username: ${GMAIL_ADRESSE:}
-    password: ${GMAIL_MOT_DE_PASSE_APP:}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${GMAIL_ADRESSE:${MAIL_USERNAME:}}
+    password: ${GMAIL_MOT_DE_PASSE_APP:${MAIL_PASSWORD:}}
     properties:
-      mail.smtp.auth: true
-      mail.smtp.starttls.enable: true
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 jwt:
   # Clé de signature des tokens (en dev : valeur par défaut ; en prod : variable d'environnement JWT_SECRET)
   secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
   expiration-ms: 3600000
 
-# Double authentification par code OTP
+# Double authentification par code OTP (connexion)
 otp:
   duree-secondes: 300        # le code est valable 5 minutes
   essais-max: 5              # au 5e code faux, il faut se reconnecter
   delai-renvoi-secondes: 30  # un nouveau code au plus toutes les 30 secondes
-  expediteur: ${GMAIL_ADRESSE:}
+  expediteur: ${GMAIL_ADRESSE:${MAIL_USERNAME:}}
   # Tests e2e seulement : code toujours identique. Vide = code aleatoire.
   code-fixe: ${OTP_CODE_FIXE:}
 
@@ -39,3 +46,9 @@ management:
   health:
     mail:
       enabled: false
+
+# Verification de l'email a l'inscription
+bloodlink:
+  verification:
+    # Duree de validite du code a 6 chiffres envoye par email
+    expiration-minutes: 5
