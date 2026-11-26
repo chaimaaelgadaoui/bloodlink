@@ -5,8 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { authApi, savePendingOtp } from "@/api/authApi";
-import { useMock } from "@/api/client";
+import { authApi, markPendingActivation, savePendingOtp } from "@/api/authApi";
+import { ApiError, useMock } from "@/api/client";
 import { loginSchema } from "@/api/validation";
 import { decodeToken, roleHome, saveToken } from "@/api/session";
 import { errorMessage } from "@/lib/errors";
@@ -62,6 +62,13 @@ function LoginPage() {
       savePendingOtp(challenge);
       void navigate({ to: "/verify-otp" });
     } catch (e) {
+      // [SCRUM-249] Compte cree mais pas encore active : retour a la page d'activation.
+      if (e instanceof ApiError && /non v[ée]rifi/i.test(e.message)) {
+        markPendingActivation(values.email);
+        toast.info(t("verifyEmailRequired", "Activez d'abord votre compte avec le code re\u00e7u par e-mail."));
+        void navigate({ to: "/verify-email" as "/" });
+        return;
+      }
       toast.error(errorMessage(e, t));
     }
   });

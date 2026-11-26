@@ -23,7 +23,7 @@ const PENDING_KEY = "bloodlink_otp";
 
 /** [SCRUM-249] Profil saisi a l'inscription, garde jusqu'a la 1re connexion (apres activation de l'e-mail). */
 const PROFIL_KEY = "bloodlink_profil_inscription";
-type PendingRegistration = { email: string; profile: DonorProfile };
+type PendingRegistration = { email: string; profile?: DonorProfile; depuisConnexion?: boolean };
 
 export function savePendingProfile(email: string, profile: DonorProfile) {
   sessionStorage.setItem(PROFIL_KEY, JSON.stringify({ email, profile }));
@@ -37,12 +37,20 @@ export function readPendingRegistration(): PendingRegistration | null {
   }
 }
 
+/** [SCRUM-249] Connexion refusee (compte pas encore active) : on garde l'e-mail pour revenir a /verify-email. */
+export function markPendingActivation(email: string) {
+  const existant = readPendingRegistration();
+  const profile = existant && existant.email.toLowerCase() === email.toLowerCase() ? existant.profile : undefined;
+  const p: PendingRegistration = profile ? { email, profile, depuisConnexion: true } : { email, depuisConnexion: true };
+  sessionStorage.setItem(PROFIL_KEY, JSON.stringify(p));
+}
+
 function readPendingProfile(email: string): DonorProfile | undefined {
   const p = readPendingRegistration();
   return p && p.email.toLowerCase() === email.toLowerCase() ? p.profile : undefined;
 }
 
-function clearPendingProfile() {
+export function clearPendingProfile() {
   sessionStorage.removeItem(PROFIL_KEY);
 }
 
