@@ -18,6 +18,9 @@ import com.bloodlink.request.security.IdentiteResolver.Utilisateur;
 import com.bloodlink.request.service.DemandeService;
 import com.bloodlink.request.service.DonService;
 import com.bloodlink.request.service.ReponseService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +36,7 @@ import java.util.stream.Collectors;
  * API utilisée par le frontend (via la gateway) : mêmes URL et mêmes formats que frontend/src/api/requestApi.ts.
  * L'utilisateur (centre ou donneur) est identifié par son JWT.
  */
+@Tag(name = "API frontend", description = "Endpoints appeles par le frontend via la gateway (JWT obligatoire)")
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -49,6 +53,9 @@ public class FrontApiController {
     private final DonRepository donRepository;
 
     /** Centre : ses demandes. Donneur : les demandes ouvertes (alertes) + celles auxquelles il a répondu. */
+    @Operation(summary = "Lister les demandes", description = "Centre : ses demandes. Donneur : les demandes ouvertes et celles auxquelles il a repondu.")
+    @ApiResponse(responseCode = "200", description = "Liste des demandes")
+    @ApiResponse(responseCode = "401", description = "Token absent ou invalide")
     @GetMapping("/requests")
     @Transactional(readOnly = true)
     public List<DemandeFront> lister(@RequestHeader(value = "Authorization", required = false) String auth) {
@@ -87,6 +94,10 @@ public class FrontApiController {
     }
 
     /** Le centre crée une demande urgente (le centre = l'utilisateur connecté). */
+    @Operation(summary = "Creer une demande urgente (centre)", description = "La demande est enregistree puis publiee sur le topic demande-creee.")
+    @ApiResponse(responseCode = "201", description = "Demande creee")
+    @ApiResponse(responseCode = "400", description = "Donnees invalides ou date passee")
+    @ApiResponse(responseCode = "403", description = "Role CENTRE requis")
     @PostMapping("/requests")
     public ResponseEntity<DemandeFront> creer(@RequestHeader(value = "Authorization", required = false) String auth,
                                               @RequestBody CreerDemandeFront body) {
@@ -109,6 +120,8 @@ public class FrontApiController {
     }
 
     /** Le donneur confirme ou décline (le donneur = l'utilisateur connecté). */
+    @Operation(summary = "Repondre a une demande (donneur)", description = "CONFIRME planifie un don ; DECLINE enregistre seulement la reponse.")
+    @ApiResponse(responseCode = "409", description = "Demande fermee, expiree ou deja repondu")
     @PostMapping("/requests/{id}/respond")
     public DemandeFront repondre(@PathVariable Long id,
                                  @RequestHeader(value = "Authorization", required = false) String auth,
@@ -126,6 +139,9 @@ public class FrontApiController {
     }
 
     /** Le centre voit les réponses des donneurs à sa demande. */
+    @Operation(summary = "Reponses des donneurs a une demande (centre)")
+    @ApiResponse(responseCode = "403", description = "La demande appartient a un autre centre")
+    @ApiResponse(responseCode = "404", description = "Demande introuvable")
     @GetMapping("/requests/{id}/responses")
     @Transactional(readOnly = true)
     public List<ReponseFront> reponses(@PathVariable Long id,
@@ -149,6 +165,8 @@ public class FrontApiController {
     }
 
     /** Le centre valide un don. */
+    @Operation(summary = "Valider un don (centre)", description = "Le don passe a VALIDE et l evenement don-valide est publie.")
+    @ApiResponse(responseCode = "409", description = "Don deja valide ou annule")
     @PostMapping("/donations/{id}/validate")
     @Transactional
     public DonFront valider(@PathVariable Long id,
