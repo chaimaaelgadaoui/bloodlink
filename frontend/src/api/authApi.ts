@@ -10,8 +10,16 @@ export function mockToken(role: Role, sub = "1") {
 /** Code accepté en mode mock (démo sans backend). */
 export const MOCK_OTP = "123456";
 
-/** Réponse du login : le mot de passe est bon, il reste à saisir le code reçu par e-mail. */
-export type OtpChallenge = { defiId: string; email: string; expiresIn: number };
+/**
+ * Réponse du login : le mot de passe est bon, il reste à saisir le code.
+ * methode = EMAIL (code reçu par e-mail) ou TOTP (code de l'application d'authentification).
+ */
+export type OtpChallenge = {
+  defiId: string;
+  email: string | null;
+  expiresIn: number;
+  methode?: "EMAIL" | "TOTP";
+};
 
 /** Profil donneur à enregistrer après la vérification du code (inscription). */
 type DonorProfile = Omit<ReturnType<typeof registerSchema.parse>, "password">;
@@ -40,8 +48,11 @@ export function readPendingRegistration(): PendingRegistration | null {
 /** [SCRUM-249] Connexion refusee (compte pas encore active) : on garde l'e-mail pour revenir a /verify-email. */
 export function markPendingActivation(email: string) {
   const existant = readPendingRegistration();
-  const profile = existant && existant.email.toLowerCase() === email.toLowerCase() ? existant.profile : undefined;
-  const p: PendingRegistration = profile ? { email, profile, depuisConnexion: true } : { email, depuisConnexion: true };
+  const profile =
+    existant && existant.email.toLowerCase() === email.toLowerCase() ? existant.profile : undefined;
+  const p: PendingRegistration = profile
+    ? { email, profile, depuisConnexion: true }
+    : { email, depuisConnexion: true };
   sessionStorage.setItem(PROFIL_KEY, JSON.stringify(p));
 }
 
@@ -146,6 +157,8 @@ export const authApi = {
       : http<Record<string, string>>("/api/auth/resend-verification", "POST", { email }),
   /** Fin de l'inscription : crée le profil donneur avec le jeton obtenu après le code. */
   saveProfile: (profile: DonorProfile, token: string) =>
-    (useMock ? Promise.resolve() : http("/api/donors/me", "PUT", profile, { token })).then(() => clearPendingProfile()),
+    (useMock ? Promise.resolve() : http("/api/donors/me", "PUT", profile, { token })).then(() =>
+      clearPendingProfile(),
+    ),
   demo: (role: Role) => mockResult(() => ({ token: mockToken(role) })),
 };

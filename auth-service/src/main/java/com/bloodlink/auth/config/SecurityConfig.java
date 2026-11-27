@@ -31,6 +31,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/register", "/api/auth/login",
                                 "/api/auth/verify-otp", "/api/auth/resend-otp",
                                 "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
+                        // 2FA par application : JWT verifie par la gateway, identite dans X-User-Id
+                        .requestMatchers("/api/auth/2fa/**").permitAll()
                         // Supervision (healthchecks Docker et Prometheus) : sans token [SCRUM-95]
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/actuator/info", "/actuator/prometheus").permitAll()

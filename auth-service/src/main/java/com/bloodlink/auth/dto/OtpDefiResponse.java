@@ -5,6 +5,10 @@ public record OtpDefiResponse(
         boolean otpRequis,
         String defiId,
         String email,
-        long expiresIn
+        long expiresIn,
+        // EMAIL : code envoye par e-mail ; TOTP : code de l'application d'authentification
+        String methode
 ) {
+    public static final String METHODE_EMAIL = "EMAIL";
+    public static final String METHODE_TOTP = "TOTP";
 }

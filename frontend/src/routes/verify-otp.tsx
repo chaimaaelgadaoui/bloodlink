@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { MailCheck } from "lucide-react";
+import { MailCheck, Smartphone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { decodeToken, roleHome, saveToken } from "@/api/session";
 import { errorMessage } from "@/lib/errors";
 import { AuthLayout } from "@/components/auth-layout";
 import { SiteHeader } from "@/components/site-header";
+import { TOTP_OR_BACKUP } from "@/components/two-factor-settings";
 
 export const Route = createFileRoute("/verify-otp")({
   head: () => ({ meta: [{ title: "Vérification du code — Idammen" }] }),
@@ -25,6 +26,9 @@ function VerifyOtpPage() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(RESEND_DELAY);
+  // Compte avec application d'authentification : pas d'e-mail, code de l'appli ou code de secours
+  const totp = pending?.methode === "TOTP";
+  const [backup, setBackup] = useState(false);
 
   // Sans connexion en cours (page ouverte directement), retour à la connexion.
   useEffect(() => {
@@ -42,8 +46,8 @@ function VerifyOtpPage() {
 
   const verify = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\d{6}$/.test(code)) {
-      toast.error(t("otpInvalid"));
+    if (backup ? !TOTP_OR_BACKUP.test(code) : !/^\d{6}$/.test(code)) {
+      toast.error(t(backup ? "twoFactorCodeInvalid" : "otpInvalid"));
       return;
     }
     setBusy(true);
@@ -83,24 +87,40 @@ function VerifyOtpPage() {
     <>
       <SiteHeader />
       <AuthLayout title={t("otpTitle")} description={t("otpDescription")}>
-        <MailCheck size={36} aria-hidden style={{ color: "var(--primary)" }} />
+        {totp ? (
+          <Smartphone size={36} aria-hidden style={{ color: "var(--primary)" }} />
+        ) : (
+          <MailCheck size={36} aria-hidden style={{ color: "var(--primary)" }} />
+        )}
         <h1 style={{ fontSize: 24, fontWeight: 800, margin: "12px 0 4px" }}>{t("otpTitle")}</h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--muted-foreground)" }}>
-          {t("otpSentTo")} <strong dir="ltr">{pending.email}</strong>
+          {totp ? (
+            t("otpTotpDescription")
+          ) : (
+            <>
+              {t("otpSentTo")} <strong dir="ltr">{pending.email}</strong>
+            </>
+          )}
         </p>
 
         <form onSubmit={verify} noValidate style={{ display: "grid", gap: 16, marginTop: 20 }}>
           <div className="field">
-            <label htmlFor="otp">{t("otpCode")}</label>
+            <label htmlFor="otp">
+              {t(backup ? "otpBackupCode" : totp ? "twoFactorCode" : "otpCode")}
+            </label>
             <input
               id="otp"
-              inputMode="numeric"
+              inputMode={backup ? "text" : "numeric"}
               autoComplete="one-time-code"
-              maxLength={6}
+              maxLength={backup ? 11 : 6}
               dir="ltr"
-              placeholder="000000"
+              placeholder={backup ? "XXXXX-XXXXX" : "000000"}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) =>
+                setCode(
+                  backup ? e.target.value.trim().toUpperCase() : e.target.value.replace(/\D/g, ""),
+                )
+              }
               style={{ fontSize: 24, letterSpacing: 8, textAlign: "center" }}
               autoFocus
             />
@@ -110,15 +130,29 @@ function VerifyOtpPage() {
           </button>
         </form>
 
-        <button
-          type="button"
-          className="btn btn-outline"
-          style={{ width: "100%", marginTop: 12 }}
-          onClick={resend}
-          disabled={wait > 0}
-        >
-          {wait > 0 ? `${t("otpResend")} (${wait}s)` : t("otpResend")}
-        </button>
+        {totp ? (
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ width: "100%", marginTop: 12 }}
+            onClick={() => {
+              setBackup((b) => !b);
+              setCode("");
+            }}
+          >
+            {backup ? t("otpUseApp") : t("otpUseBackup")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ width: "100%", marginTop: 12 }}
+            onClick={resend}
+            disabled={wait > 0}
+          >
+            {wait > 0 ? `${t("otpResend")} (${wait}s)` : t("otpResend")}
+          </button>
+        )}
 
         {useMock && (
           <small style={{ display: "block", marginTop: 12, color: "var(--muted-foreground)" }}>

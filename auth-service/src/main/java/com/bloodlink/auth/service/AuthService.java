@@ -24,17 +24,20 @@ public class AuthService {
     private final JwtService jwtService;
     private final OtpService otpService;
     private final VerificationEmailService verificationEmailService;
+    private final DeuxFacteursService deuxFacteursService;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        OtpService otpService,
-                       VerificationEmailService verificationEmailService) {
+                       VerificationEmailService verificationEmailService,
+                       DeuxFacteursService deuxFacteursService) {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.otpService = otpService;
         this.verificationEmailService = verificationEmailService;
+        this.deuxFacteursService = deuxFacteursService;
     }
 
     @Transactional
@@ -90,13 +93,19 @@ public class AuthService {
             throw new EmailNonVerifieException();
         }
 
+        // Application d'authentification activee -> pas d'e-mail, on attend le code de l'appli
+        if (utilisateur.isTotpActive()) {
+            OtpService.NouveauDefi defi = otpService.creerTotp(utilisateur.getId(), utilisateur.getEmail());
+            return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes(), OtpDefiResponse.METHODE_TOTP);
+        }
         OtpService.NouveauDefi defi = otpService.creer(utilisateur.getId(), utilisateur.getEmail());
-        return new OtpDefiResponse(true, defi.defiId(), masquer(utilisateur.getEmail()), defi.dureeSecondes());
+        return new OtpDefiResponse(true, defi.defiId(), masquer(utilisateur.getEmail()), defi.dureeSecondes(),
+                OtpDefiResponse.METHODE_EMAIL);
     }
 
     /** Connexion, etape 2 : code OTP correct -> JWT. */
     public AuthResponse verifierOtp(String defiId, String code) {
-        Long utilisateurId = otpService.verifier(defiId, code);
+        Long utilisateurId = otpService.verifier(defiId, code, deuxFacteursService::verifierCodeConnexion);
         Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId)
                 .orElseThrow(IdentifiantsInvalidesException::new);
 
@@ -113,7 +122,7 @@ public class AuthService {
     /** Envoie un nouveau code pour un defi en cours. */
     public OtpDefiResponse renvoyerOtp(String defiId) {
         OtpService.NouveauDefi defi = otpService.renvoyer(defiId);
-        return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes());
+        return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes(), OtpDefiResponse.METHODE_EMAIL);
     }
 
     /** "soukaina.bachir@gmail.com" -> "s***r@gmail.com" : on montre ou le code est parti, sans tout reveler. */
