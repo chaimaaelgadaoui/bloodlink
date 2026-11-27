@@ -1,0 +1,278 @@
+# Pipeline CI/CD de BloodLink [SCRUM-88]
+# - A chaque pull request vers main (et a chaque push sur main) :
+#     * backend  : chaque microservice Java modifie est compile et teste (./mvnw -B verify)
+#     * frontend : npm ci, verification TypeScript (tsc --noEmit) et build Vite
+#   Un seul test en echec ou une erreur de type rend le pipeline rouge.
+# - Apres une fusion dans main : les images Docker des services modifies sont publiees
+#   sur GitHub Container Registry (ghcr.io/<proprietaire>/bloodlink-<service>:<sha> et :latest).
+# - La detection de secrets reste dans gitleaks.yml (SCRUM-110).
+# Securite : aucun secret ici. La publication utilise le GITHUB_TOKEN fourni par GitHub,
+# et le PostgreSQL de test n'a que des identifiants de test, locaux au job.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau push sur une PR annule l'ancien pipeline de cette PR (gain de temps).
+# Sur main, on ne l'annule jamais pour ne pas couper une publication d'images.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # 1. Quels dossiers ont change ? Seuls les services modifies sont testes et construits.
+  changes:
+    name: Services modifies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      services: ${{ steps.liste.outputs.services }}
+      frontend: ${{ steps.filtre.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detecter les dossiers modifies
+        id: filtre
+        uses: dorny/paths-filter@v3
+        with:
+          # Modifier ce fichier relance tout le pipeline (utile pour le tester).
+          filters: |
+            api-gateway:
+              - 'api-gateway/**'
+              - '.github/workflows/ci.yml'
+            auth-service:
+              - 'auth-service/**'
+              - '.github/workflows/ci.yml'
+            center-service:
+              - 'center-service/**'
+              - '.github/workflows/ci.yml'
+            config-server:
+              - 'config-server/**'
+              - '.github/workflows/ci.yml'
+            donor-service:
+              - 'donor-service/**'
+              - '.github/workflows/ci.yml'
+            eureka-server:
+              - 'eureka-server/**'
+              - '.github/workflows/ci.yml'
+            loyalty-service:
+              - 'loyalty-service/**'
+              - '.github/workflows/ci.yml'
+            matching-service:
+              - 'matching-service/**'
+              - '.github/workflows/ci.yml'
+            notification-service:
+              - 'notification-service/**'
+              - '.github/workflows/ci.yml'
+            request-service:
+              - 'request-service/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+
+      - name: Garder seulement les microservices Java
+        id: liste
+        run: |
+          services=$(echo '${{ steps.filtre.outputs.changes }}' | jq -c 'map(select(. != "frontend"))')
+          echo "Services a tester : $services"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  # 2. Backend : un job par service modifie (matrice).
+  backend-tests:
+    name: Tests ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    services:
+      # PostgreSQL de test pour les tests qui ont besoin d'une vraie base
+      # (identifiants de test uniquement, jamais ceux d'un vrai environnement).
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bloodlink
+          POSTGRES_PASSWORD: bloodlink
+          POSTGRES_DB: bloodlink
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bloodlink"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Java 21 (avec cache Maven)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+
+      - name: Creer les bases de test (infra/init-db.sql)
+        env:
+          PGPASSWORD: bloodlink
+        run: psql -h localhost -U bloodlink -d bloodlink -f infra/init-db.sql
+
+      - name: Brancher le service sur sa base de test
+        run: |
+          case "${{ matrix.service }}" in
+            auth-service)     db=auth_db ;;
+            center-service)   db=center_db ;;
+            donor-service)    db=donor_db ;;
+            matching-service) db=matching_db ;;
+            request-service)  db=request_db ;;
+            *)                db="" ;;   # pas de base, ou H2 dans ses tests
+          esac
+          if [ -n "$db" ]; then
+            url="jdbc:postgresql://localhost:5432/$db"
+            {
+              echo "SPRING_DATASOURCE_URL=$url"
+              echo "SPRING_DATASOURCE_USERNAME=bloodlink"
+              echo "SPRING_DATASOURCE_PASSWORD=bloodlink"
+              echo "DB_URL=$url"
+              echo "DB_USERNAME=bloodlink"
+              echo "DB_PASSWORD=bloodlink"
+            } >> "$GITHUB_ENV"
+            echo "Base de test : $db"
+          else
+            echo "Pas de base PostgreSQL pour ce service"
+          fi
+
+      - name: Compiler et lancer les tests (mvnw verify)
+        working-directory: ${{ matrix.service }}
+        run: |
+          sed -i 's/\r$//' mvnw
+          chmod +x mvnw
+          ./mvnw -B -ntp verify
+
+      - name: Garder les rapports de tests (en cas d'echec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-tests-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/surefire-reports/
+          if-no-files-found: ignore
+
+  # Resultat unique "backend" (nom stable pour la protection de la branche main).
+  backend:
+    name: backend
+    needs: [changes, backend-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verifier le resultat des tests backend
+        run: |
+          echo "Detection des changements : ${{ needs.changes.result }}"
+          echo "Tests backend : ${{ needs.backend-tests.result }}"
+          if [ "${{ needs.changes.result }}" != "success" ]; then exit 1; fi
+          case "${{ needs.backend-tests.result }}" in
+            success|skipped) echo "Backend OK" ;;
+            *) echo "Au moins un service a echoue"; exit 1 ;;
+          esac
+
+  # 3. Frontend : installation, verification TypeScript, build Vite.
+  frontend:
+    name: frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Node 22 (avec cache npm)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dependances
+        run: npm ci --legacy-peer-deps
+
+      - name: Verifier les types TypeScript
+        run: npx tsc --noEmit
+
+      - name: Construire le frontend (Vite)
+        run: npm run build
+
+  # 4. Images Docker : seulement apres une fusion dans main, et si les tests sont verts.
+  images:
+    name: Image ${{ matrix.service }}
+    needs: [changes, backend, frontend]
+    if: >-
+      !cancelled()
+      && github.event_name == 'push'
+      && github.ref == 'refs/heads/main'
+      && needs.backend.result == 'success'
+      && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
+      && needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Le service a-t-il un Dockerfile ?
+        id: dockerfile
+        run: |
+          if [ -f "${{ matrix.service }}/Dockerfile" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Pas de Dockerfile pour ${{ matrix.service }} : image ignoree"
+          fi
+
+      - name: Nom de l'image (en minuscules)
+        if: steps.dockerfile.outputs.present == 'true'
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bloodlink-${{ matrix.service }}" >> "$GITHUB_ENV"
+
+      - name: Preparer Docker Buildx
+        if: steps.dockerfile.outputs.present == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Connexion a GitHub Container Registry (GITHUB_TOKEN)
+        if: steps.dockerfile.outputs.present == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et publier l'image
+        if: steps.dockerfile.outputs.present == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
