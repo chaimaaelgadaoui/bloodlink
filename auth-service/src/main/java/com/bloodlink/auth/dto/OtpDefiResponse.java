@@ -11,4 +11,6 @@ public record OtpDefiResponse(
 ) {
     public static final String METHODE_EMAIL = "EMAIL";
     public static final String METHODE_TOTP = "TOTP";
+    // 1re connexion : l'appli n'est pas encore configuree, il faut scanner le QR code
+    public static final String METHODE_TOTP_SETUP = "TOTP_SETUP";
 }

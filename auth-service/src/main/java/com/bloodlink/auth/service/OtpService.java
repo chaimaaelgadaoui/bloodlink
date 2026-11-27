@@ -86,6 +86,15 @@ public class OtpService {
         return new NouveauDefi(defiId, dureeSecondes);
     }
 
+    /** Utilisateur d'un defi TOTP en cours (sans le consommer) : sert a afficher le QR code a la 1re connexion. */
+    public Long utilisateurDuDefiTotp(String defiId) {
+        Defi defi = defis.get(defiId);
+        if (defi == null || !defi.totp() || defi.expiration().isBefore(Instant.now())) {
+            throw new OtpInvalideException("Code expire, reconnectez-vous");
+        }
+        return defi.utilisateurId();
+    }
+
     /** Verifie le code. Renvoie l'id de l'utilisateur et supprime le defi (usage unique). */
     public Long verifier(String defiId, String code) {
         return verifier(defiId, code, (id, c) -> false);

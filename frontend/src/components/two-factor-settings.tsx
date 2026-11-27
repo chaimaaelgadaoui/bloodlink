@@ -49,6 +49,80 @@ function CodeInput({
   );
 }
 
+/** Codes de secours : affichés une seule fois, juste après l'activation. */
+export function BackupCodesPanel({
+  codes,
+  onDone,
+  doneLabel,
+}: {
+  codes: string[];
+  onDone: () => void;
+  doneLabel?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section style={card} aria-labelledby="backup-title">
+      <h2 id="backup-title" style={{ margin: 0, fontSize: 18 }}>
+        {t("twoFactorBackupTitle")}
+      </h2>
+      <p style={{ margin: 0, color: "var(--muted-foreground)" }}>{t("twoFactorBackupHelp")}</p>
+      <ul
+        dir="ltr"
+        data-testid="backup-codes"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(2, 1fr)",
+          gap: 8,
+          padding: 0,
+          margin: 0,
+          listStyle: "none",
+          fontFamily: "monospace",
+          fontSize: 16,
+        }}
+      >
+        {codes.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() => void navigator.clipboard?.writeText(codes.join("\n"))}
+        >
+          {t("twoFactorCopy")}
+        </button>
+        <button type="button" className="btn btn-primary" onClick={onDone}>
+          {doneLabel ?? t("twoFactorBackupDone")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Étapes + QR code + clé à saisir à la main (activation depuis la page Sécurité ou à la 1re connexion). */
+export function QrSetup({ setup }: { setup: TwoFactorSetup }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ol style={{ margin: 0, paddingInlineStart: 20, display: "grid", gap: 6 }}>
+        <li>{t("twoFactorStep1")}</li>
+        <li>{t("twoFactorStep2")}</li>
+        <li>{t("twoFactorStep3")}</li>
+      </ol>
+      <div style={{ background: "#fff", padding: 12, borderRadius: 8, justifySelf: "center" }}>
+        <QRCodeSVG value={setup.lienOtpauth} size={196} aria-label={t("twoFactorQr")} />
+      </div>
+      <p style={{ margin: 0, fontSize: 14, color: "var(--muted-foreground)" }}>
+        {t("twoFactorManual")}{" "}
+        <code dir="ltr" style={{ wordBreak: "break-all" }}>
+          {setup.secret}
+        </code>
+      </p>
+    </>
+  );
+}
+
 /** Activation / désactivation de l'application d'authentification (page « Sécurité »). */
 export function TwoFactorSettings() {
   const { t } = useTranslation();
@@ -123,46 +197,8 @@ export function TwoFactorSettings() {
     return <PageError message={error} onRetry={() => void load()} />;
 
   // Codes de secours : affichés une seule fois, juste après l'activation
-  if (backupCodes) {
-    return (
-      <section style={card} aria-labelledby="backup-title">
-        <h2 id="backup-title" style={{ margin: 0, fontSize: 18 }}>
-          {t("twoFactorBackupTitle")}
-        </h2>
-        <p style={{ margin: 0, color: "var(--muted-foreground)" }}>{t("twoFactorBackupHelp")}</p>
-        <ul
-          dir="ltr"
-          data-testid="backup-codes"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2, 1fr)",
-            gap: 8,
-            padding: 0,
-            margin: 0,
-            listStyle: "none",
-            fontFamily: "monospace",
-            fontSize: 16,
-          }}
-        >
-          {backupCodes.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => void navigator.clipboard?.writeText(backupCodes.join("\n"))}
-          >
-            {t("twoFactorCopy")}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setBackupCodes(null)}>
-            {t("twoFactorBackupDone")}
-          </button>
-        </div>
-      </section>
-    );
-  }
+  if (backupCodes)
+    return <BackupCodesPanel codes={backupCodes} onDone={() => setBackupCodes(null)} />;
 
   if (status.active) {
     return (
@@ -188,20 +224,7 @@ export function TwoFactorSettings() {
   if (setup) {
     return (
       <section style={card}>
-        <ol style={{ margin: 0, paddingInlineStart: 20, display: "grid", gap: 6 }}>
-          <li>{t("twoFactorStep1")}</li>
-          <li>{t("twoFactorStep2")}</li>
-          <li>{t("twoFactorStep3")}</li>
-        </ol>
-        <div style={{ background: "#fff", padding: 12, borderRadius: 8, justifySelf: "center" }}>
-          <QRCodeSVG value={setup.lienOtpauth} size={196} aria-label={t("twoFactorQr")} />
-        </div>
-        <p style={{ margin: 0, fontSize: 14, color: "var(--muted-foreground)" }}>
-          {t("twoFactorManual")}{" "}
-          <code dir="ltr" style={{ wordBreak: "break-all" }}>
-            {setup.secret}
-          </code>
-        </p>
+        <QrSetup setup={setup} />
         <form onSubmit={activate} noValidate style={{ display: "grid", gap: 12 }}>
           <CodeInput
             id="code-on"

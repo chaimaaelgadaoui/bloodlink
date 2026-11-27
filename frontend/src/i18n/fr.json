@@ -337,5 +337,7 @@
   "otpTotpDescription": "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres affiché pour BloodLink.",
   "otpUseBackup": "J'ai perdu mon téléphone : utiliser un code de secours",
   "otpUseApp": "Utiliser le code de l'application",
-  "otpBackupCode": "Code de secours"
+  "otpBackupCode": "Code de secours",
+  "otpSetupDescription": "Première connexion : configurez l'application d'authentification. Elle remplacera les codes par e-mail.",
+  "otpContinue": "Continuer"
 }

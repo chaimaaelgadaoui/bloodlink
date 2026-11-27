@@ -47,6 +47,9 @@ totp:
   # Cle AES-256 (32 octets en Base64) qui chiffre les secrets en base. A mettre dans infra/.env.
   # Vide = cle derivee de jwt.secret (developpement uniquement).
   cle-chiffrement: ${TOTP_CLE_CHIFFREMENT:}
+  # true : a chaque connexion, code de l'appli (jamais d'e-mail). Le QR code s'affiche a la 1re connexion.
+  # false : l'appli reste facultative (e-mail pour ceux qui ne l'ont pas activee).
+  obligatoire: ${TOTP_OBLIGATOIRE:true}
 
 # L'envoi d'e-mails ne doit pas rendre le service "DOWN" dans /actuator/health (Gmail optionnel en dev)
 management:

@@ -53,4 +53,16 @@ class OtpServiceTotpTest {
     private static ObjectProvider<JavaMailSender> emptyProvider() {
         return org.mockito.Mockito.mock(ObjectProvider.class);
     }
+
+    @Test
+    void utilisateurDuDefiTotp() {
+        String defi = service.creerTotp(7L, "a@b.ma").defiId();
+        assertThat(service.utilisateurDuDefiTotp(defi)).isEqualTo(7L);
+        // lecture sans consommer le defi
+        assertThat(service.utilisateurDuDefiTotp(defi)).isEqualTo(7L);
+        assertThatThrownBy(() -> service.utilisateurDuDefiTotp("inconnu")).isInstanceOf(OtpInvalideException.class);
+        OtpService fixe = new OtpService(300, 5, 30, "654321", "", emptyProvider());
+        String defiEmail = fixe.creer(7L, "a@b.ma").defiId();
+        assertThatThrownBy(() -> fixe.utilisateurDuDefiTotp(defiEmail)).isInstanceOf(OtpInvalideException.class);
+    }
 }

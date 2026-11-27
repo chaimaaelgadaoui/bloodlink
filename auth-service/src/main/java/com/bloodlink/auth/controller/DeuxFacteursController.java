@@ -4,7 +4,9 @@ import com.bloodlink.auth.dto.ActivationDeuxFacteursResponse;
 import com.bloodlink.auth.dto.CodeDeuxFacteursRequest;
 import com.bloodlink.auth.dto.SetupDeuxFacteursResponse;
 import com.bloodlink.auth.dto.StatutDeuxFacteursResponse;
+import com.bloodlink.auth.dto.DefiRequest;
 import com.bloodlink.auth.service.DeuxFacteursService;
+import com.bloodlink.auth.service.OtpService;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -25,9 +27,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class DeuxFacteursController {
 
     private final DeuxFacteursService service;
+    private final OtpService otpService;
 
-    public DeuxFacteursController(DeuxFacteursService service) {
+    public DeuxFacteursController(DeuxFacteursService service, OtpService otpService) {
         this.service = service;
+        this.otpService = otpService;
+    }
+
+    /**
+     * 1re connexion (2FA obligatoire) : le mot de passe est bon mais l'appli n'est pas configuree.
+     * Route publique (pas encore de JWT) : le defiId, obtenu apres le mot de passe, prouve l'identite.
+     * 200 : secret + lien du QR code. 401 si le defi a expire.
+     */
+    @PostMapping("/setup-connexion")
+    public SetupDeuxFacteursResponse setupConnexion(@Valid @RequestBody DefiRequest request) {
+        return service.configurerPourConnexion(otpService.utilisateurDuDefiTotp(request.defiId()));
     }
 
     @GetMapping("/statut")

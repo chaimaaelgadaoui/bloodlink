@@ -13,6 +13,14 @@ function mockCheck(code: string) {
 }
 
 export const twoFactorApi = {
+  /** POST /api/auth/2fa/setup-connexion : 1re connexion, QR code à partir du défi (pas encore de JWT). */
+  setupFromLogin: (defiId: string) =>
+    useMock
+      ? mockResult<TwoFactorSetup>(() => ({
+          secret: MOCK_SECRET,
+          lienOtpauth: `otpauth://totp/BloodLink:demo?secret=${MOCK_SECRET}&issuer=BloodLink`,
+        }))
+      : http<TwoFactorSetup>("/api/auth/2fa/setup-connexion", "POST", { defiId }),
   /** GET /api/auth/2fa/statut */
   status: () =>
     useMock ? mockResult(() => ({ ...mockState })) : http<TwoFactorStatus>("/api/auth/2fa/statut"),

@@ -119,4 +119,27 @@ class DeuxFacteursServiceTest {
         assertThatThrownBy(() -> service.desactiver(42L, "000000")).isInstanceOf(DeuxFacteursException.class);
         assertThat(u.isTotpActive()).isTrue();
     }
+
+    @Test
+    void premiereConnexionActiveLaDoubleAuthentification() {
+        SetupDeuxFacteursResponse setup = service.configurerPourConnexion(42L);
+        // recharger la page : meme secret, donc meme QR code
+        assertThat(service.configurerPourConnexion(42L).secret()).isEqualTo(setup.secret());
+
+        assertThat(service.verifierCodeConnexion(42L, "000000")).isFalse();
+        assertThat(u.isTotpActive()).isFalse();
+
+        assertThat(service.verifierCodeConnexion(42L, codeActuel(setup.secret()))).isTrue();
+        assertThat(u.isTotpActive()).isTrue();
+        // codes de secours disponibles une seule fois
+        assertThat(service.retirerCodesAMontrer(42L)).hasSize(10);
+        assertThat(service.retirerCodesAMontrer(42L)).isNull();
+    }
+
+    @Test
+    void premiereConnexionSansScanRefusee() {
+        // aucun secret genere : rien ne peut etre valide
+        assertThat(service.verifierCodeConnexion(42L, "123456")).isFalse();
+        assertThat(u.isTotpActive()).isFalse();
+    }
 }

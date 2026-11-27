@@ -12,13 +12,14 @@ export const MOCK_OTP = "123456";
 
 /**
  * Réponse du login : le mot de passe est bon, il reste à saisir le code.
- * methode = EMAIL (code reçu par e-mail) ou TOTP (code de l'application d'authentification).
+ * methode = EMAIL (code reçu par e-mail), TOTP (code de l'application) ou TOTP_SETUP (1re connexion :
+ * l'application n'est pas encore configurée, le QR code est affiché avec le champ du code).
  */
 export type OtpChallenge = {
   defiId: string;
   email: string | null;
   expiresIn: number;
-  methode?: "EMAIL" | "TOTP";
+  methode?: "EMAIL" | "TOTP" | "TOTP_SETUP";
 };
 
 /** Profil donneur à enregistrer après la vérification du code (inscription). */
@@ -106,9 +107,15 @@ export const authApi = {
     if (useMock) {
       if (code !== MOCK_OTP) throw new ApiError(401, "Code incorrect");
       const role = defiId === "mock-CENTRE" ? "CENTRE" : "DONNEUR";
-      return mockResult(() => ({ token: mockToken(role) }));
+      return mockResult(() => ({
+        token: mockToken(role),
+        codesSecours: undefined as string[] | undefined,
+      }));
     }
-    return http<{ token: string }>("/api/auth/verify-otp", "POST", { defiId, code });
+    return http<{ token: string; codesSecours?: string[] }>("/api/auth/verify-otp", "POST", {
+      defiId,
+      code,
+    });
   },
   /** Nouveau code pour la même vérification (au plus toutes les 30 secondes). */
   resendOtp: async (defiId: string) =>

@@ -16,7 +16,10 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.OptionalLong;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +46,8 @@ public class DeuxFacteursService {
     private final ChiffrementService chiffrementService;
     private final String emetteur;
     private final SecureRandom random = new SecureRandom();
+    // Codes de secours generes a la 1re connexion : retires par AuthService juste apres (une seule fois)
+    private final Map<Long, List<String>> codesAMontrer = new ConcurrentHashMap<>();
 
     public DeuxFacteursService(UtilisateurRepository utilisateurRepository,
                                CodeSecoursRepository codeSecoursRepository,
@@ -76,6 +81,33 @@ public class DeuxFacteursService {
         return new SetupDeuxFacteursResponse(secret, totpService.lienOtpauth(emetteur, u.getEmail(), secret));
     }
 
+    /**
+     * 1re connexion (2FA obligatoire) : le compte n'a pas encore d'appli. On reutilise le secret deja
+     * genere s'il existe, pour que le QR code reste le meme si la page est rechargee.
+     */
+    @Transactional
+    public SetupDeuxFacteursResponse configurerPourConnexion(Long utilisateurId) {
+        Utilisateur u = charger(utilisateurId);
+        if (u.isTotpActive()) {
+            throw new DeuxFacteursException(HttpStatus.CONFLICT, "La double authentification est deja activee");
+        }
+        String secret;
+        if (u.getTotpSecretChiffre() == null) {
+            secret = totpService.nouveauSecret();
+            u.setTotpSecretChiffre(chiffrementService.chiffrer(secret));
+            u.setTotpDernierCreneau(-1L);
+            utilisateurRepository.save(u);
+        } else {
+            secret = secret(u);
+        }
+        return new SetupDeuxFacteursResponse(secret, totpService.lienOtpauth(emetteur, u.getEmail(), secret));
+    }
+
+    /** Codes de secours crees a la 1re connexion (une seule lecture), ou null. */
+    public List<String> retirerCodesAMontrer(Long utilisateurId) {
+        return codesAMontrer.remove(utilisateurId);
+    }
+
     /** Etape 2 : le 1er code de l'appli confirme le scan -> activation + codes de secours (affiches une seule fois). */
     @Transactional
     public ActivationDeuxFacteursResponse activer(Long utilisateurId, String code) {
@@ -88,6 +120,7 @@ public class DeuxFacteursService {
         }
         OptionalLong creneau = totpService.verifier(secret(u), code, u.getTotpDernierCreneau());
         if (creneau.isEmpty()) {
+            signalerRefus(utilisateurId);
             throw new DeuxFacteursException(HttpStatus.BAD_REQUEST, "Code incorrect");
         }
         u.setTotpActive(true);
@@ -119,7 +152,35 @@ public class DeuxFacteursService {
     /** Connexion : code de l'appli (6 chiffres) ou code de secours (XXXXX-XXXXX, usage unique). */
     @Transactional
     public boolean verifierCodeConnexion(Long utilisateurId, String code) {
-        return verifierCode(charger(utilisateurId), code);
+        Utilisateur u = charger(utilisateurId);
+        if (!u.isTotpActive()) {
+            return activerDepuisConnexion(u, code);
+        }
+        return verifierCode(u, code);
+    }
+
+    /** 1re connexion : le 1er code de l'appli confirme le scan et active la 2FA. */
+    private boolean activerDepuisConnexion(Utilisateur u, String code) {
+        if (u.getTotpSecretChiffre() == null || code == null || !code.trim().matches("\\d{6}")) {
+            return false;
+        }
+        OptionalLong creneau = totpService.verifier(secret(u), code.trim(), u.getTotpDernierCreneau());
+        if (creneau.isEmpty()) {
+            signalerRefus(u.getId());
+            return false;
+        }
+        u.setTotpActive(true);
+        u.setTotpDernierCreneau(creneau.getAsLong());
+        utilisateurRepository.save(u);
+        codesAMontrer.put(u.getId(), regenererCodesSecours(u.getId()));
+        log.info("Double authentification activee a la premiere connexion pour l'utilisateur {}", u.getId());
+        return true;
+    }
+
+    // En cas de code refuse, l'heure du serveur aide a reperer un decalage d'horloge (PC ou telephone)
+    private void signalerRefus(Long utilisateurId) {
+        log.warn("Code de l'application refuse pour l'utilisateur {} (heure du serveur : {})",
+                utilisateurId, Instant.now());
     }
 
     private boolean verifierCode(Utilisateur u, String code) {
@@ -130,6 +191,7 @@ public class DeuxFacteursService {
         if (propre.matches("\\d{6}")) {
             OptionalLong creneau = totpService.verifier(secret(u), propre, u.getTotpDernierCreneau());
             if (creneau.isEmpty()) {
+                signalerRefus(u.getId());
                 return false;
             }
             u.setTotpDernierCreneau(creneau.getAsLong());

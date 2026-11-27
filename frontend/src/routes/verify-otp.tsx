@@ -10,7 +10,8 @@ import { decodeToken, roleHome, saveToken } from "@/api/session";
 import { errorMessage } from "@/lib/errors";
 import { AuthLayout } from "@/components/auth-layout";
 import { SiteHeader } from "@/components/site-header";
-import { TOTP_OR_BACKUP } from "@/components/two-factor-settings";
+import { BackupCodesPanel, QrSetup, TOTP_OR_BACKUP } from "@/components/two-factor-settings";
+import { twoFactorApi, type TwoFactorSetup } from "@/api/twoFactorApi";
 
 export const Route = createFileRoute("/verify-otp")({
   head: () => ({ meta: [{ title: "Vérification du code — Idammen" }] }),
@@ -27,13 +28,30 @@ function VerifyOtpPage() {
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(RESEND_DELAY);
   // Compte avec application d'authentification : pas d'e-mail, code de l'appli ou code de secours
-  const totp = pending?.methode === "TOTP";
+  const setupMode = pending?.methode === "TOTP_SETUP"; // 1re connexion : QR code à scanner
+  const totp = pending?.methode === "TOTP" || setupMode;
   const [backup, setBackup] = useState(false);
+  const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
+  // 1re connexion : codes de secours à noter avant d'entrer dans l'application
+  const [done, setDone] = useState<{ token: string; codes: string[] } | null>(null);
 
   // Sans connexion en cours (page ouverte directement), retour à la connexion.
   useEffect(() => {
     if (!pending) void navigate({ to: "/login", replace: true });
   }, [pending, navigate]);
+
+  // 1re connexion : on demande le QR code (le même si la page est rechargée).
+  useEffect(() => {
+    if (!pending || !setupMode) return;
+    twoFactorApi
+      .setupFromLogin(pending.defiId)
+      .then(setSetup)
+      .catch((e: unknown) => {
+        toast.error(errorMessage(e, t));
+        clearPendingOtp();
+        void navigate({ to: "/login", replace: true });
+      });
+  }, [pending, setupMode, navigate, t]);
 
   // Compte à rebours avant de pouvoir demander un nouveau code.
   useEffect(() => {
@@ -44,6 +62,15 @@ function VerifyOtpPage() {
 
   if (!pending) return null;
 
+  const finish = async (token: string) => {
+    if (pending.profile) await authApi.saveProfile(pending.profile, token);
+    clearPendingOtp();
+    saveToken(token);
+    const role = decodeToken(token)?.role ?? "DONNEUR";
+    // Cast: the donor/center routes are not in the generated route tree yet.
+    void navigate({ to: roleHome(role) as "/", replace: true });
+  };
+
   const verify = async (event: React.FormEvent) => {
     event.preventDefault();
     if (backup ? !TOTP_OR_BACKUP.test(code) : !/^\d{6}$/.test(code)) {
@@ -52,13 +79,9 @@ function VerifyOtpPage() {
     }
     setBusy(true);
     try {
-      const { token } = await authApi.verifyOtp(pending.defiId, code);
-      if (pending.profile) await authApi.saveProfile(pending.profile, token);
-      clearPendingOtp();
-      saveToken(token);
-      const role = decodeToken(token)?.role ?? "DONNEUR";
-      // Cast: the donor/center routes are not in the generated route tree yet.
-      void navigate({ to: roleHome(role) as "/", replace: true });
+      const { token, codesSecours } = await authApi.verifyOtp(pending.defiId, code);
+      if (codesSecours?.length) setDone({ token, codes: codesSecours });
+      else await finish(token);
     } catch (e) {
       toast.error(errorMessage(e, t));
       setCode("");
@@ -83,6 +106,23 @@ function VerifyOtpPage() {
     }
   };
 
+  if (done) {
+    return (
+      <>
+        <SiteHeader />
+        <AuthLayout title={t("twoFactorBackupTitle")} description={t("twoFactorBackupHelp")}>
+          <BackupCodesPanel
+            codes={done.codes}
+            doneLabel={t("otpContinue")}
+            onDone={() =>
+              void finish(done.token).catch((e: unknown) => toast.error(errorMessage(e, t)))
+            }
+          />
+        </AuthLayout>
+      </>
+    );
+  }
+
   return (
     <>
       <SiteHeader />
@@ -95,13 +135,19 @@ function VerifyOtpPage() {
         <h1 style={{ fontSize: 24, fontWeight: 800, margin: "12px 0 4px" }}>{t("otpTitle")}</h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--muted-foreground)" }}>
           {totp ? (
-            t("otpTotpDescription")
+            t(setupMode ? "otpSetupDescription" : "otpTotpDescription")
           ) : (
             <>
               {t("otpSentTo")} <strong dir="ltr">{pending.email}</strong>
             </>
           )}
         </p>
+
+        {setupMode && (
+          <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
+            {setup ? <QrSetup setup={setup} /> : <p>…</p>}
+          </div>
+        )}
 
         <form onSubmit={verify} noValidate style={{ display: "grid", gap: 16, marginTop: 20 }}>
           <div className="field">
@@ -130,7 +176,7 @@ function VerifyOtpPage() {
           </button>
         </form>
 
-        {totp ? (
+        {setupMode ? null : totp ? (
           <button
             type="button"
             className="btn btn-outline"

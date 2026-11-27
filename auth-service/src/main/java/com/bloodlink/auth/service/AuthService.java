@@ -25,19 +25,22 @@ public class AuthService {
     private final OtpService otpService;
     private final VerificationEmailService verificationEmailService;
     private final DeuxFacteursService deuxFacteursService;
+    private final boolean totpObligatoire;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        OtpService otpService,
                        VerificationEmailService verificationEmailService,
-                       DeuxFacteursService deuxFacteursService) {
+                       DeuxFacteursService deuxFacteursService,
+                       @org.springframework.beans.factory.annotation.Value("${totp.obligatoire:true}") boolean totpObligatoire) {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.otpService = otpService;
         this.verificationEmailService = verificationEmailService;
         this.deuxFacteursService = deuxFacteursService;
+        this.totpObligatoire = totpObligatoire;
     }
 
     @Transactional
@@ -93,10 +96,12 @@ public class AuthService {
             throw new EmailNonVerifieException();
         }
 
-        // Application d'authentification activee -> pas d'e-mail, on attend le code de l'appli
-        if (utilisateur.isTotpActive()) {
+        // Application d'authentification : jamais d'e-mail. Si elle n'est pas encore configuree et que la
+        // 2FA est obligatoire (totp.obligatoire), le QR code est montre a cette 1re connexion.
+        if (utilisateur.isTotpActive() || totpObligatoire) {
             OtpService.NouveauDefi defi = otpService.creerTotp(utilisateur.getId(), utilisateur.getEmail());
-            return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes(), OtpDefiResponse.METHODE_TOTP);
+            return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes(),
+                    utilisateur.isTotpActive() ? OtpDefiResponse.METHODE_TOTP : OtpDefiResponse.METHODE_TOTP_SETUP);
         }
         OtpService.NouveauDefi defi = otpService.creer(utilisateur.getId(), utilisateur.getEmail());
         return new OtpDefiResponse(true, defi.defiId(), masquer(utilisateur.getEmail()), defi.dureeSecondes(),
@@ -116,7 +121,8 @@ public class AuthService {
                 utilisateur.getId(),
                 utilisateur.getEmail(),
                 utilisateur.getRole(),
-                jwtService.getExpirationMs() / 1000);
+                jwtService.getExpirationMs() / 1000,
+                deuxFacteursService.retirerCodesAMontrer(utilisateur.getId()));
     }
 
     /** Envoie un nouveau code pour un defi en cours. */
