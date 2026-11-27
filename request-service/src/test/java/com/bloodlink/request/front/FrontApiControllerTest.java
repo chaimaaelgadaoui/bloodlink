@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import javax.crypto.SecretKey;
 
+import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.entity.DemandeDon;
 import com.bloodlink.request.repository.DemandeDonRepository;
 import com.bloodlink.request.repository.DonRepository;
@@ -53,6 +54,8 @@ class FrontApiControllerTest {
     @MockitoBean private DemandeDonRepository demandeRepository;
     @MockitoBean private ReponseDonneurRepository reponseRepository;
     @MockitoBean private DonRepository donRepository;
+    /** Position du centre (SCRUM-245) : faux client, aucun appel reseau pendant le test. */
+    @MockitoBean private CentreClient centreClient;
 
     private static String token(SecretKey cle, String id, String role) {
         return "Bearer " + Jwts.builder().subject(id).claim("role", role).claim("email", "test@bloodlink.local")
