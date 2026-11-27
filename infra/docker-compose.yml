@@ -258,6 +258,35 @@ services:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
+  # ---- auth-service (SCRUM-250) : demarre avec docker compose up -d ----
+  auth-service:
+    build:
+      context: ../auth-service
+    image: bloodlink/auth-service:dev
+    container_name: auth-service
+    depends_on:
+      postgres:
+        condition: service_started
+    environment:
+      # Configuration centralisee : le config-server est lance sur l'hote (localhost ne marcherait pas dans le conteneur)
+      SPRING_CONFIG_IMPORT: ${AUTH_CONFIG_IMPORT:-optional:configserver:http://host.docker.internal:8888}
+      # Base auth_db du PostgreSQL partage (creee par init-db.sql)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: bloodlink
+      SPRING_DATASOURCE_PASSWORD: bloodlink
+      # Envoi des codes par Gmail : valeurs lues dans infra/.env (jamais commite). Vides = codes affiches dans les logs
+      GMAIL_ADRESSE: ${GMAIL_ADRESSE:-}
+      GMAIL_MOT_DE_PASSE_APP: ${GMAIL_MOT_DE_PASSE_APP:-}
+      # Eureka est lance sur l'hote ; on s'y enregistre avec un hostname joignable depuis l'hote
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${AUTH_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+      TZ: Africa/Casablanca
+    ports:
+      - "8087:8087"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
   # ---- monitoring (SCRUM-96) : démarré uniquement avec --profile monitoring ----
   prometheus:
     image: prom/prometheus:v2.55.1
