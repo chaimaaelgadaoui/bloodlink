@@ -218,7 +218,7 @@ jobs:
 
   # 4. Images Docker : seulement apres une fusion dans main, et si les tests sont verts.
   images:
-    name: Image ${{ matrix.service }}
+    name: images
     needs: [changes, backend, frontend]
     if: >-
       !cancelled()
