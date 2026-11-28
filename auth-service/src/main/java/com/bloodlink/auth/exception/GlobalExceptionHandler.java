@@ -76,6 +76,18 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
     }
 
+    // 403 : route /api/admin/** appelee sans le role ADMIN [SCRUM-251]
+    @ExceptionHandler(AccesAdminRefuseException.class)
+    public ResponseEntity<ErreurResponse> accesAdminRefuse(AccesAdminRefuseException ex, HttpServletRequest request) {
+        return construire(HttpStatus.FORBIDDEN, ex.getMessage(), request, null);
+    }
+
+    // 404 : aucun compte centre avec cet id [SCRUM-251]
+    @ExceptionHandler(CompteCentreIntrouvableException.class)
+    public ResponseEntity<ErreurResponse> compteCentreIntrouvable(CompteCentreIntrouvableException ex, HttpServletRequest request) {
+        return construire(HttpStatus.NOT_FOUND, ex.getMessage(), request, null);
+    }
+
     // 403 : compte desactive par l'administrateur [SCRUM-251]
     @ExceptionHandler(CompteDesactiveException.class)
     public ResponseEntity<ErreurResponse> compteDesactive(CompteDesactiveException ex,
