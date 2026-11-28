@@ -277,6 +277,9 @@ services:
       # Envoi des codes par Gmail : valeurs lues dans infra/.env (jamais commite). Vides = codes affiches dans les logs
       GMAIL_ADRESSE: ${GMAIL_ADRESSE:-}
       GMAIL_MOT_DE_PASSE_APP: ${GMAIL_MOT_DE_PASSE_APP:-}
+      # Premier compte administrateur [SCRUM-251] : valeurs lues dans infra/.env (jamais commite). Vides = aucun admin cree
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
       # Eureka est lance sur l'hote ; on s'y enregistre avec un hostname joignable depuis l'hote
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${AUTH_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
