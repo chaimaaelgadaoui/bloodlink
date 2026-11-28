@@ -74,6 +74,27 @@ docker compose -f infra/docker-compose.yml --profile monitoring up -d
 
 ---
 
+### 🔑 Créer le premier administrateur
+
+Le compte **ADMIN** ne peut pas être créé par `/register`. Il est créé **automatiquement au démarrage de l'auth-service** à partir de deux variables de `infra/.env` (fichier ignoré par Git, jamais commité) :
+
+```env
+ADMIN_EMAIL=admin@votre-domaine.ma
+ADMIN_MOT_DE_PASSE=un-mot-de-passe-fort-de-12-caracteres-minimum
+```
+
+1. Renseigner ces deux variables dans `infra/.env` (modèle : `infra/.env.example`).
+2. (Re)démarrer l'auth-service : `docker compose -f infra/docker-compose.yml up -d auth-service`
+3. Vérifier dans les logs : `Compte administrateur cree au demarrage : ...`
+4. Se connecter avec cet e-mail et ce mot de passe. À la première connexion, configurer la double authentification (application TOTP : Google Authenticator, Microsoft Authenticator…) et conserver les codes de secours en lieu sûr.
+
+Règles :
+- le mot de passe doit faire **au moins 12 caractères**, sinon le compte n'est pas créé (avertissement dans les logs) ;
+- si un compte existe déjà avec cet e-mail, il **n'est pas modifié** : changer `ADMIN_MOT_DE_PASSE` après coup ne change pas le mot de passe ;
+- le mot de passe n'est jamais écrit dans les logs ni dans le code.
+
+Une fois connecté, l'administrateur gère les comptes des centres via `/api/admin/centres` (lister, créer, désactiver, réactiver, renvoyer le lien d'activation). Ces routes sont refusées (403) à tout autre rôle, par la gateway et par l'auth-service. Le centre créé reçoit un e-mail d'activation (lien valable 48 h) et choisit lui-même son mot de passe : l'administrateur ne le connaît jamais.
+
 ## 🤝 Contribuer
 
 Avant de coder, lis **[CONTRIBUTING.md](CONTRIBUTING.md)** : branches `feature/*`, Pull Request obligatoire, format des commits.
