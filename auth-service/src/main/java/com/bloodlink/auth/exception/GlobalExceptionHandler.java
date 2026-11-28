@@ -76,6 +76,18 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
     }
 
+    // 400 : lien d'activation invalide, deja utilise ou expire [SCRUM-251]
+    @ExceptionHandler(ActivationInvalideException.class)
+    public ResponseEntity<ErreurResponse> activationInvalide(ActivationInvalideException ex, HttpServletRequest request) {
+        return construire(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
+    }
+
+    // 503 : center-service indisponible, rien n'a ete cree [SCRUM-251]
+    @ExceptionHandler(ServiceCentreIndisponibleException.class)
+    public ResponseEntity<ErreurResponse> serviceCentreIndisponible(ServiceCentreIndisponibleException ex, HttpServletRequest request) {
+        return construire(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, null);
+    }
+
     // 403 : route /api/admin/** appelee sans le role ADMIN [SCRUM-251]
     @ExceptionHandler(AccesAdminRefuseException.class)
     public ResponseEntity<ErreurResponse> accesAdminRefuse(AccesAdminRefuseException ex, HttpServletRequest request) {
