@@ -24,17 +24,23 @@ public class AuthService {
     private final JwtService jwtService;
     private final OtpService otpService;
     private final VerificationEmailService verificationEmailService;
+    private final DeuxFacteursService deuxFacteursService;
+    private final boolean totpObligatoire;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        OtpService otpService,
-                       VerificationEmailService verificationEmailService) {
+                       VerificationEmailService verificationEmailService,
+                       DeuxFacteursService deuxFacteursService,
+                       @org.springframework.beans.factory.annotation.Value("${totp.obligatoire:true}") boolean totpObligatoire) {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.otpService = otpService;
         this.verificationEmailService = verificationEmailService;
+        this.deuxFacteursService = deuxFacteursService;
+        this.totpObligatoire = totpObligatoire;
     }
 
     @Transactional
@@ -90,13 +96,21 @@ public class AuthService {
             throw new EmailNonVerifieException();
         }
 
+        // Application d'authentification : jamais d'e-mail. Si elle n'est pas encore configuree et que la
+        // 2FA est obligatoire (totp.obligatoire), le QR code est montre a cette 1re connexion.
+        if (utilisateur.isTotpActive() || totpObligatoire) {
+            OtpService.NouveauDefi defi = otpService.creerTotp(utilisateur.getId(), utilisateur.getEmail());
+            return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes(),
+                    utilisateur.isTotpActive() ? OtpDefiResponse.METHODE_TOTP : OtpDefiResponse.METHODE_TOTP_SETUP);
+        }
         OtpService.NouveauDefi defi = otpService.creer(utilisateur.getId(), utilisateur.getEmail());
-        return new OtpDefiResponse(true, defi.defiId(), masquer(utilisateur.getEmail()), defi.dureeSecondes());
+        return new OtpDefiResponse(true, defi.defiId(), masquer(utilisateur.getEmail()), defi.dureeSecondes(),
+                OtpDefiResponse.METHODE_EMAIL);
     }
 
     /** Connexion, etape 2 : code OTP correct -> JWT. */
     public AuthResponse verifierOtp(String defiId, String code) {
-        Long utilisateurId = otpService.verifier(defiId, code);
+        Long utilisateurId = otpService.verifier(defiId, code, deuxFacteursService::verifierCodeConnexion);
         Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId)
                 .orElseThrow(IdentifiantsInvalidesException::new);
 
@@ -107,13 +121,14 @@ public class AuthService {
                 utilisateur.getId(),
                 utilisateur.getEmail(),
                 utilisateur.getRole(),
-                jwtService.getExpirationMs() / 1000);
+                jwtService.getExpirationMs() / 1000,
+                deuxFacteursService.retirerCodesAMontrer(utilisateur.getId()));
     }
 
     /** Envoie un nouveau code pour un defi en cours. */
     public OtpDefiResponse renvoyerOtp(String defiId) {
         OtpService.NouveauDefi defi = otpService.renvoyer(defiId);
-        return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes());
+        return new OtpDefiResponse(true, defi.defiId(), null, defi.dureeSecondes(), OtpDefiResponse.METHODE_EMAIL);
     }
 
     /** "soukaina.bachir@gmail.com" -> "s***r@gmail.com" : on montre ou le code est parti, sans tout reveler. */

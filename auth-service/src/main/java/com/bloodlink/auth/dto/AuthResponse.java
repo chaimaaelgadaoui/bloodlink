@@ -8,6 +8,8 @@ public record AuthResponse(
         Long userId,
         String email,
         Role role,
-        long expiresIn
+        long expiresIn,
+        // Seulement a la 1re connexion (activation de l'appli) : 10 codes de secours, affiches une fois
+        java.util.List<String> codesSecours
 ) {
 }

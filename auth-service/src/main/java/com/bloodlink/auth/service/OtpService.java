@@ -17,6 +17,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -30,7 +31,7 @@ public class OtpService {
 
     /** Un defi en cours : l'utilisateur, l'empreinte du code, l'expiration et le nombre d'essais. */
     private record Defi(Long utilisateurId, String email, byte[] empreinte, Instant expiration,
-                        Instant dernierEnvoi, int essais) {
+                        Instant dernierEnvoi, int essais, boolean totp) {
     }
 
     /** Ce qu'on renvoie a la creation : l'identifiant du defi et la duree de validite. */
@@ -67,26 +68,56 @@ public class OtpService {
         String defiId = UUID.randomUUID().toString();
         String code = nouveauCode();
         defis.put(defiId, new Defi(utilisateurId, email, empreinte(code),
-                maintenant.plusSeconds(dureeSecondes), maintenant, 0));
+                maintenant.plusSeconds(dureeSecondes), maintenant, 0, false));
         envoyer(email, code);
         return new NouveauDefi(defiId, dureeSecondes);
     }
 
+    /**
+     * Defi pour un compte avec application d'authentification : aucun e-mail envoye,
+     * le code sera verifie par verificateurTotp (meme limite d'essais et meme duree).
+     */
+    public NouveauDefi creerTotp(Long utilisateurId, String email) {
+        Instant maintenant = Instant.now();
+        defis.values().removeIf(d -> d.expiration().isBefore(maintenant));
+        String defiId = UUID.randomUUID().toString();
+        defis.put(defiId, new Defi(utilisateurId, email, null,
+                maintenant.plusSeconds(dureeSecondes), maintenant, 0, true));
+        return new NouveauDefi(defiId, dureeSecondes);
+    }
+
+    /** Utilisateur d'un defi TOTP en cours (sans le consommer) : sert a afficher le QR code a la 1re connexion. */
+    public Long utilisateurDuDefiTotp(String defiId) {
+        Defi defi = defis.get(defiId);
+        if (defi == null || !defi.totp() || defi.expiration().isBefore(Instant.now())) {
+            throw new OtpInvalideException("Code expire, reconnectez-vous");
+        }
+        return defi.utilisateurId();
+    }
+
     /** Verifie le code. Renvoie l'id de l'utilisateur et supprime le defi (usage unique). */
     public Long verifier(String defiId, String code) {
+        return verifier(defiId, code, (id, c) -> false);
+    }
+
+    /** Idem, verificateurTotp sert pour les defis TOTP (code de l'appli ou code de secours). */
+    public Long verifier(String defiId, String code, BiPredicate<Long, String> verificateurTotp) {
         Defi defi = defis.get(defiId);
         if (defi == null || defi.expiration().isBefore(Instant.now())) {
             defis.remove(defiId);
             throw new OtpInvalideException("Code expire, reconnectez-vous");
         }
-        if (!MessageDigest.isEqual(defi.empreinte(), empreinte(code.trim()))) {
+        boolean correct = defi.totp()
+                ? verificateurTotp.test(defi.utilisateurId(), code.trim())
+                : MessageDigest.isEqual(defi.empreinte(), empreinte(code.trim()));
+        if (!correct) {
             int essais = defi.essais() + 1;
             if (essais >= essaisMax) {
                 defis.remove(defiId);
                 throw new OtpInvalideException("Trop d'essais, reconnectez-vous");
             }
             defis.put(defiId, new Defi(defi.utilisateurId(), defi.email(), defi.empreinte(),
-                    defi.expiration(), defi.dernierEnvoi(), essais));
+                    defi.expiration(), defi.dernierEnvoi(), essais, defi.totp()));
             throw new OtpInvalideException("Code incorrect");
         }
         defis.remove(defiId);
@@ -101,12 +132,15 @@ public class OtpService {
             defis.remove(defiId);
             throw new OtpInvalideException("Code expire, reconnectez-vous");
         }
+        if (defi.totp()) {
+            throw new OtpInvalideException("Utilisez le code de votre application d'authentification");
+        }
         if (defi.dernierEnvoi().plusSeconds(delaiRenvoiSecondes).isAfter(maintenant)) {
             throw new OtpRenvoiTropTotException(delaiRenvoiSecondes);
         }
         String code = nouveauCode();
         defis.put(defiId, new Defi(defi.utilisateurId(), defi.email(), empreinte(code),
-                maintenant.plusSeconds(dureeSecondes), maintenant, 0));
+                maintenant.plusSeconds(dureeSecondes), maintenant, 0, false));
         envoyer(defi.email(), code);
         return new NouveauDefi(defiId, dureeSecondes);
     }

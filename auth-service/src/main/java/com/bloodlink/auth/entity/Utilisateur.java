@@ -30,6 +30,15 @@ public class Utilisateur {
     // Email confirme par le lien recu ? (null = compte cree avant cette fonctionnalite -> considere verifie)
     private Boolean emailVerifie;
 
+    // Double authentification par application (TOTP) : secret chiffre AES-GCM, jamais en clair
+    @Column(length = 255)
+    private String totpSecretChiffre;
+
+    private Boolean totpActive;
+
+    // Dernier creneau TOTP accepte : un meme code ne peut pas servir deux fois (anti-rejeu)
+    private Long totpDernierCreneau;
+
     @PrePersist
     void avantEnregistrement() {
         this.dateCreation = LocalDateTime.now();
@@ -52,4 +61,11 @@ public class Utilisateur {
     /** Les anciens comptes (valeur null) sont consideres comme verifies. */
     public boolean isEmailVerifie() { return !Boolean.FALSE.equals(emailVerifie); }
     public void setEmailVerifie(boolean emailVerifie) { this.emailVerifie = emailVerifie; }
+
+    public String getTotpSecretChiffre() { return totpSecretChiffre; }
+    public void setTotpSecretChiffre(String totpSecretChiffre) { this.totpSecretChiffre = totpSecretChiffre; }
+    public boolean isTotpActive() { return Boolean.TRUE.equals(totpActive); }
+    public void setTotpActive(boolean totpActive) { this.totpActive = totpActive; }
+    public long getTotpDernierCreneau() { return totpDernierCreneau == null ? -1L : totpDernierCreneau; }
+    public void setTotpDernierCreneau(long totpDernierCreneau) { this.totpDernierCreneau = totpDernierCreneau; }
 }

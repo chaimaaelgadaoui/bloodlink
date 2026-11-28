@@ -10,6 +10,7 @@ import {
   Gift,
   LayoutDashboard,
   MapPinned,
+  ShieldCheck,
   Siren,
   UserRound,
   Users,
@@ -29,12 +30,14 @@ const navItems: Record<Space, NavItem[]> = {
     { to: "/center/responses", key: "responses", icon: Users },
     { to: "/center/map", key: "map", icon: MapPinned },
     { to: "/center/stats", key: "stats", icon: BarChart3 },
+    { to: "/center/security", key: "security", icon: ShieldCheck },
   ],
   donor: [
     { to: "/donor/profile", key: "profile", icon: UserRound },
     { to: "/donor/alerts", key: "alerts", icon: Bell },
     { to: "/donor/loyalty", key: "loyalty", icon: Gift },
     { to: "/donor/documents", key: "documents", icon: FolderOpen },
+    { to: "/donor/security", key: "security", icon: ShieldCheck },
   ],
 };
 

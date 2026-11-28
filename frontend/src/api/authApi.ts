@@ -10,8 +10,17 @@ export function mockToken(role: Role, sub = "1") {
 /** Code accepté en mode mock (démo sans backend). */
 export const MOCK_OTP = "123456";
 
-/** Réponse du login : le mot de passe est bon, il reste à saisir le code reçu par e-mail. */
-export type OtpChallenge = { defiId: string; email: string; expiresIn: number };
+/**
+ * Réponse du login : le mot de passe est bon, il reste à saisir le code.
+ * methode = EMAIL (code reçu par e-mail), TOTP (code de l'application) ou TOTP_SETUP (1re connexion :
+ * l'application n'est pas encore configurée, le QR code est affiché avec le champ du code).
+ */
+export type OtpChallenge = {
+  defiId: string;
+  email: string | null;
+  expiresIn: number;
+  methode?: "EMAIL" | "TOTP" | "TOTP_SETUP";
+};
 
 /** Profil donneur à enregistrer après la vérification du code (inscription). */
 type DonorProfile = Omit<ReturnType<typeof registerSchema.parse>, "password">;
@@ -40,8 +49,11 @@ export function readPendingRegistration(): PendingRegistration | null {
 /** [SCRUM-249] Connexion refusee (compte pas encore active) : on garde l'e-mail pour revenir a /verify-email. */
 export function markPendingActivation(email: string) {
   const existant = readPendingRegistration();
-  const profile = existant && existant.email.toLowerCase() === email.toLowerCase() ? existant.profile : undefined;
-  const p: PendingRegistration = profile ? { email, profile, depuisConnexion: true } : { email, depuisConnexion: true };
+  const profile =
+    existant && existant.email.toLowerCase() === email.toLowerCase() ? existant.profile : undefined;
+  const p: PendingRegistration = profile
+    ? { email, profile, depuisConnexion: true }
+    : { email, depuisConnexion: true };
   sessionStorage.setItem(PROFIL_KEY, JSON.stringify(p));
 }
 
@@ -95,9 +107,15 @@ export const authApi = {
     if (useMock) {
       if (code !== MOCK_OTP) throw new ApiError(401, "Code incorrect");
       const role = defiId === "mock-CENTRE" ? "CENTRE" : "DONNEUR";
-      return mockResult(() => ({ token: mockToken(role) }));
+      return mockResult(() => ({
+        token: mockToken(role),
+        codesSecours: undefined as string[] | undefined,
+      }));
     }
-    return http<{ token: string }>("/api/auth/verify-otp", "POST", { defiId, code });
+    return http<{ token: string; codesSecours?: string[] }>("/api/auth/verify-otp", "POST", {
+      defiId,
+      code,
+    });
   },
   /** Nouveau code pour la même vérification (au plus toutes les 30 secondes). */
   resendOtp: async (defiId: string) =>
@@ -146,6 +164,8 @@ export const authApi = {
       : http<Record<string, string>>("/api/auth/resend-verification", "POST", { email }),
   /** Fin de l'inscription : crée le profil donneur avec le jeton obtenu après le code. */
   saveProfile: (profile: DonorProfile, token: string) =>
-    (useMock ? Promise.resolve() : http("/api/donors/me", "PUT", profile, { token })).then(() => clearPendingProfile()),
+    (useMock ? Promise.resolve() : http("/api/donors/me", "PUT", profile, { token })).then(() =>
+      clearPendingProfile(),
+    ),
   demo: (role: Role) => mockResult(() => ({ token: mockToken(role) })),
 };

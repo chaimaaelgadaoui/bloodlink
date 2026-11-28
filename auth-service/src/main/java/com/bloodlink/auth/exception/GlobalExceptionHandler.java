@@ -90,6 +90,12 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.CONFLICT, ex.getMessage(), request, null);
     }
 
+    // 400 / 409 : double authentification par application (code faux, deja activee...)
+    @ExceptionHandler(DeuxFacteursException.class)
+    public ResponseEntity<ErreurResponse> deuxFacteurs(DeuxFacteursException ex, HttpServletRequest request) {
+        return construire(ex.getStatut(), ex.getMessage(), request, null);
+    }
+
     // 500 : erreur imprevue -> details dans les logs, jamais envoyes au client
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErreurResponse> inattendue(Exception ex, HttpServletRequest request) {
