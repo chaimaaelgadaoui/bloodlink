@@ -1,0 +1,11 @@
+# Ne pas envoyer dans l'image Docker [SCRUM-87, SCRUM-250]
+target/
+.idea/
+*.iml
+.vscode/
+*.log
+hs_err_pid*
+replay_pid*
+.env
+uploads/
+HELP.md
