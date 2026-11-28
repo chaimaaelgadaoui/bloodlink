@@ -30,6 +30,9 @@ public class Utilisateur {
     // Email confirme par le lien recu ? (null = compte cree avant cette fonctionnalite -> considere verifie)
     private Boolean emailVerifie;
 
+    /** [SCRUM-251] false = compte desactive par l'admin (connexion refusee, donnees conservees). null = actif (comptes existants). */
+    private Boolean actif;
+
     // Double authentification par application (TOTP) : secret chiffre AES-GCM, jamais en clair
     @Column(length = 255)
     private String totpSecretChiffre;
@@ -61,6 +64,8 @@ public class Utilisateur {
     /** Les anciens comptes (valeur null) sont consideres comme verifies. */
     public boolean isEmailVerifie() { return !Boolean.FALSE.equals(emailVerifie); }
     public void setEmailVerifie(boolean emailVerifie) { this.emailVerifie = emailVerifie; }
+    public boolean isActif() { return !Boolean.FALSE.equals(actif); }
+    public void setActif(boolean actif) { this.actif = actif; }
 
     public String getTotpSecretChiffre() { return totpSecretChiffre; }
     public void setTotpSecretChiffre(String totpSecretChiffre) { this.totpSecretChiffre = totpSecretChiffre; }

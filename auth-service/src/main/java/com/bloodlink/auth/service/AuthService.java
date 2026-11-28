@@ -8,6 +8,7 @@ import com.bloodlink.auth.dto.UtilisateurResponse;
 import com.bloodlink.auth.entity.Role;
 import com.bloodlink.auth.entity.Utilisateur;
 import com.bloodlink.auth.exception.EmailDejaUtiliseException;
+import com.bloodlink.auth.exception.CompteDesactiveException;
 import com.bloodlink.auth.exception.EmailNonVerifieException;
 import com.bloodlink.auth.exception.IdentifiantsInvalidesException;
 import com.bloodlink.auth.exception.RoleNonAutoriseException;
@@ -92,6 +93,12 @@ public class AuthService {
         }
 
         // Mot de passe correct mais email pas encore confirme -> 403 [verification email]
+        // [SCRUM-251] Compte desactive par l'admin : connexion refusee (403), donnees conservees.
+        // Verifie APRES le mot de passe : sans le bon mot de passe, on ne revele pas l'etat du compte.
+        if (!utilisateur.isActif()) {
+            throw new CompteDesactiveException();
+        }
+
         if (!utilisateur.isEmailVerifie()) {
             throw new EmailNonVerifieException();
         }

@@ -76,6 +76,13 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
     }
 
+    // 403 : compte desactive par l'administrateur [SCRUM-251]
+    @ExceptionHandler(CompteDesactiveException.class)
+    public ResponseEntity<ErreurResponse> compteDesactive(CompteDesactiveException ex,
+                                                          HttpServletRequest request) {
+        return construire(HttpStatus.FORBIDDEN, ex.getMessage(), request, null);
+    }
+
     // 403 : mot de passe correct mais email pas encore confirme [verification email]
     @ExceptionHandler(EmailNonVerifieException.class)
     public ResponseEntity<ErreurResponse> emailNonVerifie(EmailNonVerifieException ex,
