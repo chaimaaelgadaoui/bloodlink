@@ -1,5 +1,6 @@
 package com.bloodlink.donor.entity;
 
+import com.bloodlink.donor.chiffrement.ChaineChiffreeConverter;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -7,6 +8,8 @@ import java.time.LocalDateTime;
  * Fiche d'un document depose par un donneur [SCRUM-74].
  * Le fichier est sur le disque sous un nom UUID (nomStockage),
  * jamais sous le nom envoye par l'utilisateur.
+ * [SCRUM-102] Le nom d'origine (ex. "analyse_sang.pdf") est chiffre en base, et le contenu du fichier
+ * est chiffre sur le disque (DocumentService).
  */
 @Entity
 @Table(name = "document_donneur")
@@ -19,7 +22,8 @@ public class DocumentDonneur {
     @Column(nullable = false)
     private Long donneurId;
 
-    @Column(nullable = false, length = 255)
+    @Convert(converter = ChaineChiffreeConverter.class)
+    @Column(nullable = false, length = 2048)
     private String nomOriginal;
 
     @Column(nullable = false, length = 100)
