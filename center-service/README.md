@@ -174,3 +174,12 @@ docker exec bloodlink-center-postgres psql -X -U bloodlink_center -d bloodlink_c
 Les tables attendues sont `centre` et `stock_sang`, chacune avec une clé primaire `id` générée. `stock_sang` porte l'unicité `(centre_id, groupe_sanguin)`.
 La table `stock_sang` doit contenir `centre_id` non nullable et une clé étrangère vers `centre(id)`.
 La création effective du schéma et la persistance doivent être vérifiées sur PostgreSQL ; une compilation réussie ne les valide pas.
+
+## Documentation Swagger (SCRUM-97)
+
+Service démarré :
+
+- Interface : http://localhost:8084/swagger-ui.html
+- Description OpenAPI (JSON) : http://localhost:8084/v3/api-docs
+
+Ces adresses sont servies directement par le service (la gateway ne les expose pas). Pour tester un endpoint depuis Swagger, saisir les en-têtes `X-User-Id` et `X-User-Role`, que la gateway ajoute normalement après vérification du JWT.
