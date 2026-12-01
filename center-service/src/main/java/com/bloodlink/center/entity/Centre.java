@@ -25,6 +25,9 @@ public class Centre {
     private double longitude;
     private String telephone;
 
+    /** [SCRUM-251] Ville du centre (liste de l'administrateur). Vide pour les fiches creees avant. */
+    private String ville;
+
     public Centre() {
     }
 
@@ -82,5 +85,12 @@ public class Centre {
 
     public void setTelephone(String telephone) {
         this.telephone = telephone;
+    }
+    public String getVille() {
+        return ville;
+    }
+
+    public void setVille(String ville) {
+        this.ville = ville;
     }
 }

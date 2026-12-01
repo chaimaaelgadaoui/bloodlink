@@ -33,6 +33,10 @@ public class SecurityConfig {
                                 "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
                         // 2FA par application : JWT verifie par la gateway, identite dans X-User-Id
                         .requestMatchers("/api/auth/2fa/**").permitAll()
+                        // [SCRUM-251] Protegees par la gateway (JWT) + role ADMIN verifie dans AdminCentreController (403 sinon)
+                        .requestMatchers("/api/admin/**").permitAll()
+                        // [SCRUM-251] Publique : le centre active son compte avec le lien recu par e-mail (pas encore connecte)
+                        .requestMatchers("/api/auth/activer-compte").permitAll()
                         // Supervision (healthchecks Docker et Prometheus) : sans token [SCRUM-95]
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/actuator/info", "/actuator/prometheus").permitAll()

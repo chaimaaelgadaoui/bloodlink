@@ -46,6 +46,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/auth/verify-email",
             "/api/auth/resend-verification",
             "/api/auth/2fa/setup-connexion",
+            "/api/auth/activer-compte", // [SCRUM-251] le centre choisit son mot de passe (pas encore de jeton)
             "/actuator/health");
 
     private final SecretKey key;
@@ -94,6 +95,12 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return refuser(echange, "Token invalide ou expire");
         }
 
+        // [SCRUM-251] Espace administrateur : seul le role ADMIN passe (403 sinon).
+        // L'auth-service verifie aussi le role : double protection (gateway ET service).
+        if (estRouteAdmin(chemin) && !"ADMIN".equals(role)) {
+            return interdire(echange, "Acces reserve a l'administrateur BloodLink");
+        }
+
         // 5. Token valide : on transmet l'identite au service
         ServerHttpRequest.Builder builder = requeteNettoyee.mutate()
                 .header(HEADER_USER_ID, userId)
@@ -111,6 +118,23 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         String corps = "{\"timestamp\":\"" + Instant.now()
                 + "\",\"status\":401,\"erreur\":\"Unauthorized\",\"message\":\"" + message
+                + "\",\"chemin\":\"" + exchange.getRequest().getPath().value() + "\"}";
+        DataBuffer buffer = response.bufferFactory().wrap(corps.getBytes(StandardCharsets.UTF_8));
+        return response.writeWith(Mono.just(buffer));
+    }
+
+    /** /api/admin et /api/admin/... : espace de l'administrateur [SCRUM-251]. */
+    static boolean estRouteAdmin(String chemin) {
+        return "/api/admin".equals(chemin) || chemin.startsWith("/api/admin/");
+    }
+
+    /** Reponse 403 en JSON : connecte, mais sans le bon role [SCRUM-251]. Meme format que la 401. */
+    private Mono<Void> interdire(ServerWebExchange exchange, String message) {
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(HttpStatus.FORBIDDEN);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        String corps = "{\"timestamp\":\"" + Instant.now()
+                + "\",\"status\":403,\"erreur\":\"Forbidden\",\"message\":\"" + message
                 + "\",\"chemin\":\"" + exchange.getRequest().getPath().value() + "\"}";
         DataBuffer buffer = response.bufferFactory().wrap(corps.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));

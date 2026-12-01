@@ -28,7 +28,7 @@ spring:
             - id: auth-service
               uri: lb://auth-service
               predicates:
-                - Path=/api/auth/**
+                - Path=/api/auth/**, /api/admin/**
 
             # /api/donors/** -> donor-service (adresse trouvee via Eureka)
             - id: donor-service
