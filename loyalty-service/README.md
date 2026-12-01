@@ -180,3 +180,12 @@ Eureka (`eureka-server`, hors Compose) doit tourner sur l'hôte (8761) ; le cont
 Le mot de passe de `loyalty-postgres` n'est lu qu'à la première création du volume.
 
 **Attention :** ne lancez pas `docker compose --profile loyalty down` : cette commande arrête et supprime aussi `bloodlink-postgres`, Kafka et Kafka UI. Ne jamais ajouter `-v` (supprime les volumes).
+
+## Documentation Swagger (SCRUM-97)
+
+Service démarré :
+
+- Interface : http://localhost:8086/swagger-ui.html
+- Description OpenAPI (JSON) : http://localhost:8086/v3/api-docs
+
+Ces adresses sont servies directement par le service (la gateway ne les expose pas). Pour tester un endpoint depuis Swagger, saisir les en-têtes `X-User-Id` et `X-User-Role`, que la gateway ajoute normalement après vérification du JWT.

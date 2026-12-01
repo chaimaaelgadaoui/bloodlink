@@ -1,5 +1,10 @@
 package com.bloodlink.center.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 
 import com.bloodlink.center.client.DonneurProche;
@@ -21,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Gestion de la fiche centre [SCRUM-66]. Identite fournie par la gateway (X-User-Id, X-User-Role). */
+@Tag(name = "Centres", description = "Fiche des centres de transfusion et donneurs proches")
 @RestController
 @RequestMapping("/api/centers")
 public class CentreController {
@@ -37,6 +43,13 @@ public class CentreController {
     }
 
     /** Cree (201) ou modifie (200) la fiche du centre connecte. Role CENTRE uniquement. */
+    @Operation(summary = "Creer ou modifier la fiche du centre connecte (role CENTRE)")
+    @ApiResponse(responseCode = "200", description = "Modifie", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "201", description = "Cree", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Donnees invalides", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Acces reserve aux comptes CENTRE", content = @Content)
+    @ApiResponse(responseCode = "409", description = "Conflit avec une ressource existante", content = @Content)
     @PutMapping("/me")
     public ResponseEntity<CentreResponse> creerOuModifier(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
@@ -49,6 +62,11 @@ public class CentreController {
     }
 
     /** La fiche du centre connecte. Role CENTRE uniquement. */
+    @Operation(summary = "Consulter la fiche du centre connecte (role CENTRE)")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Acces reserve aux comptes CENTRE", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Aucune fiche centre pour ce compte", content = @Content)
     @GetMapping("/me")
     public CentreResponse maFiche(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
@@ -60,18 +78,30 @@ public class CentreController {
      * Donneurs autour du centre connecte, du plus proche au plus eloigne. Role CENTRE uniquement [SCRUM-248].
      * Filtres optionnels : groupeSanguin (groupe du receveur, ex. A_POSITIF) et eligiblesSeulement.
      */
+    @Operation(summary = "Lister les donneurs autour du centre, du plus proche au plus eloigne (role CENTRE)")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Rayon hors limites (0 a 100 km) ou groupe sanguin invalide", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Acces reserve aux comptes CENTRE", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Aucune fiche centre pour ce compte", content = @Content)
+    @ApiResponse(responseCode = "503", description = "donor-service indisponible", content = @Content)
     @GetMapping("/me/nearby-donors")
     public List<DonneurProche> donneursProches(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
             @RequestHeader(value = HEADER_USER_ROLE, required = false) String role,
             @RequestParam(defaultValue = "15") double rayonKm,
+            @Parameter(description = "Groupe du receveur : ne renvoie que les donneurs compatibles")
             @RequestParam(required = false) GroupeSanguin groupeSanguin,
+            @Parameter(description = "true : ne renvoie que les donneurs eligibles")
             @RequestParam(defaultValue = "false") boolean eligiblesSeulement) {
         return donneursProchesService.donneursProches(centreService.verifierCentre(userId, role), rayonKm,
                 groupeSanguin, eligiblesSeulement);
     }
 
     /** Liste des centres. Tout utilisateur authentifie. */
+    @Operation(summary = "Lister les centres (tout utilisateur authentifie)")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
     @GetMapping
     public List<CentreResponse> lister(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId) {
@@ -80,6 +110,11 @@ public class CentreController {
     }
 
     /** Un centre par id. Tout utilisateur authentifie. */
+    @Operation(summary = "Consulter un centre par son identifiant (tout utilisateur authentifie)")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Identifiant invalide", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Centre introuvable", content = @Content)
     @GetMapping("/{id}")
     public CentreResponse consulter(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,

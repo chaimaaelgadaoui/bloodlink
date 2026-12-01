@@ -1,5 +1,9 @@
 package com.bloodlink.loyalty.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 
 import com.bloodlink.loyalty.dto.PartenaireRequest;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Catalogue des recompenses et partenaires [SCRUM-82] : lecture pour tout utilisateur authentifie, gestion ADMIN. */
+@Tag(name = "Catalogue", description = "Recompenses et partenaires : lecture pour tous les comptes, gestion ADMIN")
 @RestController
 @RequestMapping("/api/loyalty")
 public class CatalogueController {
@@ -38,6 +43,10 @@ public class CatalogueController {
         this.identiteService = identiteService;
     }
 
+    @Operation(summary = "Lister les recompenses (disponibles=true : seulement celles en stock)")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "PARAMETRE_INVALIDE", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
     @GetMapping("/recompenses")
     public List<RecompenseResponse> recompenses(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
@@ -46,6 +55,11 @@ public class CatalogueController {
         return catalogueService.recompenses(disponibles);
     }
 
+    @Operation(summary = "Consulter une recompense")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "PARAMETRE_INVALIDE", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "404", description = "RECOMPENSE_INCONNUE", content = @Content)
     @GetMapping("/recompenses/{id}")
     public RecompenseResponse recompense(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId, @PathVariable Long id) {
@@ -53,6 +67,9 @@ public class CatalogueController {
         return catalogueService.recompense(id);
     }
 
+    @Operation(summary = "Lister les partenaires")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
     @GetMapping("/partenaires")
     public List<PartenaireResponse> partenaires(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId) {
@@ -60,6 +77,11 @@ public class CatalogueController {
         return catalogueService.partenaires();
     }
 
+    @Operation(summary = "Creer un partenaire (role ADMIN)")
+    @ApiResponse(responseCode = "201", description = "Cree", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "DONNEES_INVALIDES ou CORPS_INVALIDE", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Acces reserve au role ADMIN", content = @Content)
     @PostMapping("/partenaires")
     @ResponseStatus(HttpStatus.CREATED)
     public PartenaireResponse creerPartenaire(
@@ -70,6 +92,12 @@ public class CatalogueController {
         return catalogueService.creerPartenaire(request);
     }
 
+    @Operation(summary = "Creer une recompense (role ADMIN)")
+    @ApiResponse(responseCode = "201", description = "Cree", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "DONNEES_INVALIDES ou CORPS_INVALIDE", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Acces reserve au role ADMIN", content = @Content)
+    @ApiResponse(responseCode = "404", description = "PARTENAIRE_INCONNU", content = @Content)
     @PostMapping("/recompenses")
     @ResponseStatus(HttpStatus.CREATED)
     public RecompenseResponse creerRecompense(
@@ -80,6 +108,12 @@ public class CatalogueController {
         return catalogueService.creerRecompense(request);
     }
 
+    @Operation(summary = "Modifier une recompense (role ADMIN)")
+    @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "DONNEES_INVALIDES ou CORPS_INVALIDE", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Acces reserve au role ADMIN", content = @Content)
+    @ApiResponse(responseCode = "404", description = "RECOMPENSE_INCONNUE", content = @Content)
     @PutMapping("/recompenses/{id}")
     public RecompenseResponse modifierRecompense(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
