@@ -121,6 +121,7 @@ services:
       EUREKA_INSTANCE_HOSTNAME: donor-service
       SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/donor_db
+      DONNEES_CLE_CHIFFREMENT: ${DONNEES_CLE_CHIFFREMENT:-}
       SPRING_DATASOURCE_USERNAME: bloodlink
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
     volumes:
