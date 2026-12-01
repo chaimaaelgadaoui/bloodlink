@@ -1,5 +1,7 @@
 # 🩸 BloodLink
 
+[![CI](https://github.com/chaimaaelgadaoui/bloodlink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chaimaaelgadaoui/bloodlink/actions/workflows/ci.yml)
+
 Plateforme de mise en relation entre centres de transfusion et donneurs de sang, basée sur une architecture **microservices** (Spring Boot / Spring Cloud) et une communication événementielle (**Kafka**).
 
 Quand un centre manque d'un groupe sanguin, il crée une **demande urgente** : le système trouve les donneurs compatibles, éligibles et proches, les notifie, suit leurs réponses, valide le don, met à jour le stock et crédite des points de fidélité.
