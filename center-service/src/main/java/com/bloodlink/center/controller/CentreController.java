@@ -5,6 +5,7 @@ import java.util.List;
 import com.bloodlink.center.client.DonneurProche;
 import com.bloodlink.center.dto.CentreRequest;
 import com.bloodlink.center.dto.CentreResponse;
+import com.bloodlink.center.entity.GroupeSanguin;
 import com.bloodlink.center.service.CentreService;
 import com.bloodlink.center.service.DonneursProchesService;
 import jakarta.validation.Valid;
@@ -55,13 +56,19 @@ public class CentreController {
         return centreService.maFiche(centreService.verifierCentre(userId, role));
     }
 
-    /** Donneurs autour du centre connecte, du plus proche au plus eloigne. Role CENTRE uniquement [SCRUM-248]. */
+    /**
+     * Donneurs autour du centre connecte, du plus proche au plus eloigne. Role CENTRE uniquement [SCRUM-248].
+     * Filtres optionnels : groupeSanguin (groupe du receveur, ex. A_POSITIF) et eligiblesSeulement.
+     */
     @GetMapping("/me/nearby-donors")
     public List<DonneurProche> donneursProches(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
             @RequestHeader(value = HEADER_USER_ROLE, required = false) String role,
-            @RequestParam(defaultValue = "15") double rayonKm) {
-        return donneursProchesService.donneursProches(centreService.verifierCentre(userId, role), rayonKm);
+            @RequestParam(defaultValue = "15") double rayonKm,
+            @RequestParam(required = false) GroupeSanguin groupeSanguin,
+            @RequestParam(defaultValue = "false") boolean eligiblesSeulement) {
+        return donneursProchesService.donneursProches(centreService.verifierCentre(userId, role), rayonKm,
+                groupeSanguin, eligiblesSeulement);
     }
 
     /** Liste des centres. Tout utilisateur authentifie. */
