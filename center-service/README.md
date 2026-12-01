@@ -183,3 +183,15 @@ Service démarré :
 - Description OpenAPI (JSON) : http://localhost:8084/v3/api-docs
 
 Ces adresses sont servies directement par le service (la gateway ne les expose pas). Pour tester un endpoint depuis Swagger, saisir les en-têtes `X-User-Id` et `X-User-Role`, que la gateway ajoute normalement après vérification du JWT.
+
+## Donneurs proches du centre (SCRUM-248)
+
+`GET /api/centers/me/nearby-donors` (rôle CENTRE) : donneurs autour du centre, triés par distance.
+
+| Paramètre | Défaut | Effet |
+|---|---|---|
+| `rayonKm` | `15` | Rayon de recherche, jusqu'à 100 km |
+| `groupeSanguin` | aucun | Groupe du **receveur** (ex. `A_POSITIF`) : seuls les donneurs compatibles sont renvoyés |
+| `eligiblesSeulement` | `false` | `true` : seuls les donneurs au statut `ELIGIBLE` sont renvoyés |
+
+Sans filtre, tous les donneurs proches sont renvoyés avec leur statut (la page carte les distingue).

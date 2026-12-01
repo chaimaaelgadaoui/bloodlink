@@ -88,6 +88,7 @@
   "saved": "Modifications enregistrées",
   "loading": "Chargement…",
   "error": "Une erreur est survenue. Réessayez.",
+  "emailTaken": "Cette adresse e-mail est déjà utilisée. Connectez-vous ou utilisez une autre adresse.",
   "retry": "Réessayer",
   "empty": "Aucun élément pour le moment.",
   "required": "Ce champ est requis.",

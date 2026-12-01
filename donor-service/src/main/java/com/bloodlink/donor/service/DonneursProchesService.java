@@ -25,9 +25,19 @@ public class DonneursProchesService {
         this.donneurRepository = donneurRepository;
     }
 
-    /** Donneurs a moins de {@code rayonKm} du point, du plus proche au plus eloigne. */
+    /**
+     * Donneurs a moins de {@code rayonKm} du point, du plus proche au plus eloigne.
+     *
+     * @param groupeReceveur     si renseigne (O- ou O_NEGATIF), seulement les donneurs compatibles avec ce groupe
+     * @param eligiblesSeulement si vrai, seulement les donneurs au statut ELIGIBLE
+     */
     @Transactional(readOnly = true)
-    public List<DonneurProcheResponse> trouver(double latitude, double longitude, double rayonKm) {
+    public List<DonneurProcheResponse> trouver(double latitude, double longitude, double rayonKm,
+                                               String groupeReceveur, boolean eligiblesSeulement) {
+        // Groupe valide avant de lire la base : un groupe inconnu donne 400.
+        List<String> compatibles = groupeReceveur == null ? null
+                : CompatibiliteSanguine.donneursCompatibles(RechercheDonneurService.nomLong(groupeReceveur));
+
         double deltaLat = rayonKm / KM_PAR_DEGRE_LATITUDE;
         // Un degre de longitude raccourcit avec la latitude. Garde-fou pres des poles (division par ~0).
         double cosLat = Math.max(Math.cos(Math.toRadians(latitude)), 0.01);
@@ -37,6 +47,9 @@ public class DonneursProchesService {
                 latitude - deltaLat, latitude + deltaLat, longitude - deltaLon, longitude + deltaLon);
 
         return candidats.stream()
+                .filter(d -> !eligiblesSeulement || EligibiliteCalculateur.ELIGIBLE.equals(d.getStatutEligibilite()))
+                // Le profil enregistre "O-", d'autres donnees "O_NEGATIF" : on compare les noms longs.
+                .filter(d -> compatibles == null || compatibles.contains(RechercheDonneurService.nomLong(d.getGroupeSanguin())))
                 .map(d -> new DonneurProcheResponse(d.getId(), d.getNom(), d.getTelephone(), d.getGroupeSanguin(),
                         d.getLatitude(), d.getLongitude(), d.getStatutEligibilite(),
                         arrondi(distanceKm(latitude, longitude, d.getLatitude(), d.getLongitude()))))

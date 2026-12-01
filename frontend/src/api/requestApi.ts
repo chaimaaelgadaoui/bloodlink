@@ -29,6 +29,18 @@ export const requestApi = {
         })
       : http<DemandeDon>("/api/requests", "POST", data);
   },
+  /** Bouton de demo [SCRUM-93] : demande CRITIQUE O-, 2 poches, expiration 24 h (profil "demo" cote backend). */
+  demo: () => {
+    if (!useMock) {
+      return http<{ demandeId: number; message: string }>("/api/demo/demande-urgente", "POST");
+    }
+    const d = new Date(Date.now() + 24 * 3600 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const expiration = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return requestApi
+      .create({ groupeSanguinDemande: "O-", quantiteNecessaire: "2", urgence: "CRITIQUE", dateExpiration: expiration })
+      .then((r) => ({ demandeId: r.id, message: "Demande de demo creee (maquette)" }));
+  },
   respond: (id: number, reponse: string) => {
     z.enum(["CONFIRME", "DECLINE"]).parse(reponse);
     return useMock

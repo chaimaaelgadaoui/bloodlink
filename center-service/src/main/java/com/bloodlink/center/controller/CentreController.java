@@ -1,6 +1,7 @@
 package com.bloodlink.center.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -9,6 +10,7 @@ import java.util.List;
 import com.bloodlink.center.client.DonneurProche;
 import com.bloodlink.center.dto.CentreRequest;
 import com.bloodlink.center.dto.CentreResponse;
+import com.bloodlink.center.entity.GroupeSanguin;
 import com.bloodlink.center.service.CentreService;
 import com.bloodlink.center.service.DonneursProchesService;
 import jakarta.validation.Valid;
@@ -72,10 +74,13 @@ public class CentreController {
         return centreService.maFiche(centreService.verifierCentre(userId, role));
     }
 
-    /** Donneurs autour du centre connecte, du plus proche au plus eloigne. Role CENTRE uniquement [SCRUM-248]. */
+    /**
+     * Donneurs autour du centre connecte, du plus proche au plus eloigne. Role CENTRE uniquement [SCRUM-248].
+     * Filtres optionnels : groupeSanguin (groupe du receveur, ex. A_POSITIF) et eligiblesSeulement.
+     */
     @Operation(summary = "Lister les donneurs autour du centre, du plus proche au plus eloigne (role CENTRE)")
     @ApiResponse(responseCode = "200", description = "Succes", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "400", description = "Rayon hors limites (0 a 100 km)", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Rayon hors limites (0 a 100 km) ou groupe sanguin invalide", content = @Content)
     @ApiResponse(responseCode = "401", description = "Utilisateur non authentifie", content = @Content)
     @ApiResponse(responseCode = "403", description = "Acces reserve aux comptes CENTRE", content = @Content)
     @ApiResponse(responseCode = "404", description = "Aucune fiche centre pour ce compte", content = @Content)
@@ -84,8 +89,13 @@ public class CentreController {
     public List<DonneurProche> donneursProches(
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
             @RequestHeader(value = HEADER_USER_ROLE, required = false) String role,
-            @RequestParam(defaultValue = "15") double rayonKm) {
-        return donneursProchesService.donneursProches(centreService.verifierCentre(userId, role), rayonKm);
+            @RequestParam(defaultValue = "15") double rayonKm,
+            @Parameter(description = "Groupe du receveur : ne renvoie que les donneurs compatibles")
+            @RequestParam(required = false) GroupeSanguin groupeSanguin,
+            @Parameter(description = "true : ne renvoie que les donneurs eligibles")
+            @RequestParam(defaultValue = "false") boolean eligiblesSeulement) {
+        return donneursProchesService.donneursProches(centreService.verifierCentre(userId, role), rayonKm,
+                groupeSanguin, eligiblesSeulement);
     }
 
     /** Liste des centres. Tout utilisateur authentifie. */

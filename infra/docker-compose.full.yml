@@ -1,0 +1,233 @@
+# =====================================================================
+# BloodLink : tout le projet dans Docker [SCRUM-91]
+# Fichier de SURCHARGE de docker-compose.yml : la base reste inchangee (mode hybride de l'equipe).
+# Lancement (COMPOSE_FILE et COMPOSE_PROFILES dans infra/.env) : docker compose up -d
+# =====================================================================
+
+x-sante-java: &sante-java
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 40s
+
+x-reseau-interne: &reseau-interne
+  # Eureka et les services sont joignables par leur NOM de conteneur sur le reseau Docker
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  TZ: Africa/Casablanca
+
+services:
+  # ---------- Infrastructure ----------
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloodlink"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    # Faux serveur SMTP : attrape tous les e-mails (codes OTP, alertes) -> http://localhost:8025
+    image: axllent/mailpit:v1.21
+    container_name: bloodlink-mailpit
+    profiles: ["full"]
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  config-server:
+    build:
+      context: ../config-server
+    image: bloodlink/config-server:dev
+    container_name: config-server
+    profiles: ["full"]
+    environment:
+      TZ: Africa/Casablanca
+    healthcheck:
+      <<: *sante-java
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8888 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: ../eureka-server
+    image: bloodlink/eureka-server:dev
+    container_name: eureka-server
+    profiles: ["full"]
+    environment:
+      TZ: Africa/Casablanca
+    ports:
+      - "127.0.0.1:8761:8761"
+    healthcheck:
+      <<: *sante-java
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8761 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+    restart: unless-stopped
+
+  # ---------- Services metier (ports NON publies : joignables seulement via la gateway) ----------
+  auth-service:
+    build:
+      context: ../auth-service
+    image: bloodlink/auth-service:dev
+    container_name: auth-service
+    profiles: ["full"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: auth-service
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: bloodlink
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
+      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+      # E-mails : Mailpit par defaut ; MAIL_HOST=smtp.gmail.com et MAIL_PORT=587 dans infra/.env pour de vrais envois
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      GMAIL_ADRESSE: ${GMAIL_ADRESSE:-no-reply@bloodlink.local}
+      GMAIL_MOT_DE_PASSE_APP: ${GMAIL_MOT_DE_PASSE_APP:-mailpit}
+      OTP_CODE_FIXE: ${OTP_CODE_FIXE:-}
+      TOTP_CLE_CHIFFREMENT: ${TOTP_CLE_CHIFFREMENT:?TOTP_CLE_CHIFFREMENT manquante dans infra/.env}
+      TOTP_OBLIGATOIRE: ${TOTP_OBLIGATOIRE:-true}
+    ports: !reset []
+    healthcheck:
+      <<: *sante-java
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8087 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+    restart: unless-stopped
+
+  donor-service:
+    build:
+      context: ../donor-service
+    image: bloodlink/donor-service:dev
+    container_name: donor-service
+    profiles: ["full"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: donor-service
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/donor_db
+      SPRING_DATASOURCE_USERNAME: bloodlink
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
+    volumes:
+      - donor-documents:/app/uploads/documents
+    restart: unless-stopped
+
+  request-service:
+    profiles: ["request", "full"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: request-service
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
+      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+      # "demo" active le bouton de demo (SCRUM-93) ; vide en production
+      SPRING_PROFILES_ACTIVE: ${REQUEST_SPRING_PROFILES:-}
+    ports: !reset
+      # Swagger (SCRUM-92) reste consultable depuis ce PC uniquement
+      - "127.0.0.1:8082:8082"
+
+  matching-service:
+    profiles: ["matching", "full"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: matching-service
+    ports: !reset []
+
+  center-service:
+    profiles: ["center", "full"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: center-service
+    ports: !reset []
+
+  loyalty-service:
+    profiles: ["loyalty", "full"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: loyalty-service
+    ports: !reset []
+
+  notification-service:
+    profiles: ["notification", "full"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: notification-service
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: ${NOTIFICATION_MAIL_USERNAME:-bloodlink}
+      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:-mailpit}
+      MAIL_MIN_INTERVAL_MS: "0"
+    ports: !reset []
+
+  # ---------- Porte d'entree ----------
+  api-gateway:
+    build:
+      context: ../api-gateway
+    image: bloodlink/api-gateway:dev
+    container_name: api-gateway
+    profiles: ["full"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+    environment:
+      <<: *reseau-interne
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      <<: *sante-java
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        VITE_USE_MOCK: "false"
+        VITE_API_URL: http://localhost:8080
+    image: bloodlink/frontend:dev
+    container_name: frontend
+    profiles: ["full"]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+    environment:
+      API_ORIGIN: http://localhost:8080
+    ports:
+      # 5173 : origine autorisee par le CORS de la gateway
+      - "5173:8080"
+    restart: unless-stopped
+
+  # ---------- Monitoring : cibles par nom de conteneur ----------
+  prometheus:
+    volumes:
+      - ./prometheus/prometheus-full.yml:/etc/prometheus/prometheus.yml:ro
+
+volumes:
+  donor-documents:

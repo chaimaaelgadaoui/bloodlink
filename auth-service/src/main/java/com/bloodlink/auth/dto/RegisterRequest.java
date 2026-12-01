@@ -3,7 +3,6 @@ package com.bloodlink.auth.dto;
 import com.bloodlink.auth.entity.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -28,7 +27,7 @@ public record RegisterRequest(
                  message = "Le mot de passe doit contenir une minuscule, une majuscule, un chiffre, un caractere special et aucun espace")
         String password,
 
-        @NotNull(message = "Le role est obligatoire")
+        // [SCRUM-246] Facultatif : DONNEUR par defaut si absent (voir AuthService.register)
         Role role
 ) {
 }
