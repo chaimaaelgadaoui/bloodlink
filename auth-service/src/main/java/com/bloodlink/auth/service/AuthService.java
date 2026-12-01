@@ -45,9 +45,12 @@ public class AuthService {
 
     @Transactional
     public UtilisateurResponse register(RegisterRequest request) {
+        // [SCRUM-246] Role DONNEUR par defaut si le role est absent
+        Role role = request.role() == null ? Role.DONNEUR : request.role();
+
         // 1. Personne ne peut s'inscrire lui-meme comme ADMIN
-        if (request.role() == Role.ADMIN) {
-            throw new RoleNonAutoriseException(request.role().name());
+        if (role == Role.ADMIN) {
+            throw new RoleNonAutoriseException(role.name());
         }
 
         // 2. Email unique (on normalise : minuscules, sans espaces)
@@ -61,7 +64,7 @@ public class AuthService {
         utilisateur.setNom(request.nom().trim());
         utilisateur.setEmail(email);
         utilisateur.setMotDePasse(passwordEncoder.encode(request.password()));
-        utilisateur.setRole(request.role());
+        utilisateur.setRole(role);
         utilisateur.setEmailVerifie(false); // compte inactif tant que le code recu par email n'est pas saisi [verification email]
 
         // 4. Enregistrement dans auth_db

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { authApi } from "@/api/authApi";
+import { ApiError } from "@/api/client";
 import { registerSchema } from "@/api/validation";
 import { cities, bloodGroups } from "@/api/models";
 import { errorMessage } from "@/lib/errors";
@@ -71,7 +72,8 @@ function RegisterPage() {
       // [SCRUM-249] Le compte doit d'abord etre active avec le code recu par e-mail.
       void navigate({ to: "/verify-email" as "/" });
     } catch (e) {
-      toast.error(errorMessage(e, t));
+      // [SCRUM-246] E-mail deja pris (409) : message clair et traduit, au lieu du texte brut du backend
+      toast.error(e instanceof ApiError && e.status === 409 ? t("emailTaken") : errorMessage(e, t));
     }
   });
 
