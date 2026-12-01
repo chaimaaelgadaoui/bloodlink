@@ -24,10 +24,10 @@ class InternalProximiteControllerTest {
     @Test
     @DisplayName("Parametres valides : la recherche est deleguee au service")
     void parametresValides() {
-        when(service.trouver(33.57, -7.59, 15)).thenReturn(List.of());
+        when(service.trouver(33.57, -7.59, 15, "O-", true)).thenReturn(List.of());
 
-        assertEquals(List.of(), controller.proches(33.57, -7.59, 15));
-        verify(service).trouver(33.57, -7.59, 15);
+        assertEquals(List.of(), controller.proches(33.57, -7.59, 15, "O-", true));
+        verify(service).trouver(33.57, -7.59, 15, "O-", true);
     }
 
     @Test
@@ -35,7 +35,7 @@ class InternalProximiteControllerTest {
     void rayonInvalide() {
         for (double rayon : new double[] {0, -5, 100.1, 5000}) {
             ResponseStatusException e = assertThrows(ResponseStatusException.class,
-                    () -> controller.proches(33.57, -7.59, rayon));
+                    () -> controller.proches(33.57, -7.59, rayon, null, false));
             assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
         }
         verifyNoInteractions(service);
@@ -44,8 +44,8 @@ class InternalProximiteControllerTest {
     @Test
     @DisplayName("Coordonnees hors du globe : 400")
     void coordonneesInvalides() {
-        assertThrows(ResponseStatusException.class, () -> controller.proches(91, 0, 10));
-        assertThrows(ResponseStatusException.class, () -> controller.proches(0, 181, 10));
+        assertThrows(ResponseStatusException.class, () -> controller.proches(91, 0, 10, null, false));
+        assertThrows(ResponseStatusException.class, () -> controller.proches(0, 181, 10, null, false));
         verifyNoInteractions(service);
     }
 }

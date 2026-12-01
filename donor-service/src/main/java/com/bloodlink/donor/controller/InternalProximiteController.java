@@ -28,16 +28,21 @@ public class InternalProximiteController {
         this.service = service;
     }
 
-    /** GET /internal/donors/nearby?latitude=33.57&longitude=-7.59&rayonKm=15 -> liste triee par distance. */
+    /**
+     * GET /internal/donors/nearby?latitude=33.57&longitude=-7.59&rayonKm=15 -> liste triee par distance.
+     * Filtres optionnels : groupeSanguin (groupe du receveur) et eligiblesSeulement.
+     */
     @GetMapping("/nearby")
     public List<DonneurProcheResponse> proches(@RequestParam double latitude,
                                                @RequestParam double longitude,
-                                               @RequestParam(defaultValue = "15") double rayonKm) {
+                                               @RequestParam(defaultValue = "15") double rayonKm,
+                                               @RequestParam(required = false) String groupeSanguin,
+                                               @RequestParam(defaultValue = "false") boolean eligiblesSeulement) {
         boolean coordonneesValides = latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
         if (!coordonneesValides || rayonKm <= 0 || rayonKm > RAYON_MAX_KM) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Coordonnees invalides ou rayon hors de 0-" + (int) RAYON_MAX_KM + " km");
         }
-        return service.trouver(latitude, longitude, rayonKm);
+        return service.trouver(latitude, longitude, rayonKm, groupeSanguin, eligiblesSeulement);
     }
 }

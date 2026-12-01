@@ -174,3 +174,15 @@ docker exec bloodlink-center-postgres psql -X -U bloodlink_center -d bloodlink_c
 Les tables attendues sont `centre` et `stock_sang`, chacune avec une clé primaire `id` générée. `stock_sang` porte l'unicité `(centre_id, groupe_sanguin)`.
 La table `stock_sang` doit contenir `centre_id` non nullable et une clé étrangère vers `centre(id)`.
 La création effective du schéma et la persistance doivent être vérifiées sur PostgreSQL ; une compilation réussie ne les valide pas.
+
+## Donneurs proches du centre (SCRUM-248)
+
+`GET /api/centers/me/nearby-donors` (rôle CENTRE) : donneurs autour du centre, triés par distance.
+
+| Paramètre | Défaut | Effet |
+|---|---|---|
+| `rayonKm` | `15` | Rayon de recherche, jusqu'à 100 km |
+| `groupeSanguin` | aucun | Groupe du **receveur** (ex. `A_POSITIF`) : seuls les donneurs compatibles sont renvoyés |
+| `eligiblesSeulement` | `false` | `true` : seuls les donneurs au statut `ELIGIBLE` sont renvoyés |
+
+Sans filtre, tous les donneurs proches sont renvoyés avec leur statut (la page carte les distingue).
