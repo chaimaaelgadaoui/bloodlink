@@ -3,6 +3,7 @@ package com.bloodlink.center.service;
 import com.bloodlink.center.client.DonneurProche;
 import com.bloodlink.center.client.DonneursProchesClient;
 import com.bloodlink.center.dto.CentreResponse;
+import com.bloodlink.center.entity.GroupeSanguin;
 import com.bloodlink.center.exception.ApiException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,17 +35,17 @@ class DonneursProchesServiceTest {
         DonneurProche donneur = new DonneurProche(3L, "Mehdi", "+212 600 00 00 00", "O_POSITIF",
                 33.58, -7.62, "ELIGIBLE", 0.6);
         when(centreService.maFiche(5L)).thenReturn(centre());
-        when(client.trouver(33.5779, -7.6185, 20)).thenReturn(List.of(donneur));
+        when(client.trouver(33.5779, -7.6185, 20, GroupeSanguin.A_POSITIF, true)).thenReturn(List.of(donneur));
 
-        assertEquals(List.of(donneur), service.donneursProches(5L, 20));
-        verify(client).trouver(33.5779, -7.6185, 20);
+        assertEquals(List.of(donneur), service.donneursProches(5L, 20, GroupeSanguin.A_POSITIF, true));
+        verify(client).trouver(33.5779, -7.6185, 20, GroupeSanguin.A_POSITIF, true);
     }
 
     @Test
     @DisplayName("Rayon nul, negatif ou superieur a 100 km : 400, sans appeler le donor-service")
     void rayonInvalide() {
         for (double rayon : new double[] {0, -1, 100.5}) {
-            ApiException e = assertThrows(ApiException.class, () -> service.donneursProches(5L, rayon));
+            ApiException e = assertThrows(ApiException.class, () -> service.donneursProches(5L, rayon, null, false));
             assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
         }
         verifyNoInteractions(client);
@@ -55,7 +56,7 @@ class DonneursProchesServiceTest {
     void ficheAbsente() {
         when(centreService.maFiche(9L)).thenThrow(new ApiException(HttpStatus.NOT_FOUND, "Fiche centre introuvable"));
 
-        ApiException e = assertThrows(ApiException.class, () -> service.donneursProches(9L, 15));
+        ApiException e = assertThrows(ApiException.class, () -> service.donneursProches(9L, 15, null, false));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
         verifyNoInteractions(client);
     }
@@ -64,10 +65,10 @@ class DonneursProchesServiceTest {
     @DisplayName("donor-service indisponible : 503 propage")
     void donorServiceIndisponible() {
         when(centreService.maFiche(5L)).thenReturn(centre());
-        when(client.trouver(33.5779, -7.6185, 15))
+        when(client.trouver(33.5779, -7.6185, 15, null, false))
                 .thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Service donneurs indisponible"));
 
-        ApiException e = assertThrows(ApiException.class, () -> service.donneursProches(5L, 15));
+        ApiException e = assertThrows(ApiException.class, () -> service.donneursProches(5L, 15, null, false));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, e.getStatus());
     }
 }

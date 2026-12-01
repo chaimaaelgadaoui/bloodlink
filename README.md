@@ -64,7 +64,7 @@ docker compose -f infra/docker-compose.yml --profile monitoring up -d
 ```
 
 - Prometheus : http://localhost:9090 (onglet *Status → Targets* : un service éteint apparaît DOWN)
-- Grafana : http://localhost:3000, dashboard **BloodLink - Services** (UP/DOWN, requêtes/s, temps de réponse, erreurs 5xx, mémoire)
+- Grafana : http://localhost:3000, dashboard **BloodLink - Services** (UP/DOWN, requêtes/s, temps de réponse, erreurs 5xx, mémoire, Circuit Breaker CLOSED/OPEN du matching-service — visible après le premier appel au donor-service)
 - Les métriques viennent de `/actuator/prometheus` sur chaque service ; les cibles sont dans `infra/prometheus/prometheus.yml`.
 
 - Tableau Eureka : http://localhost:8761

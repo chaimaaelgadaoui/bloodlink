@@ -3,6 +3,7 @@ package com.bloodlink.center.service;
 import com.bloodlink.center.client.DonneurProche;
 import com.bloodlink.center.client.DonneursProchesClient;
 import com.bloodlink.center.dto.CentreResponse;
+import com.bloodlink.center.entity.GroupeSanguin;
 import com.bloodlink.center.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,12 +26,13 @@ public class DonneursProchesService {
     }
 
     /** 400 si le rayon est hors limites, 404 si le compte n'a pas encore de fiche centre. */
-    public List<DonneurProche> donneursProches(Long utilisateurId, double rayonKm) {
+    public List<DonneurProche> donneursProches(Long utilisateurId, double rayonKm,
+                                               GroupeSanguin groupeReceveur, boolean eligiblesSeulement) {
         if (rayonKm <= 0 || rayonKm > RAYON_MAX_KM) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Le rayon doit etre compris entre 0 et " + (int) RAYON_MAX_KM + " km");
         }
         CentreResponse centre = centreService.maFiche(utilisateurId);
-        return client.trouver(centre.latitude(), centre.longitude(), rayonKm);
+        return client.trouver(centre.latitude(), centre.longitude(), rayonKm, groupeReceveur, eligiblesSeulement);
     }
 }
