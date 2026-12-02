@@ -1,0 +1,4 @@
+# Failles connues acceptees pour Trivy (SCRUM-108).
+# Une ligne par identifiant (CVE-XXXX-XXXXX), avec un commentaire qui explique pourquoi
+# on l'accepte (faux positif, pas de correctif, pas exploitable chez nous) et jusqu'a quand.
+# Fichier vide = aucune exception : toutes les failles critiques corrigeables bloquent le pipeline.

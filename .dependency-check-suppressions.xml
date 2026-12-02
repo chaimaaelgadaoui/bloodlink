@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Faux positifs acceptes pour OWASP Dependency-Check (SCRUM-108).
+     Chaque exception est LIMITEE a un composant precis et justifiee. Ne jamais supprimer
+     globalement une CVE ou un score : ca masquerait de vraies failles. -->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+  <!-- mxparser 1.2.2 (io.github.x-stream), tire par eureka-client -> xstream 1.4.21.
+       Dependency-Check rattache a tort mxparser au produit « xstream » (CPE xstream:xstream:1.2.2) :
+       le « 1.2.2 » est la version de mxparser, pas celle d'XStream. Les CVE associees
+       (CVE-2013-7285, CVE-2020-26217, CVE-2021-213xx/391xx...) sont des failles d'XStream anterieures a la
+       1.4.18 ; le projet utilise XStream 1.4.21, qui est scanne normalement. A revoir si mxparser change. -->
+  <suppress>
+    <notes><![CDATA[Faux positif : CVE d'XStream attribuees a mxparser par confusion de version (mxparser 1.2.2 != xstream 1.2.2).]]></notes>
+    <packageUrl regex="true">^pkg:maven/io\.github\.x-stream/mxparser@.*$</packageUrl>
+    <cpe>cpe:/a:xstream:xstream</cpe>
+  </suppress>
+
+  <!-- CVE-2026-53914 : deserialisation non sure dans les OUTILS DE BUILD de Kotlin (KAPT / plugin Gradle),
+       corrigee en Kotlin 2.4.20. Elle ne concerne pas kotlin-stdlib, bibliotheque d'execution tiree par
+       resilience4j (matching-service) : aucun build Kotlin n'est fait dans ce projet (Maven, Java 21). -->
+  <suppress>
+    <notes><![CDATA[Non applicable : faille des outils de build Kotlin, pas de la bibliotheque d'execution kotlin-stdlib.]]></notes>
+    <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-stdlib.*@.*$</packageUrl>
+    <cve>CVE-2026-53914</cve>
+  </suppress>
+
+</suppressions>
