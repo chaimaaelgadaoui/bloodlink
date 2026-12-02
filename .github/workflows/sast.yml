@@ -57,3 +57,4 @@ jobs:
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=600
             -Dsonar.java.libraries=/home/runner/.m2/repository/**/*.jar
+            -Dsonar.java.test.libraries=/home/runner/.m2/repository/**/*.jar
