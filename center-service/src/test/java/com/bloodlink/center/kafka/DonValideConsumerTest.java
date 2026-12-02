@@ -2,11 +2,10 @@ package com.bloodlink.center.kafka;
 
 import com.bloodlink.center.event.DonValideEvent;
 import com.bloodlink.center.service.StockDonService;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,10 +16,10 @@ import static org.mockito.Mockito.verify;
 class DonValideConsumerTest {
 
     private final StockDonService service = mock(StockDonService.class);
-    // meme configuration que l'ObjectMapper de Spring Boot : dates ISO, champs inconnus ignores
-    private final ObjectMapper mapper = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    // meme configuration que le JsonMapper de Spring Boot : dates ISO, champs inconnus ignores
+    private final JsonMapper mapper = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
     private final DonValideConsumer consumer = new DonValideConsumer(mapper, service);
 
     @Test
