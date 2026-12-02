@@ -1,7 +1,8 @@
 # Analyse SCA : failles connues dans les dependances et les images Docker (SCRUM-108, DevSecOps).
 # - Trivy (dependances) : lit les pom.xml (Maven) et package-lock.json (npm) du depot.
 # - Trivy (images)      : construit l'image Docker de chaque service puis la scanne.
-# - Dependency-Check    : second avis OWASP sur les dependances Maven (base NVD).
+# - Dependency-Check    : second avis OWASP sur les dependances Maven (base NVD). L'analyseur
+#   Sonatype OSS Index est desactive (il exige un compte, sans lequel il renvoie 401).
 # Regle : le pipeline devient rouge si une faille CRITIQUE avec correctif disponible est trouvee.
 # Les failles HIGH sont seulement affichees (rapport), elles ne bloquent pas.
 # Faux positif ou faille sans correctif : l'ajouter dans .trivyignore avec une justification.
@@ -167,8 +168,10 @@ jobs:
           cache: maven
           cache-dependency-path: '*/pom.xml'
 
-      - name: Garder la base NVD en cache
-        uses: actions/cache@v4
+      # Restauration et sauvegarde separees : la sauvegarde se fait meme si l'analyse echoue
+      # (sinon la base NVD, longue a telecharger, serait perdue a chaque pipeline rouge).
+      - name: Restaurer la base NVD
+        uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: nvd-${{ github.run_id }}
@@ -186,10 +189,17 @@ jobs:
             echo "== $service"
             (cd "$service" && sed -i 's/\r$//' mvnw && chmod +x mvnw && \
               ./mvnw -B -ntp org.owasp:dependency-check-maven:12.1.0:check \
-                -DnvdApiKey="$NVD_API_KEY" -DfailBuildOnCVSS=9 -DskipTestScope=true \
+                -DnvdApiKey="$NVD_API_KEY" -DfailBuildOnCVSS=9 -DskipTestScope=true                 -DossindexAnalyzerEnabled=false \
                 -Dformat=HTML -DsuppressionFile=../.dependency-check-suppressions.xml) || status=1
           done
           exit $status
+
+      - name: Sauvegarder la base NVD
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
 
       - name: Garder les rapports
         if: always()
