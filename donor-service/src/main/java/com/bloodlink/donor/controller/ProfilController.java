@@ -74,7 +74,6 @@ public class ProfilController {
             @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
             @RequestHeader(value = HEADER_USER_ROLE, required = false) String role) {
         Long utilisateurId = profilService.verifierDonneur(userId, role);
-        ProfilResponse profil = profilService.consulter(utilisateurId);
-        return historiqueService.dons(profil.id());
+        return historiqueService.dons(profilService.identifierProfil(utilisateurId));
     }
 }

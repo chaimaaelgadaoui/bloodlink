@@ -97,6 +97,20 @@ Règles :
 
 Une fois connecté, l'administrateur gère les comptes des centres via `/api/admin/centres` (lister, créer, désactiver, réactiver, renvoyer le lien d'activation). Ces routes sont refusées (403) à tout autre rôle, par la gateway et par l'auth-service. Le centre créé reçoit un e-mail d'activation (lien valable 48 h) et choisit lui-même son mot de passe : l'administrateur ne le connaît jamais.
 
+### 🧾 Audit trail : qui a consulté quelles données donneur
+
+Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `audit_acces_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
+
+L'administrateur le consulte (lecture seule, la plus récente d'abord, 20 lignes par page, 100 au maximum) :
+
+```
+GET /api/admin/audit/donneurs?donneurId=17&acteurId=5&depuis=2026-12-01T00:00:00&jusqua=2026-12-31T23:59:59&page=0&taille=20
+```
+
+Tous les filtres sont facultatifs. Route refusée (403) à tout rôle autre qu'ADMIN, par la gateway et par le donor-service.
+
+Pour tracer un nouvel accès, poser `@AuditAcces(action = "...", cible = ...)` sur la méthode de service concernée : l'aspect `AuditAccesAspect` écrit la ligne après un retour normal. Si l'écriture de l'audit échoue, l'accès échoue aussi (pas d'accès sans trace).
+
 ### 🛡️ Analyse des dépendances (SCA)
 
 Le workflow `.github/workflows/sca.yml` [SCRUM-108] cherche les failles connues dans les dépendances et les images Docker, à chaque Pull Request vers `main` et chaque lundi :
