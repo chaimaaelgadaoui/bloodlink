@@ -1,0 +1,4 @@
+# Fausses alertes Gitleaks verifiees (SCRUM-103)
+# infra/README-docker.md:106 = texte de documentation (double authentification, TOTP_OBLIGATOIRE=true), aucun secret
+9d3048f9ba0e633f075afe45d1448edd1694c423:infra/README-docker.md:generic-api-key:106
+46afcf304e50342f5d98c556bb0d7375075aafac:infra/README-docker.md:generic-api-key:106

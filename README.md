@@ -76,6 +76,59 @@ docker compose -f infra/docker-compose.yml --profile monitoring up -d
 
 ---
 
+### 🔒 Gestion des secrets
+
+Aucun mot de passe ni aucune clé n'est écrit dans le code ou dans Git (SCRUM-103).
+Tous les secrets sont dans **`infra/.env`**, ignoré par Git, à créer à partir de `infra/.env.example`.
+
+| Variable | Utilisée par | Remarque |
+|---|---|---|
+| `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | obligatoire |
+| `JWT_SECRET` | auth-service, api-gateway, request-service | obligatoire, **la même valeur** pour les trois (sinon 401) |
+| `TOTP_CLE_CHIFFREMENT` | auth-service (chiffre les secrets de la double authentification) | obligatoire, ne plus la changer ensuite (voir plus bas) |
+| `GRAFANA_ADMIN_PASSWORD` et les autres `*_PASSWORD` de `docker-compose.full.yml` | Grafana, bases et services de la stack complète | obligatoires pour le profil concerné |
+| `GMAIL_*`, `ADMIN_*`, `OTP_CODE_FIXE` | envoi d'e-mails, premier admin, tests locaux | facultatives, `OTP_CODE_FIXE` uniquement en local |
+
+Si une variable obligatoire manque, Docker refuse de démarrer et affiche
+`<VARIABLE> manquante dans infra/.env` : il suffit de l'ajouter.
+
+**Générer une valeur aléatoire** (PowerShell) :
+
+```powershell
+$b = New-Object byte[] 64; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**Lancer un service avec `mvnw`** : les valeurs ne sont plus dans le code, il faut les donner au service.
+Le script suivant charge `infra/.env` puis lance le service :
+
+```powershell
+.\infra\lancer-service.ps1 request-service   # ou api-gateway, auth-service...
+```
+
+> ⚠️ **`POSTGRES_PASSWORD` doit être le mot de passe de votre base existante.**
+> PostgreSQL ne lit cette variable qu'à la **création** du volume : la changer dans `.env` ne change pas le mot de passe de la base.
+> Pour une base créée avant SCRUM-103, c'est l'ancien mot de passe par défaut.
+
+**Changer un secret (rotation)** :
+
+1. Générer une nouvelle valeur (commande ci-dessus) et la mettre dans `infra/.env`.
+2. Pour `POSTGRES_PASSWORD`, changer aussi le mot de passe dans la base :
+   `docker exec -it bloodlink-postgres psql -U bloodlink -c "\password bloodlink"`
+3. Redémarrer les services concernés.
+
+Conséquences : changer `JWT_SECRET` déconnecte tout le monde (il faut se reconnecter).
+Changer `TOTP_CLE_CHIFFREMENT` rend illisibles les secrets 2FA déjà enregistrés : chaque compte doit refaire la configuration de la double authentification.
+
+**CI (GitHub Actions)** : le mot de passe de la base de test est le secret GitHub `CI_DB_PASSWORD`
+(Settings → Secrets and variables → Actions). Il n'apparaît jamais dans `ci.yml`.
+
+**Historique Git** : tout l'historique a été analysé avec Gitleaks (147 commits) : aucun secret trouvé.
+La seule alerte (texte de `infra/README-docker.md`) est une fausse alerte, déclarée dans `.gitleaksignore`.
+Les anciennes valeurs par défaut (mot de passe de la base et ancienne clé JWT) restent visibles dans l'historique :
+elles ne doivent **jamais** être utilisées en production. La clé JWT a été remplacée.
+`MOCK_SECRET` dans `frontend/src/api/twoFactorApi.ts` est une fausse valeur, utilisée seulement par les maquettes.
+Le contrôle **« Détection de secrets »** (Gitleaks) bloque toute PR qui ajouterait un nouveau secret.
+
 ### 🔑 Créer le premier administrateur
 
 Le compte **ADMIN** ne peut pas être créé par `/register`. Il est créé **automatiquement au démarrage de l'auth-service** à partir de deux variables de `infra/.env` (fichier ignoré par Git, jamais commité) :
