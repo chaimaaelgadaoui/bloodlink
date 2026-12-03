@@ -99,12 +99,16 @@ public class DocumentService {
         }
     }
 
+    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENTS_LISTES",
+            cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
     public List<DocumentResponse> lister(Long donneurId) {
         return repository.findByDonneurIdOrderByDateDepotDesc(donneurId).stream()
                 .map(DocumentResponse::from)
                 .toList();
     }
 
+    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENT_TELECHARGE",
+            cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
     public Telechargement telecharger(Long donneurId, Long documentId) {
         DocumentDonneur doc = repository.findByIdAndDonneurId(documentId, donneurId)
                 .orElseThrow(DocumentIntrouvableException::new);

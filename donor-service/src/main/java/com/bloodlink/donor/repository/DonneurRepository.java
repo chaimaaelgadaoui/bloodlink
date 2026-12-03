@@ -11,6 +11,9 @@ public interface DonneurRepository extends JpaRepository<Donneur, Long> {
     /** Le profil du compte connecte (en-tete X-User-Id) [SCRUM-62]. */
     Optional<Donneur> findByUtilisateurId(Long utilisateurId);
 
+    /** Profils d'une liste de comptes (journal d'audit) [SCRUM-109]. */
+    List<Donneur> findByUtilisateurIdIn(java.util.Collection<Long> utilisateurIds);
+
     /** Creation du profil : l'email est-il deja utilise ? */
     boolean existsByEmail(String email);
 
