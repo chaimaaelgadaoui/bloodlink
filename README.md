@@ -116,3 +116,7 @@ git push -u origin feature/SCRUM-XX-description-courte
 ## 📋 Gestion de projet
 
 Backlog et sprints sur **Jira** (projet SCRUM). Mettre la clé du ticket (ex. `SCRUM-47`) dans le nom de branche, les commits et le titre de PR : Jira les relie automatiquement au ticket.
+
+## Sécurité du code : analyse SAST
+
+Chaque pull request vers `main` est analysée par **SonarQube Cloud** (check **SAST SonarQube**) : une nouvelle vulnérabilité ou un Security Hotspot non revu bloque la fusion. Fonctionnement, lecture des alertes et règles à respecter : [docs/sast-sonarqube.md](docs/sast-sonarqube.md).
