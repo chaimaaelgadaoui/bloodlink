@@ -50,7 +50,7 @@ public class RateLimitingConfig {
             throw new IllegalStateException(
                     "Rate limiting : la limite par minute doit etre au moins 1 (valeur recue : " + parMinute + ")");
         }
-        return new RedisRateLimiter(parMinute, 60 * parMinute, 60);
+        return new RedisRateLimiter(parMinute, 60L * parMinute, 60);
     }
 
     /** Routes sensibles : un compteur par IP et par chemin (chaque route a ses propres essais). */
