@@ -1,7 +1,10 @@
 # Analyse SCA : failles connues dans les dependances et les images Docker (SCRUM-108, DevSecOps).
 # - Trivy (dependances) : lit les pom.xml (Maven) et package-lock.json (npm) du depot.
-# - Trivy (images)      : construit l'image Docker de chaque service puis la scanne.
-# - Dependency-Check    : second avis OWASP sur les dependances Maven (base NVD). L'analyseur
+# - Securite des images : construit puis scanne l'image Docker de chaque service. Sur main, chaque
+#                         lundi, et sur les PR qui modifient un Dockerfile ou des dependances
+#                         (economie de minutes). Pas un check obligatoire.
+# - Dependency-Check    : second avis OWASP, chaque lundi ou a la demande (jamais sur les PR).
+#                         Base NVD. L'analyseur
 #   Sonatype OSS Index est desactive (il exige un compte, sans lequel il renvoie 401).
 # Regle (dependances) : le pipeline devient rouge si une faille CRITICAL est trouvee, avec ou sans
 # correctif. Les failles HIGH sont seulement listees dans le rapport. Seuil : variable SCA_SEUIL_BLOQUANT.
@@ -95,9 +98,34 @@ jobs:
           path: trivy-dependances.txt
           if-no-files-found: ignore
 
-  # 2. Images Docker : une par service (matrice).
+  # 2. Sur une PR : un Dockerfile ou des dependances ont-ils change ?
+  perimetre-images:
+    name: Images concernees ?
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      images: ${{ steps.filtre.outputs.images }}
+    steps:
+      - id: filtre
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        with:
+          filters: |
+            images:
+              - '**/Dockerfile'
+              - '*/pom.xml'
+              - 'frontend/package.json'
+              - 'frontend/package-lock.json'
+              - '.github/workflows/sca.yml'
+
+  # 3. Images Docker : une par service (matrice).
   trivy-images:
-    name: Trivy - image ${{ matrix.service }}
+    name: Sécurité des images (${{ matrix.service }})
+    needs: perimetre-images
+    # Hors PR le job precedent est ignore : on scanne toujours.
+    if: ${{ !cancelled() && needs.perimetre-images.outputs.images != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -154,9 +182,10 @@ jobs:
           path: trivy-image.txt
           if-no-files-found: ignore
 
-  # 3. OWASP Dependency-Check sur les microservices Java.
+  # 4. OWASP Dependency-Check sur les microservices Java (hebdomadaire ou a la demande).
   dependency-check:
     name: OWASP Dependency-Check
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
