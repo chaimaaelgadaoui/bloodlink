@@ -103,6 +103,78 @@ docker compose -f infra/docker-compose.yml --profile monitoring up -d
 
 ---
 
+### 🔒 Gestion des secrets
+
+Aucun mot de passe ni aucune clé n'est écrit dans le code ou dans Git (SCRUM-103).
+Tous les secrets sont dans **`infra/.env`**, ignoré par Git, à créer à partir de `infra/.env.example`.
+
+| Variable | Utilisée par | Remarque |
+|---|---|---|
+| `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | obligatoire |
+| `JWT_SECRET` | auth-service, api-gateway, request-service | obligatoire, **la même valeur** pour les trois (sinon 401) |
+| `TOTP_CLE_CHIFFREMENT` | auth-service (chiffre les secrets de la double authentification) | obligatoire, ne plus la changer ensuite (voir plus bas) |
+| `GRAFANA_ADMIN_PASSWORD` et les autres `*_PASSWORD` de `docker-compose.full.yml` | Grafana, bases et services de la stack complète | obligatoires pour le profil concerné |
+| `GMAIL_*`, `ADMIN_*`, `OTP_CODE_FIXE` | envoi d'e-mails, premier admin, tests locaux | facultatives, `OTP_CODE_FIXE` uniquement en local |
+
+Si une variable obligatoire manque, Docker refuse de démarrer et affiche
+`<VARIABLE> manquante dans infra/.env` : il suffit de l'ajouter.
+
+**Inventaire complet des secrets**
+
+| Secret | Utilisé par | Stocké dans | Changer (rotation) |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | `infra/.env` | nouvelle valeur + `\password` dans la base (voir plus bas) |
+| `JWT_SECRET` | auth-service, api-gateway, request-service | `infra/.env` | nouvelle valeur, redémarrer les 3 services (tout le monde est déconnecté) |
+| `TOTP_CLE_CHIFFREMENT` | auth-service (secrets de la double authentification) | `infra/.env` | à éviter : chaque compte doit refaire sa 2FA |
+| `DONNEES_CLE_CHIFFREMENT` | donor-service (données des donneurs, SCRUM-102) | `infra/.env` | **ne jamais changer** une fois des données chiffrées (elles deviendraient illisibles) |
+| `NOTIFICATION_DB_PASSWORD`, `LOYALTY_DB_PASSWORD`, `CENTER_DB_PASSWORD` | bases de la stack complète | `infra/.env` | nouvelle valeur + `\password` dans la base concernée |
+| `NOTIFICATION_MAIL_PASSWORD` | notification-service (relais e-mail) | `infra/.env` | nouvelle valeur, redémarrer le service |
+| `GMAIL_ADRESSE`, `GMAIL_MOT_DE_PASSE_APP` | auth-service (envoi des codes par Gmail, facultatif) | `infra/.env` | supprimer l'ancien mot de passe d'application sur myaccount.google.com/apppasswords, en créer un nouveau |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana (monitoring) | `infra/.env` | nouvelle valeur, recréer le conteneur Grafana |
+| `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE` | création du premier administrateur (facultatif) | `infra/.env` | changer le mot de passe depuis l'application |
+| `CI_DB_PASSWORD` | base de test de la CI (`ci.yml`, `sast.yml`) | secrets GitHub Actions | Settings → Secrets and variables → Actions |
+| `SONAR_TOKEN` | analyse SAST (`sast.yml`, SCRUM-105) | secrets GitHub Actions | régénérer le jeton sur SonarQube Cloud, puis mettre à jour le secret GitHub |
+| `NVD_API_KEY` | OWASP Dependency-Check (`sca.yml`, SCRUM-108, facultatif) | secrets GitHub Actions | régénérer la clé sur nvd.nist.gov, puis mettre à jour le secret GitHub |
+| `GITHUB_TOKEN` | publication des images Docker (`ci.yml`) | créé automatiquement par GitHub à chaque run | rien à faire (valable seulement pendant le run) |
+
+**Générer une valeur aléatoire** (PowerShell) :
+
+```powershell
+$b = New-Object byte[] 64; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**Lancer un service avec `mvnw`** : les valeurs ne sont plus dans le code, il faut les donner au service.
+Le script suivant charge `infra/.env` puis lance le service :
+
+```powershell
+.\infra\lancer-service.ps1 request-service   # ou api-gateway, auth-service...
+```
+
+> ⚠️ **`POSTGRES_PASSWORD` doit être le mot de passe de votre base existante.**
+> PostgreSQL ne lit cette variable qu'à la **création** du volume : la changer dans `.env` ne change pas le mot de passe de la base.
+> Pour une base créée avant SCRUM-103, c'est l'ancien mot de passe par défaut.
+
+**Changer un secret (rotation)** :
+
+1. Générer une nouvelle valeur (commande ci-dessus) et la mettre dans `infra/.env`.
+2. Pour `POSTGRES_PASSWORD`, changer aussi le mot de passe dans la base :
+   `docker exec -it bloodlink-postgres psql -U bloodlink -c "\password bloodlink"`
+3. Redémarrer les services concernés.
+
+Conséquences : changer `JWT_SECRET` déconnecte tout le monde (il faut se reconnecter).
+Changer `TOTP_CLE_CHIFFREMENT` rend illisibles les secrets 2FA déjà enregistrés : chaque compte doit refaire la configuration de la double authentification.
+
+**CI (GitHub Actions)** : le mot de passe de la base de test est le secret GitHub `CI_DB_PASSWORD`
+(Settings → Secrets and variables → Actions). Il n'apparaît jamais dans `ci.yml`.
+
+**Historique Git** : tout l'historique a été analysé avec Gitleaks (147 commits) : aucun secret trouvé.
+La seule alerte (texte de `infra/README-docker.md`) est une fausse alerte, déclarée dans `.gitleaksignore`.
+Les anciennes valeurs par défaut (mot de passe de la base et ancienne clé JWT) restent visibles dans l'historique :
+elles ne doivent **jamais** être utilisées en production. La clé JWT a été remplacée.
+`MOCK_SECRET` dans `frontend/src/api/twoFactorApi.ts` est une fausse valeur, utilisée seulement par les maquettes.
+Le contrôle **« Détection de secrets »** (Gitleaks) bloque toute PR qui ajouterait un nouveau secret.
+**Coffre-fort de secrets (HashiCorp Vault, Azure Key Vault) : non retenu.** Ces outils sont payants ou demandent un serveur à installer et à maintenir, ce qui n'est pas indispensable pour notre périmètre. Les secrets restent dans `infra/.env` (ignoré par Git) et dans les secrets GitHub Actions. Le passage à un coffre-fort pourra être étudié lors du déploiement sur Azure (Azure Key Vault).
+
 ### 🔑 Créer le premier administrateur
 
 Le compte **ADMIN** ne peut pas être créé par `/register`. Il est créé **automatiquement au démarrage de l'auth-service** à partir de deux variables de `infra/.env` (fichier ignoré par Git, jamais commité) :
@@ -123,6 +195,31 @@ Règles :
 - le mot de passe n'est jamais écrit dans les logs ni dans le code.
 
 Une fois connecté, l'administrateur gère les comptes des centres via `/api/admin/centres` (lister, créer, désactiver, réactiver, renvoyer le lien d'activation). Ces routes sont refusées (403) à tout autre rôle, par la gateway et par l'auth-service. Le centre créé reçoit un e-mail d'activation (lien valable 48 h) et choisit lui-même son mot de passe : l'administrateur ne le connaît jamais.
+
+### 🔐 Chiffrement des données des donneurs
+
+Les données personnelles et médicales des donneurs sont **chiffrées au repos** en **AES-256-GCM**, avec un vecteur d'initialisation (IV) aléatoire différent pour chaque valeur (SCRUM-102). Lues directement dans la base (par exemple avec `psql`), elles sont illisibles (`v1:…`). L'application, elle, les affiche normalement.
+
+| Donnée | Chiffrée ? | Pourquoi |
+|---|---|---|
+| nom, téléphone, date de naissance | ✅ oui | données personnelles |
+| poids, date du dernier don | ✅ oui | données médicales |
+| nom d'origine et **contenu** des documents | ✅ oui | fichiers médicaux (analyses, certificats) |
+| groupe sanguin, latitude, longitude | ❌ non | utilisés par les recherches du **matching** (un champ chiffré ne peut pas être cherché) |
+| e-mail | ❌ non | sert à vérifier les doublons (`existsByEmail`), et il est déjà nécessaire en clair dans l'auth-service pour la connexion. Amélioration possible : un index aveugle (HMAC) |
+| statut d'éligibilité | ❌ non | simple état (`ELIGIBLE` / `NON_ELIGIBLE`), utilisé pour filtrer les donneurs |
+
+**La clé** vient uniquement de la variable `DONNEES_CLE_CHIFFREMENT` dans `infra/.env` (32 octets en Base64, jamais dans le code ni dans Git). **Sans elle, le donor-service refuse de démarrer.** Pour la générer (PowerShell) :
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Copier le résultat après `DONNEES_CLE_CHIFFREMENT=` dans `infra/.env`.
+
+⚠️ **Ne jamais perdre ni changer cette clé** une fois que des données sont chiffrées : elles deviendraient illisibles. Chaque environnement (dev, démo, prod) a sa propre clé.
+
+**Données déjà présentes :** au démarrage, le donor-service les migre automatiquement, avant d'accepter des requêtes. Les colonnes sont converties en texte, puis les anciennes valeurs et les anciens documents encore en clair sont chiffrés. La migration est sans danger si on la relance (ce qui est déjà chiffré est ignoré). Elle peut être désactivée avec `bloodlink.chiffrement.migration=false`. Autre solution en développement : repartir d'une base vide, par exemple en supprimant la base `donor_db` et le dossier `donor-service/uploads/documents`.
 
 ### 🧾 Audit trail : qui a consulté quelles données donneur
 
