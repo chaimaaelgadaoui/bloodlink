@@ -23,7 +23,13 @@ RUN npm run build
 
 # ---------- Étape 2 : runtime ----------
 # Image Nginx « unprivileged » : le processus ne tourne pas en root et écoute sur 8080.
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
+
+# [SCRUM-108] Correctifs de securite Alpine (brotli, OpenSSL...) installes au build, puis retour
+# a l'utilisateur non-root de l'image (UID 101) : Nginx ne tourne jamais en root.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 
 # Origine de l'API autorisée par la Content-Security-Policy (connect-src).
 ENV API_ORIGIN=http://localhost:8080
