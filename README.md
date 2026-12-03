@@ -119,7 +119,9 @@ Le workflow `.github/workflows/sca.yml` [SCRUM-108] cherche les failles connues 
 - **Trivy (images)** : construit puis scanne l'image Docker de chaque service ;
 - **OWASP Dependency-Check** : second avis sur les dépendances Maven (nécessite le secret GitHub `NVD_API_KEY`, gratuit sur nvd.nist.gov ; sans lui, ce job est ignoré).
 
-Le pipeline devient **rouge** si une faille **CRITICAL avec correctif disponible** est trouvée. Les failles HIGH sont seulement listées dans les rapports (artefacts du workflow).
+Le check **Analyse des dépendances** devient **rouge** si une faille **CRITICAL** est trouvée, avec ou sans correctif (seuil modifiable par la variable de dépôt `SCA_SEUIL_BLOQUANT`). Les images Docker bloquent seulement sur une CRITICAL qui a un correctif. Les failles HIGH sont listées dans les rapports (artefacts du workflow).
+
+**Dependabot** (`.github/dependabot.yml`) propose chaque lundi des mises à jour Maven, npm et GitHub Actions, par Pull Request relue comme les autres.
 
 Lancer Trivy en local (Docker suffit, rien à installer) :
 

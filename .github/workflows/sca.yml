@@ -3,8 +3,10 @@
 # - Trivy (images)      : construit l'image Docker de chaque service puis la scanne.
 # - Dependency-Check    : second avis OWASP sur les dependances Maven (base NVD). L'analyseur
 #   Sonatype OSS Index est desactive (il exige un compte, sans lequel il renvoie 401).
-# Regle : le pipeline devient rouge si une faille CRITIQUE avec correctif disponible est trouvee.
-# Les failles HIGH sont seulement affichees (rapport), elles ne bloquent pas.
+# Regle (dependances) : le pipeline devient rouge si une faille CRITICAL est trouvee, avec ou sans
+# correctif. Les failles HIGH sont seulement listees dans le rapport. Seuil : variable SCA_SEUIL_BLOQUANT.
+# Regle (images) : rouge si une faille CRITICAL avec correctif disponible est trouvee.
+# Delais et exceptions : docs/gestion-vulnerabilites.md.
 # Faux positif ou faille sans correctif : l'ajouter dans .trivyignore avec une justification.
 # Securite : aucun secret dans ce fichier. La cle NVD (optionnelle) vient du secret GitHub NVD_API_KEY.
 name: SCA
@@ -28,11 +30,14 @@ concurrency:
 
 env:
   TRIVY_IMAGE: aquasec/trivy:0.77.0
+  # Gravites des dependances qui bloquent la fusion (ex. CRITICAL ou HIGH,CRITICAL).
+  # Modifiable sans toucher au code : variable de depot GitHub SCA_SEUIL_BLOQUANT.
+  SEUIL_BLOQUANT: ${{ vars.SCA_SEUIL_BLOQUANT || 'CRITICAL' }}
 
 jobs:
   # 1. Dependances Maven et npm lues par Trivy.
   trivy-dependances:
-    name: Trivy - dependances
+    name: Analyse des dépendances
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -73,11 +78,12 @@ jobs:
             --format table --output /src/trivy-dependances.txt /src
           cat trivy-dependances.txt
 
-      - name: Bloquer si faille critique corrigeable
+      - name: Bloquer au seuil de gravite
         run: |
+          echo "Seuil bloquant : $SEUIL_BLOQUANT"
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
             -v "$HOME/.m2:/root/.m2:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" \
-            "$TRIVY_IMAGE" fs --scanners vuln --severity CRITICAL --ignore-unfixed \
+            "$TRIVY_IMAGE" fs --scanners vuln --severity "$SEUIL_BLOQUANT" \
             --skip-dirs '**/node_modules' --skip-dirs '**/target' \
             --exit-code 1 /src
 
