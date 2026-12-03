@@ -30,6 +30,8 @@ public class AuditService {
     public static final String ROLE_ADMIN = "ADMIN";
     /** Role note quand l'appel vient d'un autre service (aucun utilisateur derriere). */
     public static final String ROLE_SERVICE = "SERVICE";
+    public static final String AUTORISE = "AUTORISE";
+    public static final String REFUSE = "REFUSE";
     static final int TAILLE_MAX = 100;
 
     private final AuditAccesRepository repository;
@@ -40,17 +42,35 @@ public class AuditService {
 
     /** Ajoute une ligne par donneur concerne (un meme donneur n'est note qu'une fois par appel). */
     @Transactional
-    public void tracer(Long acteurId, String acteurRole, String action, Collection<Long> donneurIds) {
+    public void tracer(Long acteurId, String acteurRole, String action, String typeDonnee,
+                       Collection<Long> donneurIds, String adresseIp) {
         LocalDateTime maintenant = LocalDateTime.now();
         List<AuditAccesDonneur> lignes = new ArrayList<>();
         for (Long donneurId : new LinkedHashSet<>(donneurIds)) {
             if (donneurId != null) {
-                lignes.add(new AuditAccesDonneur(acteurId, acteurRole, action, donneurId, maintenant));
+                lignes.add(new AuditAccesDonneur(acteurId, acteurRole, action, typeDonnee, donneurId, adresseIp,
+                        AUTORISE, maintenant));
             }
         }
         if (!lignes.isEmpty()) {
             repository.saveAll(lignes);
         }
+    }
+
+    /** Un acces refuse (401 ou 403). Le donneur vise n'est pas toujours connu. */
+    @Transactional
+    public void tracerRefus(Long acteurId, String acteurRole, String typeDonnee, String adresseIp) {
+        repository.save(new AuditAccesDonneur(acteurId, acteurRole, "ACCES_REFUSE", typeDonnee, null, adresseIp,
+                REFUSE, LocalDateTime.now()));
+    }
+
+    /** Ce que le donneur voit : qui a consulte ou modifie SES donnees, sans les adresses IP des autres. */
+    @Transactional(readOnly = true)
+    public AuditPageResponse consulterPourDonneur(Long donneurId, int page, int taille) {
+        AuditPageResponse complet = consulter(java.util.Objects.requireNonNull(donneurId), null, null, null,
+                page, taille);
+        return new AuditPageResponse(complet.contenu().stream().map(AuditAccesResponse::sansAdresseIp).toList(),
+                complet.page(), complet.taille(), complet.total());
     }
 
     /** Verifie que l'appel vient d'un ADMIN (en-tetes de la gateway) : 401 sans identite, 403 autre role. */
