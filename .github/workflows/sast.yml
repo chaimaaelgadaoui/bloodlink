@@ -115,10 +115,10 @@ jobs:
         working-directory: frontend
         run: |
           set -euo pipefail
-          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm ci --legacy-peer-deps --no-audit --no-fund --ignore-scripts
           VITEST_VERSION=$(node -p "require('vitest/package.json').version")
-          npm install --no-save --legacy-peer-deps --no-audit --no-fund "@vitest/coverage-v8@${VITEST_VERSION}"
-          npx vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage \
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --ignore-scripts "@vitest/coverage-v8@${VITEST_VERSION}"
+          ./node_modules/.bin/vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage \
             || echo "::warning::Des tests frontend ont echoue (signales par la CI frontend) : couverture partielle"
 
       - name: Analyse SonarQube Cloud (code + couverture)
