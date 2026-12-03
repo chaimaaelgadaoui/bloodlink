@@ -1,0 +1,210 @@
+# Analyse SCA : failles connues dans les dependances et les images Docker (SCRUM-108, DevSecOps).
+# - Trivy (dependances) : lit les pom.xml (Maven) et package-lock.json (npm) du depot.
+# - Trivy (images)      : construit l'image Docker de chaque service puis la scanne.
+# - Dependency-Check    : second avis OWASP sur les dependances Maven (base NVD). L'analyseur
+#   Sonatype OSS Index est desactive (il exige un compte, sans lequel il renvoie 401).
+# Regle : le pipeline devient rouge si une faille CRITIQUE avec correctif disponible est trouvee.
+# Les failles HIGH sont seulement affichees (rapport), elles ne bloquent pas.
+# Faux positif ou faille sans correctif : l'ajouter dans .trivyignore avec une justification.
+# Securite : aucun secret dans ce fichier. La cle NVD (optionnelle) vient du secret GitHub NVD_API_KEY.
+name: SCA
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  # Une nouvelle faille peut etre publiee sur une dependance qui n'a pas change : scan chaque lundi.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sca-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+  # 1. Dependances Maven et npm lues par Trivy.
+  trivy-dependances:
+    name: Trivy - dependances
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Java 21 (avec cache Maven)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '*/pom.xml'
+
+      # Trivy lit les dependances Maven dans ~/.m2 : on les telecharge avant,
+      # sinon Maven Central peut refuser les requetes (erreur 429).
+      - name: Telecharger les dependances Maven
+        run: |
+          for pom in */pom.xml; do
+            service=$(dirname "$pom")
+            echo "== $service"
+            (cd "$service" && sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -ntp -q dependency:resolve) || echo "Avertissement : $service non resolu"
+          done
+
+      - name: Garder la base de failles de Trivy en cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+
+      - name: Rapport complet (HIGH et CRITICAL, ne bloque pas)
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -v "$HOME/.m2:/root/.m2:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" fs --scanners vuln --severity HIGH,CRITICAL \
+            --skip-dirs '**/node_modules' --skip-dirs '**/target' \
+            --format table --output /src/trivy-dependances.txt /src
+          cat trivy-dependances.txt
+
+      - name: Bloquer si faille critique corrigeable
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -v "$HOME/.m2:/root/.m2:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" fs --scanners vuln --severity CRITICAL --ignore-unfixed \
+            --skip-dirs '**/node_modules' --skip-dirs '**/target' \
+            --exit-code 1 /src
+
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-trivy-dependances
+          path: trivy-dependances.txt
+          if-no-files-found: ignore
+
+  # 2. Images Docker : une par service (matrice).
+  trivy-images:
+    name: Trivy - image ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - center-service
+          - config-server
+          - donor-service
+          - eureka-server
+          - frontend
+          - loyalty-service
+          - matching-service
+          - notification-service
+          - request-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire l'image (sans la publier)
+        run: docker build -t "bloodlink-${{ matrix.service }}:sca" "${{ matrix.service }}"
+
+      - name: Garder la base de failles de Trivy en cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}-${{ matrix.service }}
+          restore-keys: trivy-db-
+
+      - name: Rapport complet (HIGH et CRITICAL, ne bloque pas)
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL \
+            --format table --output /src/trivy-image.txt "bloodlink-${{ matrix.service }}:sca"
+          cat trivy-image.txt
+
+      - name: Bloquer si faille critique corrigeable
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" image --scanners vuln --severity CRITICAL --ignore-unfixed \
+            --exit-code 1 "bloodlink-${{ matrix.service }}:sca"
+
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-trivy-image-${{ matrix.service }}
+          path: trivy-image.txt
+          if-no-files-found: ignore
+
+  # 3. OWASP Dependency-Check sur les microservices Java.
+  dependency-check:
+    name: OWASP Dependency-Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Cle gratuite sur https://nvd.nist.gov/developers/request-an-api-key
+      # a ajouter dans GitHub : Settings > Secrets and variables > Actions > NVD_API_KEY.
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Java 21 (avec cache Maven)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '*/pom.xml'
+
+      # Restauration et sauvegarde separees : la sauvegarde se fait meme si l'analyse echoue
+      # (sinon la base NVD, longue a telecharger, serait perdue a chaque pipeline rouge).
+      - name: Restaurer la base NVD
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+
+      - name: Analyser chaque service (bloque a partir de CVSS 9 = critique)
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::warning::Secret NVD_API_KEY absent : Dependency-Check ignore (voir README, section Analyse SCA)."
+            exit 0
+          fi
+          status=0
+          for pom in */pom.xml; do
+            service=$(dirname "$pom")
+            echo "== $service"
+            (cd "$service" && sed -i 's/\r$//' mvnw && chmod +x mvnw && \
+              ./mvnw -B -ntp org.owasp:dependency-check-maven:12.1.0:check \
+                -DnvdApiKey="$NVD_API_KEY" -DfailBuildOnCVSS=9 -DskipTestScope=true                 -DossindexAnalyzerEnabled=false \
+                -Dformat=HTML -DsuppressionFile=../.dependency-check-suppressions.xml) || status=1
+          done
+          exit $status
+
+      - name: Sauvegarder la base NVD
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+
+      - name: Garder les rapports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-dependency-check
+          path: '*/target/dependency-check-report.html'
+          if-no-files-found: ignore
