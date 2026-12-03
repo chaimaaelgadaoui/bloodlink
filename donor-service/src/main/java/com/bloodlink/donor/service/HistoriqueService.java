@@ -19,6 +19,8 @@ public class HistoriqueService {
 
     /** Les dons du donneur (id du profil), du plus recent au plus ancien. */
     @Transactional(readOnly = true)
+    @com.bloodlink.donor.audit.AuditAcces(action = "HISTORIQUE_CONSULTE",
+            cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
     public List<DonResponse> dons(Long donneurId) {
         return historiqueRepository.findByDonneurIdOrderByDateDonDesc(donneurId).stream()
                 .map(DonResponse::from)
