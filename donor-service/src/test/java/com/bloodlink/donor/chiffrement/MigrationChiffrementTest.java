@@ -74,7 +74,7 @@ class MigrationChiffrementTest {
         assertThat((String) ligne.get("date_naissance")).startsWith("v1:");
         assertThat((String) ligne.get("poids")).startsWith("v1:");
         assertThat((String) ligne.get("date_dernier_don")).startsWith("v1:");
-        assertThat(ligne.get("groupe_sanguin")).isEqualTo("A+");
+        assertThat(ligne).containsEntry("groupe_sanguin", "A+");
 
         Donneur relu = donneurs.findById(id).orElseThrow();
         assertThat(relu.getNom()).isEqualTo("Ancien Donneur");

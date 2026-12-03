@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,17 +34,43 @@ public class MigrationChiffrement implements SmartInitializingSingleton {
 
     private static final Logger log = LoggerFactory.getLogger(MigrationChiffrement.class);
     private static final String SUFFIXE_TEMPORAIRE = ".chiffrement-tmp";
+    private static final String TABLE_DONNEUR = "donneur";
+    private static final String TABLE_DOCUMENT = "document_donneur";
 
-    /** Colonnes chiffrees et taille minimale du texte chiffre (noms fixes : jamais issus d'une saisie). */
-    record Colonne(String table, String nom, int longueur) {}
+    /**
+     * Une colonne chiffree, avec ses 3 requetes SQL ECRITES EN ENTIER (aucun morceau assemble a l'execution) :
+     * les noms de table et de colonne ne peuvent pas etre des parametres "?", donc on ne les colle jamais
+     * dans une requete au moment de l'execution. Aucune injection SQL possible [SCRUM-102, alerte Sonar S2077].
+     * MigrationChiffrementRequetesTest verifie que chaque requete vise bien sa table et sa colonne.
+     */
+    record Colonne(String table, String nom, int longueur,
+                   String sqlConversion, String sqlValeursEnClair, String sqlMiseAJour) {}
 
     static final List<Colonne> COLONNES = List.of(
-            new Colonne("donneur", "nom", 2048),
-            new Colonne("donneur", "telephone", 512),
-            new Colonne("donneur", "date_naissance", 512),
-            new Colonne("donneur", "poids", 512),
-            new Colonne("donneur", "date_dernier_don", 512),
-            new Colonne("document_donneur", "nom_original", 2048));
+            new Colonne(TABLE_DONNEUR, "nom", 2048,
+                    "alter table donneur alter column nom type varchar(2048) using nom::text",
+                    "select id, nom as valeur from donneur where nom is not null and nom not like 'v1:%'",
+                    "update donneur set nom = ? where id = ?"),
+            new Colonne(TABLE_DONNEUR, "telephone", 512,
+                    "alter table donneur alter column telephone type varchar(512) using telephone::text",
+                    "select id, telephone as valeur from donneur where telephone is not null and telephone not like 'v1:%'",
+                    "update donneur set telephone = ? where id = ?"),
+            new Colonne(TABLE_DONNEUR, "date_naissance", 512,
+                    "alter table donneur alter column date_naissance type varchar(512) using date_naissance::text",
+                    "select id, date_naissance as valeur from donneur where date_naissance is not null and date_naissance not like 'v1:%'",
+                    "update donneur set date_naissance = ? where id = ?"),
+            new Colonne(TABLE_DONNEUR, "poids", 512,
+                    "alter table donneur alter column poids type varchar(512) using poids::text",
+                    "select id, poids as valeur from donneur where poids is not null and poids not like 'v1:%'",
+                    "update donneur set poids = ? where id = ?"),
+            new Colonne(TABLE_DONNEUR, "date_dernier_don", 512,
+                    "alter table donneur alter column date_dernier_don type varchar(512) using date_dernier_don::text",
+                    "select id, date_dernier_don as valeur from donneur where date_dernier_don is not null and date_dernier_don not like 'v1:%'",
+                    "update donneur set date_dernier_don = ? where id = ?"),
+            new Colonne(TABLE_DOCUMENT, "nom_original", 2048,
+                    "alter table document_donneur alter column nom_original type varchar(2048) using nom_original::text",
+                    "select id, nom_original as valeur from document_donneur where nom_original is not null and nom_original not like 'v1:%'",
+                    "update document_donneur set nom_original = ? where id = ?"));
 
     private final JdbcTemplate jdbc;
     private final ChiffrementDonnees chiffrement;
@@ -81,35 +108,41 @@ public class MigrationChiffrement implements SmartInitializingSingleton {
             return;
         }
         for (Colonne c : COLONNES) {
-            List<Map<String, Object>> infos = jdbc.queryForList(
-                    "select data_type, character_maximum_length from information_schema.columns "
-                            + "where table_schema = current_schema() and table_name = ? and column_name = ?",
-                    c.table(), c.nom());
-            if (infos.isEmpty()) {
-                continue; // table pas encore creee : Hibernate la creera avec le bon type
+            Optional<String> typeActuel = typeAConvertir(c);
+            if (typeActuel.isPresent()) {
+                jdbc.execute(c.sqlConversion());
+                log.info("Colonne {}.{} convertie en texte ({} -> varchar({}))",
+                        c.table(), c.nom(), typeActuel.get(), c.longueur());
             }
-            String type = String.valueOf(infos.get(0).get("data_type"));
-            Object longueur = infos.get(0).get("character_maximum_length");
-            boolean dejaBon = "character varying".equals(type)
-                    && longueur instanceof Number n && n.intValue() >= c.longueur();
-            if (dejaBon) {
-                continue;
-            }
-            jdbc.execute("alter table " + c.table() + " alter column " + c.nom()
-                    + " type varchar(" + c.longueur() + ") using " + c.nom() + "::text");
-            log.info("Colonne {}.{} convertie en texte ({} -> varchar({}))", c.table(), c.nom(), type, c.longueur());
         }
+    }
+
+    /**
+     * Type actuel de la colonne s'il faut la convertir ; vide si elle est deja en texte assez long,
+     * ou si la table n'existe pas encore (Hibernate la creera directement avec le bon type).
+     */
+    private Optional<String> typeAConvertir(Colonne c) {
+        List<Map<String, Object>> infos = jdbc.queryForList(
+                "select data_type, character_maximum_length from information_schema.columns "
+                        + "where table_schema = current_schema() and table_name = ? and column_name = ?",
+                c.table(), c.nom());
+        if (infos.isEmpty()) {
+            return Optional.empty();
+        }
+        String type = String.valueOf(infos.get(0).get("data_type"));
+        Object longueur = infos.get(0).get("character_maximum_length");
+        boolean dejaBon = "character varying".equals(type)
+                && longueur instanceof Number n && n.intValue() >= c.longueur();
+        return dejaBon ? Optional.empty() : Optional.of(type);
     }
 
     /** Chiffre les valeurs encore en clair. Renvoie le nombre de valeurs chiffrees (0 si deja fait). */
     public int chiffrerDonneesEnClair() {
         int total = 0;
         for (Colonne c : COLONNES) {
-            List<Map<String, Object>> lignes = jdbc.queryForList(
-                    "select id, " + c.nom() + " as valeur from " + c.table()
-                            + " where " + c.nom() + " is not null and " + c.nom() + " not like 'v1:%'");
+            List<Map<String, Object>> lignes = jdbc.queryForList(c.sqlValeursEnClair());
             for (Map<String, Object> ligne : lignes) {
-                jdbc.update("update " + c.table() + " set " + c.nom() + " = ? where id = ?",
+                jdbc.update(c.sqlMiseAJour(),
                         chiffrement.chiffrer(String.valueOf(ligne.get("valeur"))), ligne.get("id"));
                 total++;
             }
@@ -125,23 +158,30 @@ public class MigrationChiffrement implements SmartInitializingSingleton {
         int total = 0;
         try (Stream<Path> fichiers = Files.list(dossier)) {
             for (Path fichier : fichiers.filter(Files::isRegularFile).toList()) {
-                if (fichier.getFileName().toString().endsWith(SUFFIXE_TEMPORAIRE)) {
-                    continue;
+                if (chiffrerSiEnClair(fichier)) {
+                    total++;
                 }
-                byte[] contenu = Files.readAllBytes(fichier);
-                if (ChiffrementDonnees.estFichierChiffre(contenu)) {
-                    continue;
-                }
-                // Ecriture dans un fichier temporaire puis remplacement : jamais de fichier a moitie ecrit
-                Path temporaire = fichier.resolveSibling(fichier.getFileName() + SUFFIXE_TEMPORAIRE);
-                Files.write(temporaire, chiffrement.chiffrerFichier(contenu));
-                Files.move(temporaire, fichier, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                total++;
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Echec de la migration des documents", e);
         }
         return total;
+    }
+
+    /** Chiffre un document s'il est encore en clair. Renvoie true s'il a ete chiffre. */
+    private boolean chiffrerSiEnClair(Path fichier) throws IOException {
+        if (fichier.getFileName().toString().endsWith(SUFFIXE_TEMPORAIRE)) {
+            return false;
+        }
+        byte[] contenu = Files.readAllBytes(fichier);
+        if (ChiffrementDonnees.estFichierChiffre(contenu)) {
+            return false;
+        }
+        // Ecriture dans un fichier temporaire puis remplacement : jamais de fichier a moitie ecrit
+        Path temporaire = fichier.resolveSibling(fichier.getFileName() + SUFFIXE_TEMPORAIRE);
+        Files.write(temporaire, chiffrement.chiffrerFichier(contenu));
+        Files.move(temporaire, fichier, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        return true;
     }
 
     private boolean estPostgres() {

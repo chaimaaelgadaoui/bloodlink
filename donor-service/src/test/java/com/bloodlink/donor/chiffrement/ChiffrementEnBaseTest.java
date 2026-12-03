@@ -83,8 +83,9 @@ class ChiffrementEnBaseTest {
         assertThat((String) ligne.get("poids")).startsWith("v1:").doesNotContain("72.5");
         assertThat((String) ligne.get("date_dernier_don")).startsWith("v1:").doesNotContain("2026");
         // Choix documente : restent en clair pour le matching et la verification des doublons
-        assertThat(ligne.get("groupe_sanguin")).isEqualTo("O+");
-        assertThat(ligne.get("email")).isEqualTo("youssef.illisible@bloodlink.ma");
+        assertThat(ligne)
+                .containsEntry("groupe_sanguin", "O+")
+                .containsEntry("email", "youssef.illisible@bloodlink.ma");
     }
 
     @Test
