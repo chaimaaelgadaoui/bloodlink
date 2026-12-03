@@ -32,6 +32,8 @@ public class DonneursProchesService {
      * @param eligiblesSeulement si vrai, seulement les donneurs au statut ELIGIBLE
      */
     @Transactional(readOnly = true)
+    @com.bloodlink.donor.audit.AuditAcces(action = "DONNEURS_PROCHES_CONSULTES",
+            cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEURS_DU_RESULTAT)
     public List<DonneurProcheResponse> trouver(double latitude, double longitude, double rayonKm,
                                                String groupeReceveur, boolean eligiblesSeulement) {
         // Groupe valide avant de lire la base : un groupe inconnu donne 400.

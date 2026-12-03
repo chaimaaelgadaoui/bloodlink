@@ -1,5 +1,6 @@
 package com.bloodlink.donor.service;
 
+import com.bloodlink.donor.audit.AuditAcces;
 import com.bloodlink.donor.dto.ProfilRequest;
 import com.bloodlink.donor.dto.ProfilResponse;
 import com.bloodlink.donor.entity.Donneur;
@@ -55,13 +56,21 @@ public class ProfilService {
         return utilisateurId;
     }
 
-    /** GET /api/donors/me : le profil du compte connecte. */
+    /** Id du profil donneur d'un compte, SANS tracer d'acces : sert seulement a retrouver l'id [SCRUM-109]. */
+    @Transactional(readOnly = true)
+    public Long identifierProfil(Long utilisateurId) {
+        return trouver(utilisateurId).getId();
+    }
+
+    /** GET /api/donors/me : le profil du compte connecte. Acces trace [SCRUM-109]. */
+    @AuditAcces(action = "PROFIL_CONSULTE", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
     @Transactional(readOnly = true)
     public ProfilResponse consulter(Long utilisateurId) {
         return ProfilResponse.from(trouver(utilisateurId));
     }
 
     /** GET /api/donors/me/eligibility : eligibilite calculee a la date du jour [SCRUM-72]. */
+    @AuditAcces(action = "ELIGIBILITE_CONSULTEE", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
     @Transactional(readOnly = true)
     public EligibiliteCalculateur.Resultat consulterEligibilite(Long utilisateurId) {
         return eligibiliteCalculateur.calculer(trouver(utilisateurId), LocalDate.now());

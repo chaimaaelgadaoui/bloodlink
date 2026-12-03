@@ -105,7 +105,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: bloodlink
-          POSTGRES_PASSWORD: bloodlink
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
           POSTGRES_DB: bloodlink
         ports:
           - 5432:5432
@@ -127,7 +127,7 @@ jobs:
 
       - name: Creer les bases de test (infra/init-db.sql)
         env:
-          PGPASSWORD: bloodlink
+          PGPASSWORD: ${{ secrets.CI_DB_PASSWORD }}
         run: psql -h localhost -U bloodlink -d bloodlink -f infra/init-db.sql
 
       - name: Brancher le service sur sa base de test
@@ -145,10 +145,10 @@ jobs:
             {
               echo "SPRING_DATASOURCE_URL=$url"
               echo "SPRING_DATASOURCE_USERNAME=bloodlink"
-              echo "SPRING_DATASOURCE_PASSWORD=bloodlink"
+              echo "SPRING_DATASOURCE_PASSWORD=${{ secrets.CI_DB_PASSWORD }}"
               echo "DB_URL=$url"
               echo "DB_USERNAME=bloodlink"
-              echo "DB_PASSWORD=bloodlink"
+              echo "DB_PASSWORD=${{ secrets.CI_DB_PASSWORD }}"
             } >> "$GITHUB_ENV"
             echo "Base de test : $db"
           else

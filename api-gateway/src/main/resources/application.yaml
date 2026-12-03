@@ -24,6 +24,14 @@ spring:
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
           routes:
+            # [SCRUM-109] Journal d'audit des acces donneurs : /api/admin/audit/** -> donor-service.
+            # Doit rester AVANT la route auth-service (/api/admin/**), sinon elle l'emporterait.
+            # Le filtre JWT reserve deja /api/admin/** au role ADMIN.
+            - id: donor-audit
+              uri: lb://donor-service
+              predicates:
+                - Path=/api/admin/audit/**
+
             # /api/auth/** -> auth-service (inscription / connexion, sans token) [SCRUM-61]
             - id: auth-service
               uri: lb://auth-service
@@ -76,4 +84,4 @@ management:
 
 # Cle partagee avec auth-service pour verifier la signature des tokens [SCRUM-61]
 jwt:
-  secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
+  secret: ${JWT_SECRET}

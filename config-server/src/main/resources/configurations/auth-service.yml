@@ -5,7 +5,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/auth_db
     username: bloodlink
-    password: bloodlink
+    password: ${POSTGRES_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: update
@@ -28,8 +28,8 @@ spring:
           writetimeout: 5000
 
 jwt:
-  # Clé de signature des tokens (en dev : valeur par défaut ; en prod : variable d'environnement JWT_SECRET)
-  secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
+  # Cle de signature des tokens : uniquement la variable JWT_SECRET (infra/.env), sans valeur par defaut [SCRUM-103]
+  secret: ${JWT_SECRET}
   expiration-ms: 3600000
 
 # Double authentification par code OTP (connexion)
