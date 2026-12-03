@@ -92,6 +92,24 @@ Tous les secrets sont dans **`infra/.env`**, ignoré par Git, à créer à parti
 Si une variable obligatoire manque, Docker refuse de démarrer et affiche
 `<VARIABLE> manquante dans infra/.env` : il suffit de l'ajouter.
 
+**Inventaire complet des secrets**
+
+| Secret | Utilisé par | Stocké dans | Changer (rotation) |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | `infra/.env` | nouvelle valeur + `\password` dans la base (voir plus bas) |
+| `JWT_SECRET` | auth-service, api-gateway, request-service | `infra/.env` | nouvelle valeur, redémarrer les 3 services (tout le monde est déconnecté) |
+| `TOTP_CLE_CHIFFREMENT` | auth-service (secrets de la double authentification) | `infra/.env` | à éviter : chaque compte doit refaire sa 2FA |
+| `DONNEES_CLE_CHIFFREMENT` | donor-service (données des donneurs, SCRUM-102) | `infra/.env` | **ne jamais changer** une fois des données chiffrées (elles deviendraient illisibles) |
+| `NOTIFICATION_DB_PASSWORD`, `LOYALTY_DB_PASSWORD`, `CENTER_DB_PASSWORD` | bases de la stack complète | `infra/.env` | nouvelle valeur + `\password` dans la base concernée |
+| `NOTIFICATION_MAIL_PASSWORD` | notification-service (relais e-mail) | `infra/.env` | nouvelle valeur, redémarrer le service |
+| `GMAIL_ADRESSE`, `GMAIL_MOT_DE_PASSE_APP` | auth-service (envoi des codes par Gmail, facultatif) | `infra/.env` | supprimer l'ancien mot de passe d'application sur myaccount.google.com/apppasswords, en créer un nouveau |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana (monitoring) | `infra/.env` | nouvelle valeur, recréer le conteneur Grafana |
+| `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE` | création du premier administrateur (facultatif) | `infra/.env` | changer le mot de passe depuis l'application |
+| `CI_DB_PASSWORD` | base de test de la CI (`ci.yml`, `sast.yml`) | secrets GitHub Actions | Settings → Secrets and variables → Actions |
+| `SONAR_TOKEN` | analyse SAST (`sast.yml`, SCRUM-105) | secrets GitHub Actions | régénérer le jeton sur SonarQube Cloud, puis mettre à jour le secret GitHub |
+| `NVD_API_KEY` | OWASP Dependency-Check (`sca.yml`, SCRUM-108, facultatif) | secrets GitHub Actions | régénérer la clé sur nvd.nist.gov, puis mettre à jour le secret GitHub |
+| `GITHUB_TOKEN` | publication des images Docker (`ci.yml`) | créé automatiquement par GitHub à chaque run | rien à faire (valable seulement pendant le run) |
+
 **Générer une valeur aléatoire** (PowerShell) :
 
 ```powershell
@@ -128,6 +146,7 @@ Les anciennes valeurs par défaut (mot de passe de la base et ancienne clé JWT)
 elles ne doivent **jamais** être utilisées en production. La clé JWT a été remplacée.
 `MOCK_SECRET` dans `frontend/src/api/twoFactorApi.ts` est une fausse valeur, utilisée seulement par les maquettes.
 Le contrôle **« Détection de secrets »** (Gitleaks) bloque toute PR qui ajouterait un nouveau secret.
+**Coffre-fort de secrets (HashiCorp Vault, Azure Key Vault) : non retenu.** Ces outils sont payants ou demandent un serveur à installer et à maintenir, ce qui n'est pas indispensable pour notre périmètre. Les secrets restent dans `infra/.env` (ignoré par Git) et dans les secrets GitHub Actions. Le passage à un coffre-fort pourra être étudié lors du déploiement sur Azure (Azure Key Vault).
 
 ### 🔑 Créer le premier administrateur
 
