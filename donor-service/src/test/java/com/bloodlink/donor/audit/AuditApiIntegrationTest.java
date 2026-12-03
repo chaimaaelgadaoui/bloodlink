@@ -9,9 +9,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.Base64;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,6 +38,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 class AuditApiIntegrationTest {
+
+    /** [SCRUM-102] Cle de chiffrement aleatoire : sans elle, le donor-service refuse de demarrer. */
+    @DynamicPropertySource
+    static void cleDeChiffrement(DynamicPropertyRegistry registre) {
+        byte[] cle = new byte[32];
+        new SecureRandom().nextBytes(cle);
+        registre.add("bloodlink.chiffrement.cle", () -> Base64.getEncoder().encodeToString(cle));
+    }
 
     @Autowired
     MockMvc mockMvc;

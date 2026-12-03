@@ -97,6 +97,31 @@ Règles :
 
 Une fois connecté, l'administrateur gère les comptes des centres via `/api/admin/centres` (lister, créer, désactiver, réactiver, renvoyer le lien d'activation). Ces routes sont refusées (403) à tout autre rôle, par la gateway et par l'auth-service. Le centre créé reçoit un e-mail d'activation (lien valable 48 h) et choisit lui-même son mot de passe : l'administrateur ne le connaît jamais.
 
+### 🔐 Chiffrement des données des donneurs
+
+Les données personnelles et médicales des donneurs sont **chiffrées au repos** en **AES-256-GCM**, avec un vecteur d'initialisation (IV) aléatoire différent pour chaque valeur (SCRUM-102). Lues directement dans la base (par exemple avec `psql`), elles sont illisibles (`v1:…`). L'application, elle, les affiche normalement.
+
+| Donnée | Chiffrée ? | Pourquoi |
+|---|---|---|
+| nom, téléphone, date de naissance | ✅ oui | données personnelles |
+| poids, date du dernier don | ✅ oui | données médicales |
+| nom d'origine et **contenu** des documents | ✅ oui | fichiers médicaux (analyses, certificats) |
+| groupe sanguin, latitude, longitude | ❌ non | utilisés par les recherches du **matching** (un champ chiffré ne peut pas être cherché) |
+| e-mail | ❌ non | sert à vérifier les doublons (`existsByEmail`), et il est déjà nécessaire en clair dans l'auth-service pour la connexion. Amélioration possible : un index aveugle (HMAC) |
+| statut d'éligibilité | ❌ non | simple état (`ELIGIBLE` / `NON_ELIGIBLE`), utilisé pour filtrer les donneurs |
+
+**La clé** vient uniquement de la variable `DONNEES_CLE_CHIFFREMENT` dans `infra/.env` (32 octets en Base64, jamais dans le code ni dans Git). **Sans elle, le donor-service refuse de démarrer.** Pour la générer (PowerShell) :
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Copier le résultat après `DONNEES_CLE_CHIFFREMENT=` dans `infra/.env`.
+
+⚠️ **Ne jamais perdre ni changer cette clé** une fois que des données sont chiffrées : elles deviendraient illisibles. Chaque environnement (dev, démo, prod) a sa propre clé.
+
+**Données déjà présentes :** au démarrage, le donor-service les migre automatiquement, avant d'accepter des requêtes. Les colonnes sont converties en texte, puis les anciennes valeurs et les anciens documents encore en clair sont chiffrés. La migration est sans danger si on la relance (ce qui est déjà chiffré est ignoré). Elle peut être désactivée avec `bloodlink.chiffrement.migration=false`. Autre solution en développement : repartir d'une base vide, par exemple en supprimant la base `donor_db` et le dossier `donor-service/uploads/documents`.
+
 ### 🧾 Audit trail : qui a consulté quelles données donneur
 
 Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `audit_acces_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
