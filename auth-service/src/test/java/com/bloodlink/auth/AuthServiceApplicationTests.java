@@ -1,6 +1,5 @@
 package com.bloodlink.auth;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
