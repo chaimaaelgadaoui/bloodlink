@@ -10,7 +10,7 @@ Le délai part du jour où l'alerte apparaît (PR, run sur `main` ou signalement
 
 | Gravité | Délai maximal | Effet sur la livraison |
 | --- | --- | --- |
-| **CRITICAL** | 2 jours | Bloque la fusion et la Release |
+| **CRITICAL** | 3 jours | Bloque la fusion et la Release |
 | **HIGH** | 7 jours | À traiter avant la Release |
 | **MEDIUM** | 30 jours | Planifiée dans un sprint |
 | **LOW** | 90 jours | Corrigée à l'occasion d'une mise à jour |
@@ -24,18 +24,20 @@ Le délai part du jour où l'alerte apparaît (PR, run sur `main` ou signalement
 
 On n'accepte un risque que si la correction est impossible ou pas encore disponible, ou si la faille n'est pas exploitable dans BloodLink.
 
-| Gravité | Qui peut accepter | Durée maximale |
-| --- | --- | --- |
-| CRITICAL | 2 membres, dont l'administratrice du dépôt | 30 jours |
-| HIGH | 2 membres | 90 jours |
-| MEDIUM, LOW | 1 membre autre que l'autrice de la PR | 180 jours |
+Quelle que soit la gravité, un risque est accepté par **2 personnes** : la **responsable du service** concerné **et Chaimaa** (administratrice du dépôt). Si Chaimaa est elle-même la responsable du service, la seconde personne est un autre membre de l'équipe.
+
+| Gravité | Durée maximale de l'acceptation |
+| --- | --- |
+| CRITICAL | 30 jours |
+| HIGH | 90 jours |
+| MEDIUM, LOW | 180 jours |
 
 Procédure :
 
 1. Décrire dans la PR l'alerte, la raison de l'acceptation et ce qui limite le risque.
 2. Ajouter l'exception dans l'outil (section 3) **et** dans le registre (section 4), dans la même PR.
 3. Indiquer une **date de révision** (obligatoire).
-4. Faire approuver la PR par les personnes prévues ci-dessus.
+4. Faire approuver la PR par les deux personnes prévues ci-dessus.
 
 À la date de révision, on corrige, ou on renouvelle l'exception avec une nouvelle justification. Une exception expirée est considérée comme une alerte non traitée.
 
