@@ -97,6 +97,40 @@ Règles :
 
 Une fois connecté, l'administrateur gère les comptes des centres via `/api/admin/centres` (lister, créer, désactiver, réactiver, renvoyer le lien d'activation). Ces routes sont refusées (403) à tout autre rôle, par la gateway et par l'auth-service. Le centre créé reçoit un e-mail d'activation (lien valable 48 h) et choisit lui-même son mot de passe : l'administrateur ne le connaît jamais.
 
+### 🧾 Audit trail : qui a consulté quelles données donneur
+
+Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `audit_acces_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
+
+L'administrateur le consulte (lecture seule, la plus récente d'abord, 20 lignes par page, 100 au maximum) :
+
+```
+GET /api/admin/audit/donneurs?donneurId=17&acteurId=5&depuis=2026-12-01T00:00:00&jusqua=2026-12-31T23:59:59&page=0&taille=20
+```
+
+Tous les filtres sont facultatifs. Route refusée (403) à tout rôle autre qu'ADMIN, par la gateway et par le donor-service.
+
+Pour tracer un nouvel accès, poser `@AuditAcces(action = "...", cible = ...)` sur la méthode de service concernée : l'aspect `AuditAccesAspect` écrit la ligne après un retour normal. Si l'écriture de l'audit échoue, l'accès échoue aussi (pas d'accès sans trace).
+
+### 🛡️ Analyse des dépendances (SCA)
+
+Le workflow `.github/workflows/sca.yml` [SCRUM-108] cherche les failles connues dans les dépendances et les images Docker, à chaque Pull Request vers `main` et chaque lundi :
+
+- **Trivy (dépendances)** : lit les `pom.xml` et `package-lock.json` ;
+- **Trivy (images)** : construit puis scanne l'image Docker de chaque service ;
+- **OWASP Dependency-Check** : second avis sur les dépendances Maven (nécessite le secret GitHub `NVD_API_KEY`, gratuit sur nvd.nist.gov ; sans lui, ce job est ignoré).
+
+Le pipeline devient **rouge** si une faille **CRITICAL avec correctif disponible** est trouvée. Les failles HIGH sont seulement listées dans les rapports (artefacts du workflow).
+
+Lancer Trivy en local (Docker suffit, rien à installer) :
+
+```bash
+docker run --rm -v "$PWD:/src" -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 fs   --scanners vuln --severity CRITICAL,HIGH --skip-dirs "**/node_modules" --skip-dirs "**/target" /src
+```
+
+Si Maven Central répond « 429 Too Many Requests », ajouter `-v "$HOME/.m2:/root/.m2:ro" --offline-scan` pour lire le cache Maven local.
+
+Corriger une faille : mettre à jour la dépendance (souvent la version de Spring Boot dans le `pom.xml`), puis relancer `./mvnw verify`. Faux positif ou faille sans correctif : l'ajouter à `.trivyignore` (ou `.dependency-check-suppressions.xml`) **avec un commentaire qui justifie** l'exception.
+
 ## 🤝 Contribuer
 
 Avant de coder, lis **[CONTRIBUTING.md](CONTRIBUTING.md)** : branches `feature/*`, Pull Request obligatoire, format des commits.
@@ -116,3 +150,7 @@ git push -u origin feature/SCRUM-XX-description-courte
 ## 📋 Gestion de projet
 
 Backlog et sprints sur **Jira** (projet SCRUM). Mettre la clé du ticket (ex. `SCRUM-47`) dans le nom de branche, les commits et le titre de PR : Jira les relie automatiquement au ticket.
+
+## Sécurité du code : analyse SAST
+
+Chaque pull request vers `main` est analysée par **SonarQube Cloud** (check **SAST SonarQube**) : une nouvelle vulnérabilité ou un Security Hotspot non revu bloque la fusion. Fonctionnement, lecture des alertes et règles à respecter : [docs/sast-sonarqube.md](docs/sast-sonarqube.md).

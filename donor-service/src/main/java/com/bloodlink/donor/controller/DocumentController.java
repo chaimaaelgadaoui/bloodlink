@@ -71,6 +71,6 @@ public class DocumentController {
     // L'id du proprietaire vient toujours du token (via la gateway), jamais de la requete
     private Long donneurConnecte(String userId, String role) {
         Long utilisateurId = profilService.verifierDonneur(userId, role);
-        return profilService.consulter(utilisateurId).id();
+        return profilService.identifierProfil(utilisateurId);
     }
 }
