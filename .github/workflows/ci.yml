@@ -211,7 +211,7 @@ jobs:
         run: npm ci --legacy-peer-deps --ignore-scripts
 
       - name: Verifier les types TypeScript
-        run: npx tsc --noEmit
+        run: ./node_modules/.bin/tsc --noEmit
 
       - name: Construire le frontend (Vite)
         run: npm run build
