@@ -1,0 +1,74 @@
+# Politique de gestion des vulnérabilités et des exceptions [SCRUM-253]
+
+Détecter ne suffit pas : chaque vulnérabilité trouvée est **corrigée** ou **acceptée de façon tracée**. Une alerte justifiée ne doit jamais se confondre avec une alerte oubliée.
+
+Cette politique couvre les alertes de **SonarQube Cloud** (SAST), **Trivy** (SCA), **Gitleaks** (secrets), et les signalements faits par une personne (voir [SECURITY.md](../SECURITY.md)).
+
+## 1. Délais de correction
+
+Le délai part du jour où l'alerte apparaît (PR, run sur `main` ou signalement).
+
+| Gravité | Délai maximal | Effet sur la livraison |
+| --- | --- | --- |
+| **CRITICAL** | 2 jours | Bloque la fusion et la Release |
+| **HIGH** | 7 jours | À traiter avant la Release |
+| **MEDIUM** | 30 jours | Planifiée dans un sprint |
+| **LOW** | 90 jours | Corrigée à l'occasion d'une mise à jour |
+
+- Un **secret exposé** est toujours traité comme CRITICAL : on le **révoque et on le remplace immédiatement**. Le retirer du code ne suffit pas, il reste dans l'historique Git.
+- SonarQube utilise ses propres niveaux : *Blocker* = CRITICAL, *High* = HIGH, *Medium* = MEDIUM, *Low* et *Info* = LOW. Un **Security Hotspot** doit être revu avant la fusion.
+- La personne qui ouvre la PR traite les alertes de sa PR. Une alerte apparue sur `main` est prise en charge par la responsable du service concerné.
+- Si le délai ne peut pas être tenu, il faut ouvrir une exception (section 2).
+
+## 2. Accepter un risque
+
+On n'accepte un risque que si la correction est impossible ou pas encore disponible, ou si la faille n'est pas exploitable dans BloodLink.
+
+| Gravité | Qui peut accepter | Durée maximale |
+| --- | --- | --- |
+| CRITICAL | 2 membres, dont l'administratrice du dépôt | 30 jours |
+| HIGH | 2 membres | 90 jours |
+| MEDIUM, LOW | 1 membre autre que l'autrice de la PR | 180 jours |
+
+Procédure :
+
+1. Décrire dans la PR l'alerte, la raison de l'acceptation et ce qui limite le risque.
+2. Ajouter l'exception dans l'outil (section 3) **et** dans le registre (section 4), dans la même PR.
+3. Indiquer une **date de révision** (obligatoire).
+4. Faire approuver la PR par les personnes prévues ci-dessus.
+
+À la date de révision, on corrige, ou on renouvelle l'exception avec une nouvelle justification. Une exception expirée est considérée comme une alerte non traitée.
+
+**Jamais acceptable :** un vrai secret exposé ; la désactivation d'un outil ou d'un check pour faire passer une PR ; une exception globale (tout un dossier, toute une gravité).
+
+## 3. Faux positifs, outil par outil
+
+Un faux positif est une alerte qui ne correspond à aucune faille réelle. Ce n'est pas un risque accepté : les durées de la section 2 ne s'appliquent pas. Il est justifié, approuvé à la relecture de la PR, inscrit au registre, et **revu au plus tard au bout de 180 jours**, quelle que soit la gravité annoncée.
+
+| Outil | Comment faire |
+| --- | --- |
+| **SonarQube Cloud** | Dans Sonar : *Status* → **False positive** (vulnérabilité) ou **Review** → **Safe** (hotspot), avec un commentaire. Voir [sast-sonarqube.md](sast-sonarqube.md). |
+| **Trivy** | Ajouter l'identifiant CVE dans `.trivyignore`, avec au-dessus un commentaire : justification et date de révision. |
+| **OWASP Dependency-Check** | Ajouter un bloc `<suppress>` **limité à un composant précis** dans `.dependency-check-suppressions.xml`, avec une note. |
+| **Gitleaks** | Ajouter l'empreinte (*fingerprint*) de l'alerte dans un fichier `.gitleaksignore`, avec un commentaire. Uniquement pour une valeur qui n'est **pas** un secret (exemple, donnée de test). |
+
+## 4. Registre unique des exceptions
+
+Toute exception est inscrite ici. Une exception présente dans un outil mais absente du registre est refusée à la relecture.
+
+| Outil | Alerte | Fichier / composant | Justification | Acceptée par | Date de révision |
+| --- | --- | --- | --- | --- | --- |
+| Dependency-Check | CVE d'XStream (CPE `xstream:xstream`) | `mxparser` 1.2.2 (via `eureka-client`) | Faux positif : confusion de version entre `mxparser` 1.2.2 et XStream. Le projet utilise XStream 1.4.21, analysé normalement. | À confirmer | 2027-03-01 |
+| Dependency-Check | CVE-2026-53914 | `kotlin-stdlib` (matching-service) | Non applicable : la faille concerne les outils de build Kotlin, pas la bibliothèque d'exécution. Aucun build Kotlin dans le projet. | À confirmer | 2027-03-01 |
+
+Aucune exception à ce jour pour Trivy (`.trivyignore` vide) ni pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
+
+## 5. Revue
+
+- Le registre est relu à chaque fin de sprint et avant chaque Release.
+- Cette politique est relue par les 4 membres :
+
+- [ ] Chaimaa
+- [ ] Kaoutar
+- [ ] Sara
+- [ ] Soukaina
