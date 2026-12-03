@@ -1,7 +1,11 @@
 # Analyse statique de securite (SAST) avec SonarQube Cloud [SCRUM-105]
-# A chaque pull request vers main (et a chaque push sur main), le code des 10
-# services et du frontend est analyse. Si la Quality Gate echoue, le job est rouge
-# et la protection de main bloque la fusion.
+# A chaque pull request vers main (et a chaque push sur main) :
+#   1. tests des 10 services (JaCoCo) et du frontend (Vitest) pour mesurer la couverture ;
+#   2. analyse SonarQube Cloud (code + couverture) ;
+#   3. barriere de securite : le job echoue seulement si une condition de SECURITE
+#      de la Quality Gate echoue (vulnerabilite, Security Hotspot non revu).
+#      La couverture et la maintenabilite restent visibles dans Sonar sans bloquer
+#      (decision d'equipe, voir README - plan Free : Quality Gate non modifiable).
 name: SAST
 
 on:
@@ -19,11 +23,31 @@ concurrency:
   group: sast-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  JACOCO_VERSION: '0.8.13'
+  SONAR_HOST: https://sonarcloud.io
+  SONAR_PROJECT_KEY: chaimaaelgadaoui_bloodlink
+
 jobs:
   sonarqube:
     name: SAST SonarQube
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    services:
+      # PostgreSQL de test (meme principe que ci.yml), mot de passe lu depuis les secrets.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bloodlink
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          POSTGRES_DB: bloodlink
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bloodlink"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Recuperer le code (historique complet pour le "nouveau code")
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,23 +62,126 @@ jobs:
           cache: maven
           cache-dependency-path: '*/pom.xml'
 
-      - name: Compiler les 10 services (sans lancer les tests)
+      - name: Installer Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Creer les bases de test (infra/init-db.sql)
+        env:
+          PGPASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        run: psql -h localhost -U bloodlink -d bloodlink -f infra/init-db.sql
+
+      - name: Tests des 10 services + couverture JaCoCo
+        env:
+          CI_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
         run: |
           set -euo pipefail
           for pom in */pom.xml; do
             service=$(dirname "$pom")
-            echo "::group::Compilation de $service"
-            mvn -B -q -f "$pom" -DskipTests test-compile
+            echo "::group::Tests et couverture de $service"
+            case "$service" in
+              auth-service)     db=auth_db ;;
+              center-service)   db=center_db ;;
+              donor-service)    db=donor_db ;;
+              matching-service) db=matching_db ;;
+              request-service)  db=request_db ;;
+              *)                db="" ;;
+            esac
+            if [ -n "$db" ]; then
+              url="jdbc:postgresql://localhost:5432/$db"
+              export SPRING_DATASOURCE_URL="$url" DB_URL="$url"
+              export SPRING_DATASOURCE_USERNAME=bloodlink DB_USERNAME=bloodlink
+              export SPRING_DATASOURCE_PASSWORD="$CI_DB_PASSWORD" DB_PASSWORD="$CI_DB_PASSWORD"
+            else
+              unset SPRING_DATASOURCE_URL DB_URL SPRING_DATASOURCE_USERNAME DB_USERNAME SPRING_DATASOURCE_PASSWORD DB_PASSWORD
+            fi
+            (
+              cd "$service"
+              sed -i 's/\r$//' mvnw
+              chmod +x mvnw
+              ./mvnw -B -ntp \
+                "org.jacoco:jacoco-maven-plugin:${JACOCO_VERSION}:prepare-agent" \
+                verify \
+                "org.jacoco:jacoco-maven-plugin:${JACOCO_VERSION}:report" \
+                -Dmaven.test.failure.ignore=true
+            )
             echo "::endgroup::"
           done
 
-      - name: Analyse SonarQube Cloud + verdict de la Quality Gate
+      - name: Tests du frontend + couverture (Vitest)
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          VITEST_VERSION=$(node -p "require('vitest/package.json').version")
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund "@vitest/coverage-v8@${VITEST_VERSION}"
+          npx vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage \
+            || echo "::warning::Des tests frontend ont echoue (signales par la CI frontend) : couverture partielle"
+
+      - name: Analyse SonarQube Cloud (code + couverture)
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.qualitygate.timeout=600
             -Dsonar.java.libraries=/home/runner/.m2/repository/**/*.jar
             -Dsonar.java.test.libraries=/home/runner/.m2/repository/**/*.jar
+
+      - name: Barriere de securite (conditions SECURITE de la Quality Gate)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          auth="Authorization: Bearer ${SONAR_TOKEN}"
+          mkdir -p rapport-sast
+          # 1. Tache de calcul de Sonar (adresse ecrite par le scanner)
+          task_url=$(grep '^ceTaskUrl=' .scannerwork/report-task.txt | cut -d= -f2-)
+          status=""
+          for i in $(seq 1 60); do
+            status=$(curl -sSf -H "$auth" "$task_url" | jq -r '.task.status')
+            if [ "$status" = "SUCCESS" ]; then break; fi
+            if [ "$status" = "FAILED" ] || [ "$status" = "CANCELED" ]; then
+              echo "::error::L'analyse Sonar a echoue (statut $status)"; exit 1
+            fi
+            sleep 5
+          done
+          if [ "$status" != "SUCCESS" ]; then echo "::error::Sonar n'a pas termine a temps"; exit 1; fi
+          analysis_id=$(curl -sSf -H "$auth" "$task_url" | jq -r '.task.analysisId')
+          # 2. Verdict de la Quality Gate + liste des alertes
+          curl -sSf -H "$auth" "${SONAR_HOST}/api/qualitygates/project_status?analysisId=${analysis_id}" > rapport-sast/quality-gate.json
+          if [ -n "${PR_NUMBER}" ]; then perimetre="pullRequest=${PR_NUMBER}"; else perimetre="branch=main"; fi
+          curl -sSf -H "$auth" "${SONAR_HOST}/api/issues/search?componentKeys=${SONAR_PROJECT_KEY}&${perimetre}&resolved=false&ps=500" > rapport-sast/alertes.json
+          # 3. Resume lisible (page du run)
+          {
+            echo "## Analyse SAST SonarQube"
+            echo ""
+            echo "Quality Gate Sonar way : **$(jq -r '.projectStatus.status' rapport-sast/quality-gate.json)** (seules les conditions de securite bloquent)"
+            echo ""
+            echo "| Condition | Statut | Valeur | Seuil |"
+            echo "|---|---|---|---|"
+            jq -r '.projectStatus.conditions[] | "| \(.metricKey) | \(.status) | \(.actualValue // "-") | \(.comparator) \(.errorThreshold) |"' rapport-sast/quality-gate.json
+            echo ""
+            echo "Alertes ouvertes : **$(jq -r '.total' rapport-sast/alertes.json)**"
+            echo ""
+            echo "[Voir le detail sur SonarQube Cloud](${SONAR_HOST}/dashboard?id=${SONAR_PROJECT_KEY}&${perimetre})"
+          } | tee rapport-sast/resume.md >> "$GITHUB_STEP_SUMMARY"
+          # 4. Barriere : uniquement les conditions de securite
+          bloquants=$(jq -r '[.projectStatus.conditions[] | select(.status == "ERROR") | select(.metricKey | test("security"))] | length' rapport-sast/quality-gate.json)
+          if [ "$bloquants" -gt 0 ]; then
+            echo "::error::${bloquants} condition(s) de securite en echec : correction necessaire avant la fusion"
+            exit 1
+          fi
+          echo "Aucune condition de securite en echec."
+
+      - name: Joindre le rapport SAST au run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-sast
+          path: rapport-sast/
+          if-no-files-found: ignore
+          retention-days: 30
