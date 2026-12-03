@@ -4,7 +4,7 @@ services:
     container_name: bloodlink-postgres
     environment:
       POSTGRES_USER: bloodlink
-      POSTGRES_PASSWORD: bloodlink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquante dans infra/.env}
     ports:
       - "5432:5432"
     volumes:
@@ -69,7 +69,7 @@ services:
     environment:
       POSTGRES_DB: ${NOTIFICATION_DB_NAME:-notification_db}
       POSTGRES_USER: ${NOTIFICATION_DB_USERNAME:-notification_user}
-      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD manquante dans infra/.env}
     ports:
       - "127.0.0.1:${NOTIFICATION_DB_HOST_PORT:-5433}:5432"
     volumes:
@@ -97,14 +97,14 @@ services:
     environment:
       DB_URL: jdbc:postgresql://notification-postgres:5432/${NOTIFICATION_DB_NAME:-notification_db}
       DB_USERNAME: ${NOTIFICATION_DB_USERNAME:-notification_user}
-      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD manquante dans infra/.env}
       # Kafka (SCRUM-68) : listener interne du broker Compose
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       # SMTP Mailtrap (SCRUM-68) : identifiants saisis via set-mailtrap-credentials.ps1, jamais dans le code
       MAIL_HOST: ${NOTIFICATION_MAIL_HOST:-sandbox.smtp.mailtrap.io}
       MAIL_PORT: ${NOTIFICATION_MAIL_PORT:-2525}
       MAIL_USERNAME: ${NOTIFICATION_MAIL_USERNAME:-}
-      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:-}
+      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:?NOTIFICATION_MAIL_PASSWORD manquante dans infra/.env}
       MAIL_FROM: ${NOTIFICATION_MAIL_FROM:-no-reply@bloodlink.local}
       MAIL_MIN_INTERVAL_MS: ${NOTIFICATION_MAIL_MIN_INTERVAL_MS:-11000}
       # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
@@ -128,7 +128,7 @@ services:
     environment:
       POSTGRES_DB: ${LOYALTY_DB_NAME:-loyalty_db}
       POSTGRES_USER: ${LOYALTY_DB_USERNAME:-loyalty_user}
-      POSTGRES_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+      POSTGRES_PASSWORD: ${LOYALTY_DB_PASSWORD:?LOYALTY_DB_PASSWORD manquante dans infra/.env}
     ports:
       - "127.0.0.1:${LOYALTY_DB_HOST_PORT:-5434}:5432"
     volumes:
@@ -156,7 +156,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://loyalty-postgres:5432/${LOYALTY_DB_NAME:-loyalty_db}
       DB_USERNAME: ${LOYALTY_DB_USERNAME:-loyalty_user}
-      DB_PASSWORD: ${LOYALTY_DB_PASSWORD:-}
+      DB_PASSWORD: ${LOYALTY_DB_PASSWORD:?LOYALTY_DB_PASSWORD manquante dans infra/.env}
       # Kafka (SCRUM-81) : listener interne du broker Compose
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       # Points de fidelite (SCRUM-81) : valeurs par defaut, surchargeables dans infra/.env
@@ -184,7 +184,7 @@ services:
     environment:
       POSTGRES_DB: ${CENTER_DB_NAME:-center_db}
       POSTGRES_USER: ${CENTER_DB_USERNAME:-center_user}
-      POSTGRES_PASSWORD: ${CENTER_DB_PASSWORD:-}
+      POSTGRES_PASSWORD: ${CENTER_DB_PASSWORD:?CENTER_DB_PASSWORD manquante dans infra/.env}
     ports:
       - "127.0.0.1:${CENTER_DB_HOST_PORT:-5435}:5432"
     volumes:
@@ -212,7 +212,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://center-postgres:5432/${CENTER_DB_NAME:-center_db}
       DB_USERNAME: ${CENTER_DB_USERNAME:-center_user}
-      DB_PASSWORD: ${CENTER_DB_PASSWORD:-}
+      DB_PASSWORD: ${CENTER_DB_PASSWORD:?CENTER_DB_PASSWORD manquante dans infra/.env}
       # Kafka : listener interne du broker Compose
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       # Eureka est lancé sur l'hôte ; on s'y enregistre avec un hostname joignable depuis l'hôte
@@ -244,7 +244,7 @@ services:
       # Base request_db du PostgreSQL partage (creee par init-db.sql)
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/request_db
       SPRING_DATASOURCE_USERNAME: bloodlink
-      SPRING_DATASOURCE_PASSWORD: bloodlink
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquante dans infra/.env}
       # Kafka : listener interne du broker Compose
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       # Eureka est lance sur l'hote ; on s'y enregistre avec un hostname joignable depuis l'hote
@@ -273,7 +273,10 @@ services:
       # Base auth_db du PostgreSQL partage (creee par init-db.sql)
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
       SPRING_DATASOURCE_USERNAME: bloodlink
-      SPRING_DATASOURCE_PASSWORD: bloodlink
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquante dans infra/.env}
+      # [SCRUM-103] Secrets lus dans infra/.env, jamais dans le code
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquante dans infra/.env}
+      TOTP_CLE_CHIFFREMENT: ${TOTP_CLE_CHIFFREMENT:?TOTP_CLE_CHIFFREMENT manquante dans infra/.env}
       # Envoi des codes par Gmail : valeurs lues dans infra/.env (jamais commite). Vides = codes affiches dans les logs
       GMAIL_ADRESSE: ${GMAIL_ADRESSE:-}
       GMAIL_MOT_DE_PASSE_APP: ${GMAIL_MOT_DE_PASSE_APP:-}

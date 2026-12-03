@@ -182,7 +182,7 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       MAIL_USERNAME: ${NOTIFICATION_MAIL_USERNAME:-bloodlink}
-      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:-mailpit}
+      MAIL_PASSWORD: ${NOTIFICATION_MAIL_PASSWORD:?NOTIFICATION_MAIL_PASSWORD manquante dans infra/.env}
       MAIL_MIN_INTERVAL_MS: "0"
     ports: !reset []
 

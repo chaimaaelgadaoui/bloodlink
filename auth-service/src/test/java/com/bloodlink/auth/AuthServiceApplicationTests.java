@@ -1,6 +1,5 @@
 package com.bloodlink.auth;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
@@ -19,7 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
         // Base auth_db (memes valeurs de dev que infra/docker-compose.yml et la CI)
         "spring.datasource.url=jdbc:postgresql://localhost:5432/auth_db",
         "spring.datasource.username=bloodlink",
-        "spring.datasource.password=bloodlink",
+        "spring.datasource.password=${DB_PASSWORD:bloodlink}",
         "spring.jpa.hibernate.ddl-auto=update",
         // Envoi d'e-mails : un serveur est declare pour creer le bean, mais aucun mail n'est envoye au demarrage
         "spring.mail.host=localhost",
@@ -32,7 +31,7 @@ class AuthServiceApplicationTests {
     @DynamicPropertySource
     static void cleJwtDeTest(DynamicPropertyRegistry registry) {
         String cle = Base64.getEncoder().encodeToString(
-                "bloodlink-cle-de-test-uniquement-pour-la-ci-123!".getBytes(StandardCharsets.UTF_8));
+                new java.security.SecureRandom().generateSeed(64));
         registry.add("jwt.secret", () -> cle);
     }
 
