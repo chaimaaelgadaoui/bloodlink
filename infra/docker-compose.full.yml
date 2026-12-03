@@ -186,6 +186,38 @@ services:
     ports: !reset []
 
   # ---------- Porte d'entree ----------
+  # ---------- Redis : compteurs du rate limiting de la gateway [SCRUM-104] ----------
+  # Securise :
+  # - AUCUN port publie : joignable seulement par la gateway, sur le reseau Docker ;
+  # - utilisateur "default" desactive ; utilisateur ACL "gateway" limite aux commandes du rate limiting,
+  #   avec le mot de passe REDIS_GATEWAY_PASSWORD de infra/.env (le fichier ACL est cree au demarrage
+  #   dans le conteneur, le mot de passe n'apparait jamais dans la ligne de commande) ;
+  # - sans persistance : pas de volume, ni sauvegarde RDB ni AOF (les compteurs sont temporaires).
+  # Les memes regles ACL sont testees dans api-gateway/.../RateLimitingTest.
+  redis:
+    image: redis:7.4-alpine
+    container_name: bloodlink-redis
+    profiles: ["full"]
+    user: redis
+    # /data en memoire : sinon l'image Redis cree un volume sur le disque (meme vide)
+    tmpfs:
+      - /data
+    environment:
+      REDIS_GATEWAY_PASSWORD: ${REDIS_GATEWAY_PASSWORD:?definir REDIS_GATEWAY_PASSWORD dans infra/.env}
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        printf 'user default off\nuser gateway on >%s ~request_rate_limiter.* resetchannels -@all +@connection +eval +evalsha +get +setex +time\n' "$$REDIS_GATEWAY_PASSWORD" > /tmp/users.acl
+        exec redis-server --aclfile /tmp/users.acl --save "" --appendonly no
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_GATEWAY_PASSWORD\" redis-cli --no-auth-warning --user gateway ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   api-gateway:
     build:
       context: ../api-gateway
@@ -195,10 +227,13 @@ services:
     depends_on:
       eureka-server: { condition: service_healthy }
       auth-service: { condition: service_healthy }
+      redis: { condition: service_healthy }
     environment:
       <<: *reseau-interne
       EUREKA_INSTANCE_HOSTNAME: api-gateway
       JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+      REDIS_HOST: redis
+      REDIS_GATEWAY_PASSWORD: ${REDIS_GATEWAY_PASSWORD:?definir REDIS_GATEWAY_PASSWORD dans infra/.env}
     ports:
       - "8080:8080"
     healthcheck:

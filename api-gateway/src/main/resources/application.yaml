@@ -5,11 +5,17 @@ spring:
   application:
     name: api-gateway
   # [SCRUM-104] Redis garde les compteurs du rate limiting.
-  # Conteneur partage avec SCRUM-106 : adapter REDIS_HOST / REDIS_PORT quand il est ajoute au compose.
+  # Service redis de infra/docker-compose.full.yml (sans port publie, utilisateur ACL gateway).
   data:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      username: ${REDIS_GATEWAY_USER:gateway}
+      # Vide hors Docker (Redis n'y est pas joignable) ; obligatoire dans le Compose (${...:?})
+      password: ${REDIS_GATEWAY_PASSWORD:}
+      # Delais courts : si Redis est en panne, la requete n'attend pas (elle passe sans limitation)
+      timeout: 500ms
+      connect-timeout: 1s
   cloud:
     gateway:
       server:
