@@ -16,7 +16,7 @@ spring:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
     username: ${GMAIL_ADRESSE:${MAIL_USERNAME:}}
-    password: ${GMAIL_MOT_DE_PASSE_APP:${MAIL_PASSWORD:}}
+    password: ${GMAIL_MOT_DE_PASSE_APP:}}
     properties:
       mail:
         smtp:
