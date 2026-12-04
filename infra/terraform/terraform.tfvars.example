@@ -1,0 +1,9 @@
+# Copier en terraform.tfvars (ignore par Git) puis remplir. Aucun secret ici.
+region    = "<region-autorisee>"
+taille_vm = "<taille-de-vm>"
+owner     = "<responsable>"
+env       = "<environnement>"
+sprint    = "<sprint>"
+
+# Seulement le temps d'une intervention SSH, puis retirer la ligne et relancer apply.
+# ip_ssh = "<votre-ip-publique>"
