@@ -8,6 +8,11 @@ variable "taille_vm" {
   type        = string
 }
 
+variable "etiquette_dns" {
+  description = "Etiquette DNS de l'IP publique : <etiquette>.<region>.cloudapp.azure.com (unique dans la region)."
+  type        = string
+}
+
 variable "owner" {
   description = "Balise owner : responsable des ressources."
   type        = string

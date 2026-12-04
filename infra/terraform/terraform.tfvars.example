@@ -1,6 +1,7 @@
 # Copier en terraform.tfvars (ignore par Git) puis remplir. Aucun secret ici.
 region    = "<region-autorisee>"
 taille_vm = "<taille-de-vm>"
+etiquette_dns = "<nom-unique>"
 owner     = "<responsable>"
 env       = "<environnement>"
 sprint    = "<sprint>"
