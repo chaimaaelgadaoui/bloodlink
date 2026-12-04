@@ -6,7 +6,7 @@ BloodLink traite des données de santé. Merci de signaler toute faille de mani�
 
 **N'ouvrez pas d'issue ni de Pull Request publique** et ne décrivez pas la faille dans un canal partagé avec des personnes extérieures à l'équipe.
 
-Contactez directement et en privé l'administratrice du dépôt, [@chaimaaelgadaoui](https://github.com/chaimaaelgadaoui) (par la messagerie de l'équipe ou en personne).
+Écrivez en privé à l'adresse du projet : <bloodlink.notifications@gmail.com>.
 
 Indiquez :
 
