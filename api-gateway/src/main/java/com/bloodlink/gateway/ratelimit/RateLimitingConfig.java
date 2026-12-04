@@ -78,7 +78,7 @@ public class RateLimitingConfig {
      * Adresse IP reelle de la connexion. On n'utilise PAS X-Forwarded-For :
      * le client peut l'ecrire lui-meme et changer d'IP a chaque essai pour contourner la limite.
      */
-    static String adresseIp(ServerWebExchange exchange) {
+    public static String adresseIp(ServerWebExchange exchange) {
         InetSocketAddress adresse = exchange.getRequest().getRemoteAddress();
         if (adresse == null || adresse.getAddress() == null) {
             return "inconnue";
