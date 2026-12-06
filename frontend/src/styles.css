@@ -3029,3 +3029,90 @@ button.nav-link {
 .account-artwork[data-paused="true"] .liquid-orbit {
   animation-play-state: paused;
 }
+
+/* Depth across public pages and both account workspaces */
+:root {
+  --depth-surface: 0 2px 5px #3f201508, 0 12px 28px -18px #5e302b42;
+  --depth-raised: 0 4px 8px #3f201509, 0 18px 32px -16px #641a2b45;
+  --depth-highlight: inset 0 1px 0 #fff;
+  --depth-ease: cubic-bezier(0.22, 0.72, 0.25, 1);
+}
+
+@media (min-width: 768px) {
+  .auth-main[data-stage="login"] .account-visual,
+  .auth-main[data-stage="register"] .account-visual {
+    justify-content: flex-start;
+    padding-inline-start: clamp(16px, 2.25vw, 30px);
+  }
+}
+
+.workspace {
+  background:
+    radial-gradient(ellipse at 98% 0%, #f0e2dc, transparent 44%),
+    radial-gradient(ellipse at 18% 100%, #f0e8df, transparent 45%), #faf8f5;
+}
+.workspace .sidebar {
+  background: #fffcf8d9;
+  box-shadow: 7px 0 24px -21px #40212455;
+}
+.sidebar a {
+  transition:
+    background-color 200ms var(--depth-ease),
+    color 200ms var(--depth-ease),
+    box-shadow 200ms var(--depth-ease);
+}
+.sidebar a[data-status="active"] {
+  background: linear-gradient(110deg, #fae9e6, #fff4f0);
+  box-shadow:
+    inset 0 0 0 1px #b130421a,
+    0 4px 10px -6px #7427394d;
+}
+.workspace .page-title {
+  font-family: "Playfair Display", "Amiri", "Noto Sans Tifinagh", Georgia, serif;
+  font-weight: 600;
+}
+.public-main .section-alternate {
+  background-color: #f8f5f0;
+}
+:where(.public-main, .workspace)
+  :is(.surface, .kpi, .metric, .request-card, .stock-card, .center-card),
+.public-main :is(.reserve-card, .stat-item, .pro-band, .cta-band, .data-table) {
+  box-shadow: var(--depth-highlight), var(--depth-surface);
+  transition:
+    box-shadow 280ms var(--depth-ease),
+    border-color 220ms var(--depth-ease),
+    transform 280ms var(--depth-ease);
+}
+.public-main :is(.reserve-card, .stat-item),
+.workspace :is(.metric, .kpi) {
+  background: linear-gradient(154deg, #fff 50%, #fcf6f1);
+}
+.workspace :is(.surface, .request-card, .stock-card) {
+  border-color: #e7ddd6;
+}
+.workspace .field :is(input, select, textarea):focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px #a02b4214;
+  outline-offset: 0;
+}
+.public-main .link-more svg,
+.workspace .link-more svg {
+  transition: transform 200ms var(--depth-ease);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .public-main :is(.reserve-card, .stat-item):hover,
+  .workspace :is(.metric, .kpi, .stock-card):hover {
+    transform: translateY(-3px);
+    box-shadow: var(--depth-highlight), var(--depth-raised);
+  }
+  :where(.public-main, .workspace) :is(.surface, .request-card, .center-card):focus-within {
+    box-shadow: var(--depth-highlight), var(--depth-raised);
+  }
+  .public-main .link-more:hover svg,
+  .workspace .link-more:hover svg {
+    transform: translateX(3px);
+  }
+  [dir="rtl"] :is(.public-main, .workspace) .link-more:hover svg {
+    transform: translateX(-3px);
+  }
+}
