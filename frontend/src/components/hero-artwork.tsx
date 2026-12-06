@@ -62,15 +62,22 @@ function LiquidRibbon({ front = false }: { front?: boolean }) {
   );
 }
 
-export function HeroArtwork() {
+export function HeroArtwork({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const [paused, setPaused] = useState(false);
 
   return (
-    <div className="hero-artwork" data-paused={paused}>
-      <DonationVerse curved />
+    <div className={compact ? "hero-artwork account-artwork" : "hero-artwork"} data-paused={paused}>
+      {!compact && <DonationVerse curved />}
       <div className="drop-scene" aria-hidden="true">
         <div className="drop-shadow" />
+        {compact && (
+          <div className="account-ripples">
+            <span />
+            <span />
+            <span />
+          </div>
+        )}
         <div className="floating-drop">
           <LiquidRibbon />
           <img src={droplet} alt="" fetchPriority="high" width={507} height={740} />

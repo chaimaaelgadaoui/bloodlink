@@ -2119,22 +2119,19 @@ button.nav-link {
   display: block;
   color: var(--wine);
 }
-.reserves-illustration,
-.auth-illustration {
+.reserves-illustration {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: 12px;
 }
-.reserves-illustration img,
-.auth-illustration img {
+.reserves-illustration img {
   width: min(100%, 176px);
   height: auto;
   justify-self: center;
   filter: drop-shadow(0 15px 12px #b629432f);
 }
-.reserves-illustration .donation-verse,
-.auth-illustration .donation-verse {
+.reserves-illustration .donation-verse {
   padding-block-start: 10px;
 }
 .drop-grid {
@@ -2281,10 +2278,6 @@ button.nav-link {
   box-shadow: inset 0 0 0 2px var(--paper);
   color: var(--wine);
 }
-.auth-illustration {
-  max-width: 355px;
-  margin: 22px auto 0;
-}
 .activation-code .activation-slots {
   display: grid;
   width: 100%;
@@ -2340,9 +2333,6 @@ button.nav-link {
   }
   .reserve-card {
     padding-inline: 9px;
-  }
-  .auth-illustration {
-    display: none;
   }
   .reserves-illustration {
     grid-template-columns: 1fr;
@@ -2668,12 +2658,10 @@ button.nav-link {
 .reserves-illustration img {
   width: min(100%, 126px);
 }
-.reserves-illustration .donation-verse,
-.auth-illustration .donation-verse {
+.reserves-illustration .donation-verse {
   text-align: end;
 }
-.reserves-illustration .donation-verse [lang="ar"],
-.auth-illustration .donation-verse [lang="ar"] {
+.reserves-illustration .donation-verse [lang="ar"] {
   color: var(--ink);
   font-size: 15px;
 }
@@ -2789,35 +2777,6 @@ button.nav-link {
 .auth-main[data-stage="verify"] .auth-panel .btn {
   min-height: 37px;
 }
-.auth-illustration {
-  position: relative;
-  isolation: isolate;
-}
-.auth-illustration::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset-block-end: -21px;
-  inset-inline-start: -30px;
-  width: 69%;
-  height: 64px;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse,
-    #b83e4f3d 0%,
-    #b83e4f22 23%,
-    transparent 26%,
-    #c15f641f 36%,
-    transparent 41%,
-    #c15f6411 50%,
-    transparent 64%
-  );
-  filter: blur(2px);
-}
-.auth-illustration img {
-  width: min(100%, 135px);
-  filter: drop-shadow(0 16px 12px #ae30444a);
-}
 .auth-steps li {
   position: relative;
   font-size: 13px;
@@ -2878,4 +2837,195 @@ button.nav-link {
   .auth-main[data-stage] .form-grid select {
     min-height: 42px;
   }
+}
+
+/* Shared account artwork and transitions */
+.account-visual {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 22px);
+  margin-block: 24px 14px;
+}
+.account-visual .donation-verse {
+  flex: 1;
+  max-width: 175px;
+  padding-block-start: 14px;
+}
+.account-visual .donation-verse [lang="ar"] {
+  color: var(--ink);
+  font-size: 15px;
+}
+.account-artwork {
+  flex: none;
+  width: min(100%, 274px);
+  margin-inline: 0;
+}
+.auth-main[data-stage="verify"] .account-artwork {
+  width: min(62%, 274px);
+}
+.account-artwork .drop-scene {
+  width: 100%;
+  margin: 0;
+}
+.account-artwork .motion-toggle {
+  inset-inline-end: 0;
+  bottom: 0;
+}
+.account-artwork .drop-shadow {
+  inset-block-start: 91%;
+}
+.account-ripples {
+  position: absolute;
+  inset: 87% 2% auto;
+  height: 20%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #9e2a3d35, #ffd4c740 40%, transparent 69%);
+}
+.account-ripples span {
+  position: absolute;
+  inset: 10% 15%;
+  border: 1px solid #ae344d57;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 8px #d8456a2b,
+    0 0 8px #f5a7af38;
+  animation: account-ripple 5.4s cubic-bezier(0.17, 0.56, 0.42, 1) infinite;
+}
+.account-ripples span:nth-child(2) {
+  animation-delay: -1.8s;
+}
+.account-ripples span:nth-child(3) {
+  animation-delay: -3.6s;
+}
+.account-artwork .liquid-orbit {
+  width: 14px;
+  offset-path: ellipse(42% 16% at 50% 59%);
+  animation:
+    account-orbit 6.8s linear infinite,
+    account-depth 6.8s ease-in-out infinite;
+}
+.account-artwork .liquid-bead {
+  opacity: 0.76;
+}
+@keyframes account-ripple {
+  from {
+    transform: scale(0.36);
+    opacity: 0.78;
+  }
+  to {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+@keyframes account-orbit {
+  from {
+    offset-distance: 0%;
+    z-index: 4;
+  }
+  49.99% {
+    z-index: 4;
+  }
+  50%,
+  99.99% {
+    z-index: 1;
+  }
+  to {
+    offset-distance: 100%;
+    z-index: 4;
+  }
+}
+@keyframes account-depth {
+  0%,
+  50%,
+  100% {
+    scale: 0.92;
+  }
+  25% {
+    scale: 1.24;
+  }
+  75% {
+    scale: 0.69;
+  }
+}
+.auth-main[data-stage] .auth-panel {
+  border-color: #e3dbd7;
+  background: linear-gradient(150deg, #fff 60%, #fdf9f7);
+  box-shadow:
+    0 14px 46px #4b242014,
+    0 1px 3px #4b242008;
+}
+.auth-main[data-stage] .auth-panel .field input,
+.auth-main[data-stage] .auth-panel .field select {
+  border-radius: 7px;
+}
+.auth-main[data-stage] .auth-panel .field :is(input, select):focus {
+  border-color: #a52640;
+  box-shadow: 0 0 0 3px #b0264114;
+}
+.login-panel-title {
+  margin-block-start: 20px;
+}
+.auth-step-check {
+  position: absolute;
+  inset-inline-start: 1.5px;
+  color: white;
+}
+.auth-steps li[data-complete="true"]::before {
+  box-shadow: none;
+}
+.auth-main[data-stage="login"] .segmented {
+  position: relative;
+  isolation: isolate;
+  border-radius: 10px;
+}
+.auth-main[data-stage="login"] .segmented::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset-block: 4px;
+  inset-inline-start: 4px;
+  width: calc(50% - 6px);
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 2px 11px #4b242015;
+  transition: inset-inline-start 300ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.auth-main[data-stage="login"] .segmented[data-center="true"]::before {
+  inset-inline-start: calc(50% + 2px);
+}
+.auth-main[data-stage="login"] .segmented a[aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-artwork {
+    view-transition-name: account-droplet;
+  }
+  ::view-transition-group(account-droplet) {
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-ripples span:nth-child(2) {
+    transform: scale(0.75);
+  }
+  .account-ripples span:nth-child(3) {
+    transform: scale(1.2);
+  }
+}
+@media (max-width: 767px) {
+  .account-artwork {
+    width: min(55%, 174px);
+  }
+  .auth-main[data-stage="verify"] .account-artwork {
+    width: min(55%, 174px);
+  }
+  .account-visual {
+    align-items: center;
+  }
+}
+.account-artwork[data-paused="true"] .liquid-orbit {
+  animation-play-state: paused;
 }
