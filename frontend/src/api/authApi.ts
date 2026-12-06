@@ -84,7 +84,11 @@ export function clearPendingOtp() {
 
 // Mock only: staff addresses open the center portal; the real role comes from the backend.
 const mockRole = (email: string): Role =>
-  email === "centre@example.ma" || email.endsWith("@sante.gov.ma") ? "CENTRE" : "DONNEUR";
+  email === "admin@example.ma"
+    ? "ADMIN"
+    : email === "centre@example.ma" || email.endsWith("@sante.gov.ma")
+      ? "CENTRE"
+      : "DONNEUR";
 
 export const authApi = {
   /** Étape 1 : POST /api/auth/login -> { otpRequis, defiId, email, expiresIn }. Le code part par e-mail. */
@@ -106,7 +110,8 @@ export const authApi = {
   verifyOtp: async (defiId: string, code: string) => {
     if (useMock) {
       if (code !== MOCK_OTP) throw new ApiError(401, "Code incorrect");
-      const role = defiId === "mock-CENTRE" ? "CENTRE" : "DONNEUR";
+      const role: Role =
+        defiId === "mock-ADMIN" ? "ADMIN" : defiId === "mock-CENTRE" ? "CENTRE" : "DONNEUR";
       return mockResult(() => ({
         token: mockToken(role),
         codesSecours: undefined as string[] | undefined,

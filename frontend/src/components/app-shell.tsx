@@ -4,12 +4,14 @@ import { useTranslation } from "react-i18next";
 import {
   Activity,
   BarChart3,
+  Building2,
   Bell,
   Droplets,
   FolderOpen,
   Gift,
   LayoutDashboard,
   MapPinned,
+  ScrollText,
   ShieldCheck,
   Siren,
   UserRound,
@@ -19,7 +21,7 @@ import {
 
 import { SiteHeader } from "./site-header";
 
-type Space = "center" | "donor";
+type Space = "center" | "donor" | "admin";
 type NavItem = { to: string; key: string; icon: LucideIcon };
 
 const navItems: Record<Space, NavItem[]> = {
@@ -31,6 +33,10 @@ const navItems: Record<Space, NavItem[]> = {
     { to: "/center/map", key: "map", icon: MapPinned },
     { to: "/center/stats", key: "stats", icon: BarChart3 },
     { to: "/center/security", key: "security", icon: ShieldCheck },
+  ],
+  admin: [
+    { to: "/admin/centres", key: "adminCentres", icon: Building2 },
+    { to: "/admin/audit", key: "adminAudit", icon: ScrollText },
   ],
   donor: [
     { to: "/donor/profile", key: "profile", icon: UserRound },
@@ -60,6 +66,8 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const spaceName =
+    space === "center" ? t("centerSpace") : space === "admin" ? t("adminSpace") : t("donorSpace");
   return (
     <>
       <SiteHeader />
@@ -67,9 +75,9 @@ export function AppShell({
         <div className="portal-navigation">
           <div className="portal-navigation-inner container-id">
             <p className="portal-space-label">
-              {space === "center" ? t("centerSpace") : t("donorSpace")}
+              {spaceName}
             </p>
-            <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>
+            <nav aria-label={spaceName}>
               {navItems[space].map(({ to, key, icon: Icon }) => (
                 // Cast: route paths are checked by the generated route tree at build time.
                 <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>

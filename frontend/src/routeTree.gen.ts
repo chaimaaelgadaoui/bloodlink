@@ -15,6 +15,8 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReservesRouteImport } from './routes/reserves'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as VerifyOtpRouteImport } from './routes/verify-otp'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminCentresRouteImport } from './routes/admin.centres'
 import { Route as CenterDashboardRouteImport } from './routes/center.dashboard'
 import { Route as CenterMapRouteImport } from './routes/center.map'
 import { Route as CenterRequestsRouteImport } from './routes/center.requests'
@@ -56,6 +58,16 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
 const VerifyOtpRoute = VerifyOtpRouteImport.update({
   id: '/verify-otp',
   path: '/verify-otp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCentresRoute = AdminCentresRouteImport.update({
+  id: '/admin/centres',
+  path: '/admin/centres',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CenterDashboardRoute = CenterDashboardRouteImport.update({
@@ -126,6 +138,8 @@ export interface FileRoutesByFullPath {
   '/reserves': typeof ReservesRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-otp': typeof VerifyOtpRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/centres': typeof AdminCentresRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -146,6 +160,8 @@ export interface FileRoutesByTo {
   '/reserves': typeof ReservesRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-otp': typeof VerifyOtpRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/centres': typeof AdminCentresRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -167,6 +183,8 @@ export interface FileRoutesById {
   '/reserves': typeof ReservesRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-otp': typeof VerifyOtpRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/centres': typeof AdminCentresRoute
   '/center/dashboard': typeof CenterDashboardRoute
   '/center/map': typeof CenterMapRoute
   '/center/requests': typeof CenterRequestsRoute
@@ -189,6 +207,8 @@ export interface FileRouteTypes {
     | '/reserves'
     | '/verify-email'
     | '/verify-otp'
+    | '/admin/audit'
+    | '/admin/centres'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -209,6 +229,8 @@ export interface FileRouteTypes {
     | '/reserves'
     | '/verify-email'
     | '/verify-otp'
+    | '/admin/audit'
+    | '/admin/centres'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -229,6 +251,8 @@ export interface FileRouteTypes {
     | '/reserves'
     | '/verify-email'
     | '/verify-otp'
+    | '/admin/audit'
+    | '/admin/centres'
     | '/center/dashboard'
     | '/center/map'
     | '/center/requests'
@@ -250,6 +274,8 @@ export interface RootRouteChildren {
   ReservesRoute: typeof ReservesRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   VerifyOtpRoute: typeof VerifyOtpRoute
+  AdminAuditRoute: typeof AdminAuditRoute
+  AdminCentresRoute: typeof AdminCentresRoute
   CenterDashboardRoute: typeof CenterDashboardRoute
   CenterMapRoute: typeof CenterMapRoute
   CenterRequestsRoute: typeof CenterRequestsRoute
@@ -306,6 +332,20 @@ declare module '@tanstack/react-router' {
       path: '/verify-otp'
       fullPath: '/verify-otp'
       preLoaderRoute: typeof VerifyOtpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/centres': {
+      id: '/admin/centres'
+      path: '/admin/centres'
+      fullPath: '/admin/centres'
+      preLoaderRoute: typeof AdminCentresRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/center/dashboard': {
@@ -402,6 +442,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReservesRoute: ReservesRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   VerifyOtpRoute: VerifyOtpRoute,
+  AdminAuditRoute: AdminAuditRoute,
+  AdminCentresRoute: AdminCentresRoute,
   CenterDashboardRoute: CenterDashboardRoute,
   CenterMapRoute: CenterMapRoute,
   CenterRequestsRoute: CenterRequestsRoute,

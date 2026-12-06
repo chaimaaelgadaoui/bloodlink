@@ -80,7 +80,7 @@ function LoginPage() {
     }
   });
 
-  const demo = async (role: "DONNEUR" | "CENTRE") => {
+  const demo = async (role: "DONNEUR" | "CENTRE" | "ADMIN") => {
     try {
       const { token } = await authApi.demo(role);
       enter(token);
@@ -196,6 +196,14 @@ function LoginPage() {
               onClick={() => demo(isCenter ? "CENTRE" : "DONNEUR")}
             >
               {isCenter ? t("demoCenter") : t("demoDonor")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ width: "100%", marginTop: 8 }}
+              onClick={() => demo("ADMIN")}
+            >
+              {t("demoAdmin")}
             </button>
             <small
               style={{
