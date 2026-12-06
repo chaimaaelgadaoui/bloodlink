@@ -37,7 +37,7 @@ export function AuthLayout({
         <p className="auth-description">{description}</p>
         {stage === "verify" && (
           <div className="auth-illustration">
-            <img src={dropArtwork} alt="" width={513} height={740} />
+            <img src={dropArtwork} alt="" width={507} height={740} />
             <DonationVerse />
           </div>
         )}

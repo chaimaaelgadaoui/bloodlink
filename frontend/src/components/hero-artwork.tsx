@@ -39,7 +39,7 @@ export function HeroArtwork() {
         <div className="drop-shadow" />
         <div className="floating-drop">
           <LiquidRibbon />
-          <img src={droplet} alt="" fetchPriority="high" width={513} height={740} />
+          <img src={droplet} alt="" fetchPriority="high" width={507} height={740} />
           <LiquidRibbon front />
           <span className="liquid-orbit" />
           <span className="liquid-bead bead-one" />

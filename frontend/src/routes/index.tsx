@@ -118,7 +118,6 @@ function Home() {
                   )}
                 </div>
               </section>
-              <div className="community-proof">{t("proof")}</div>
             </div>
             <section className="hero-how" id="how">
               <h2>{t("how")}</h2>
@@ -137,6 +136,7 @@ function Home() {
                   );
                 })}
               </div>
+              <div className="community-proof">{t("proof")}</div>
             </section>
           </div>
         </section>
