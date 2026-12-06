@@ -90,10 +90,8 @@ function VerifyEmailPage() {
           "Confirmez votre adresse e-mail pour terminer l'inscription.",
         )}
       >
-        <h1 style={{ fontSize: 24, fontWeight: 800, margin: "12px 0 4px" }}>
-          {t("verifyEmailTitle", "Activez votre compte")}
-        </h1>
-        <p style={{ margin: 0, fontSize: 14, color: "var(--muted-foreground)" }}>
+        <h1 className="auth-panel-title">{t("verifyEmailPanelTitle")}</h1>
+        <p className="auth-panel-description">
           {t(
             "verifyEmailSentTo",
             "Un code d'activation \u00e0 6 chiffres a \u00e9t\u00e9 envoy\u00e9 \u00e0",
@@ -101,7 +99,7 @@ function VerifyEmailPage() {
           <strong dir="ltr">{pending.email}</strong>
         </p>
 
-        <form onSubmit={verify} noValidate style={{ display: "grid", gap: 16, marginTop: 20 }}>
+        <form onSubmit={verify} noValidate className="auth-panel-form">
           <div className="activation-code" dir="ltr">
             <label className="sr-only" htmlFor="code-activation">
               {t("otpCode")}
@@ -133,19 +131,13 @@ function VerifyEmailPage() {
               {feedback}
             </p>
           )}
-          <button type="submit" className="btn btn-primary" style={{ height: 46 }} disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             {t("verifyEmailSubmit", "Activer mon compte")}
             {busy && <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />}
           </button>
         </form>
 
-        <button
-          type="button"
-          className="btn btn-outline"
-          style={{ width: "100%", marginTop: 12 }}
-          onClick={resend}
-          disabled={wait > 0}
-        >
+        <button type="button" className="activation-resend" onClick={resend} disabled={wait > 0}>
           {wait > 0 ? `${t("otpResend")} (${wait}s)` : t("otpResend")}
         </button>
 

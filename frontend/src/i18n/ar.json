@@ -335,6 +335,7 @@
   "otpResent": "تم إرسال رمز جديد.",
   "otpInvalid": "يتكون الرمز من 6 أرقام.",
   "otpDemoHint": "الوضع التجريبي: الرمز هو",
+  "verifyEmailPanelTitle": "التحقق من بريدك الإلكتروني",
   "verifyEmailTitle": "فعّل حسابك",
   "verifyEmailDescription": "أكّد بريدك الإلكتروني لإكمال التسجيل.",
   "verifyEmailSentTo": "تم إرسال رمز تفعيل من 6 أرقام إلى",

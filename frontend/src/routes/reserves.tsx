@@ -36,10 +36,10 @@ function ReservesPage() {
   const tension = national.filter((r) => stockLevel(r) !== "ok");
 
   return (
-    <>
+    <div className="reserves-frame">
       <SiteHeader />
       <main className="public-main reserves-main">
-        <section className="page-band public-pattern">
+        <section className="page-band">
           <div className="container-id reserves-hero">
             <div>
               <nav aria-label={t("mainNav")} className="public-crumbs">
@@ -47,18 +47,34 @@ function ReservesPage() {
                 <span aria-hidden>/</span>
                 <span aria-current="page">{t("reserves")}</span>
               </nav>
-              <span className="eyebrow">
-                <CalendarClock size={14} aria-hidden />
-                {loadedAt
-                  ? t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })
-                  : t("loading")}
-              </span>
+              <nav className="reserves-nav" aria-label={t("mainNav")}>
+                <Link to="/" hash="how">
+                  {t("how")}
+                </Link>
+                <Link to="/reserves" aria-current="page">
+                  {t("reserves")}
+                </Link>
+                <Link to="/" hash="centers">
+                  {t("centers")}
+                </Link>
+                <Link to="/" hash="compat">
+                  {t("compatibility")}
+                </Link>
+              </nav>
               <h1 className="editorial-title">
                 <Trans i18nKey="reservesTitle" components={{ accent: <span /> }} />
               </h1>
               <p className="section-description" style={{ maxWidth: 680 }}>
                 {t("reservesIntro")}
               </p>
+              {state === "ready" && tension.length > 0 && (
+                <p className="reserves-alert">
+                  <AlertTriangle size={13} aria-hidden />
+                  {t("tensionTitle", {
+                    groups: ltr(tension.map((r) => r.groupeSanguin).join(", ")),
+                  })}
+                </p>
+              )}
             </div>
             <div className="reserves-illustration">
               <img src={dropArtwork} alt="" width={507} height={740} />
@@ -67,17 +83,19 @@ function ReservesPage() {
           </div>
         </section>
 
-        <div className="container-id" style={{ paddingBlock: 36, display: "grid", gap: 24 }}>
+        <div className="container-id reserves-content">
           {state === "loading" && <PageLoading />}
           {state === "error" && <PageError message={t("error")} onRetry={() => void reload()} />}
 
           {state === "ready" && (
             <>
-              <section className="surface">
+              <section className="reserves-overview">
                 <div className="surface-head">
                   <h2 className="surface-title">{t("nationalReserves")}</h2>
-                  <span style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
-                    {t("centersCount", { count: reserves.length })}
+                  <span className="reserves-update">
+                    <CalendarClock size={13} aria-hidden />
+                    {loadedAt && t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })}
+                    <span>{t("centersCount", { count: reserves.length })}</span>
                   </span>
                 </div>
                 <div className="drop-grid">
@@ -104,10 +122,7 @@ function ReservesPage() {
                 </section>
               )}
 
-              <div
-                className="dash-grid"
-                style={{ gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)" }}
-              >
+              <div className="dash-grid reserves-detail">
                 <section className="surface">
                   <div className="surface-head">
                     <h2 className="surface-title">{t("centersMap")}</h2>
@@ -189,7 +204,7 @@ function ReservesPage() {
         </div>
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }
 

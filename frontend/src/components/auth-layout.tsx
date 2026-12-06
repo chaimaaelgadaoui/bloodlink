@@ -26,7 +26,11 @@ export function AuthLayout({
             <>
               <span aria-hidden>/</span>
               {stage === "verify" ? (
-                <Link to="/register">{t("register")}</Link>
+                <>
+                  <Link to="/register">{t("register")}</Link>
+                  <span aria-hidden>/</span>
+                  <span aria-current="page">{t("otpCode")}</span>
+                </>
               ) : (
                 <span aria-current="page">{t("register")}</span>
               )}
@@ -34,7 +38,7 @@ export function AuthLayout({
           )}
         </nav>
         <p className="editorial-title">{title}</p>
-        <p className="auth-description">{description}</p>
+        {!stage && <p className="auth-description">{description}</p>}
         {stage === "verify" && (
           <div className="auth-illustration">
             <img src={dropArtwork} alt="" width={507} height={740} />

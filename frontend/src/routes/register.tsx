@@ -92,11 +92,9 @@ function RegisterPage() {
         title={t("registerTitle")}
         description={t("registerDescription")}
       >
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>{t("register")}</h1>
-        <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 6 }}>
-          {t("registerDescription")}
-        </p>
-        <form onSubmit={onSubmit} noValidate style={{ display: "grid", gap: 16, marginTop: 20 }}>
+        <h1 className="auth-panel-title">{t("register")}</h1>
+        <p className="auth-panel-description">{t("registerDescription")}</p>
+        <form onSubmit={onSubmit} noValidate className="auth-panel-form">
           <div className="form-grid">
             <div className="field">
               <label htmlFor="nom">{t("name")}</label>

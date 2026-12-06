@@ -163,7 +163,7 @@ function Home() {
           </section>
         )}
 
-        <section className="section section-alternate" id="centers">
+        <section className="section section-alternate public-pattern" id="centers">
           <div className="container-id city-grid">
             <div>
               <span className="eyebrow">{t("nearEyebrow")}</span>
@@ -209,7 +209,7 @@ function Home() {
           </div>
         </section>
 
-        <section className="section" id="compat">
+        <section className="section public-pattern" id="compat">
           <div className="container-id compat-grid">
             <div>
               <span className="eyebrow">{t("compatEyebrow")}</span>
