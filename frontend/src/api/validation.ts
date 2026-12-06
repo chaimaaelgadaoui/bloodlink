@@ -71,3 +71,15 @@ export type CreationCentreValues = Record<
   "nom" | "email" | "adresse" | "ville" | "latitude" | "longitude" | "telephone",
   string
 >;
+
+/** Choix du mot de passe d'un centre via le lien d'activation (mêmes règles que le backend). */
+export const activationSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, "passwordRules")
+      .max(72, "passwordRules")
+      .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])(?!.*\s).*$/, "passwordRules"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "passwordMismatch" });

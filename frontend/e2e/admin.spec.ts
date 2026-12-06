@@ -63,3 +63,28 @@ test("seul l'administrateur ouvre l'espace admin", async ({ page }) => {
     }
   }
 });
+
+test("la page de connexion propose un accès administrateur sans inscription", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Accès administrateur" }).click();
+  await expect(page).toHaveURL(/espace=admin/);
+  await expect(page.getByRole("heading", { name: "Connexion administrateur" })).toBeVisible();
+  await expect(page.getByText("Devenir donneur", { exact: true })).toHaveCount(1); // seulement l'en-tête
+});
+
+test("un centre choisit son mot de passe avec le lien d'activation", async ({ page }) => {
+  await page.goto("/activer-compte");
+  await expect(page.getByText("Le lien d'activation est incomplet")).toBeVisible();
+
+  await page.goto("/activer-compte?token=abc123");
+  await page.locator("#new-password").fill("court");
+  await page.locator("#confirm-password").fill("autre");
+  await page.getByRole("button", { name: "Activer le compte" }).click();
+  await expect(page.getByText("8 caractères minimum")).toBeVisible();
+  await expect(page.getByText("Les deux mots de passe doivent être identiques.")).toBeVisible();
+
+  await page.locator("#new-password").fill("Centre#2026ok");
+  await page.locator("#confirm-password").fill("Centre#2026ok");
+  await page.getByRole("button", { name: "Activer le compte" }).click();
+  await expect(page).toHaveURL(/\/login\?espace=centre/);
+});

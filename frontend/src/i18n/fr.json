@@ -394,5 +394,17 @@
   "actions": "Actions",
   "cancel": "Annuler",
   "previous": "Précédent",
-  "next": "Suivant"
+  "next": "Suivant",
+  "adminLogin": "Connexion administrateur",
+  "adminLoginHint": "Accès réservé à l'équipe BloodLink. Un code de vérification vous sera demandé.",
+  "adminAccountNote": "Le compte administrateur est créé par l'équipe technique : il n'y a pas d'inscription.",
+  "adminAccessLink": "Accès administrateur",
+  "activationTitle": "Activer mon compte",
+  "activationDescription": "Choisissez votre mot de passe pour activer le compte de votre centre.",
+  "activationMissing": "Le lien d'activation est incomplet. Rouvrez le lien reçu par e-mail ou demandez-en un nouveau à l'administrateur.",
+  "activationSubmit": "Activer le compte",
+  "activationDone": "Compte activé : vous pouvez vous connecter.",
+  "passwordRules": "8 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial, sans espace.",
+  "passwordMismatch": "Les deux mots de passe doivent être identiques.",
+  "confirmPassword": "Confirmer le mot de passe"
 }

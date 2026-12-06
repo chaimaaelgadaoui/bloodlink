@@ -32,8 +32,12 @@ export const Route = createFileRoute("/login")({
     ],
   }),
   // ?espace=centre opens the center tab; without it the donor tab is shown.
-  validateSearch: (search: Record<string, unknown>): { espace?: "centre" } =>
-    search["espace"] === "centre" ? { espace: "centre" } : {},
+  validateSearch: (search: Record<string, unknown>): { espace?: "centre" | "admin" } =>
+    search["espace"] === "centre"
+      ? { espace: "centre" }
+      : search["espace"] === "admin"
+        ? { espace: "admin" }
+        : {},
   component: LoginPage,
 });
 
@@ -44,7 +48,8 @@ function LoginPage() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const { espace } = Route.useSearch();
-  const isCenter = espace === "centre";
+  const isAdmin = espace === "admin";
+  const isCenter = espace === "centre" || isAdmin;
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
@@ -94,29 +99,37 @@ function LoginPage() {
       <SiteHeader />
       <AuthLayout
         illustrated
-        title={isCenter ? t("proSpaceTitle") : t("welcome")}
-        description={isCenter ? t("proSpaceDescription") : t("loginDescription")}
+        title={isAdmin ? t("adminSpace") : isCenter ? t("proSpaceTitle") : t("welcome")}
+        description={
+          isAdmin
+            ? t("adminLoginHint")
+            : isCenter
+              ? t("proSpaceDescription")
+              : t("loginDescription")
+        }
       >
-        <div className="segmented" data-center={isCenter} role="tablist" aria-label={t("login")}>
-          <Link to="/login" search={{}} role="tab" aria-selected={!isCenter} activeProps={{}}>
-            <HeartHandshake size={16} aria-hidden /> {t("donorRole")}
-          </Link>
-          <Link
-            to="/login"
-            search={{ espace: "centre" }}
-            role="tab"
-            aria-selected={isCenter}
-            activeProps={{}}
-          >
-            <Building2 size={16} aria-hidden /> {t("centerRole")}
-          </Link>
-        </div>
+        {!isAdmin && (
+          <div className="segmented" data-center={isCenter} role="tablist" aria-label={t("login")}>
+            <Link to="/login" search={{}} role="tab" aria-selected={!isCenter} activeProps={{}}>
+              <HeartHandshake size={16} aria-hidden /> {t("donorRole")}
+            </Link>
+            <Link
+              to="/login"
+              search={{ espace: "centre" }}
+              role="tab"
+              aria-selected={isCenter}
+              activeProps={{}}
+            >
+              <Building2 size={16} aria-hidden /> {t("centerRole")}
+            </Link>
+          </div>
+        )}
 
         <h1 className="auth-panel-title login-panel-title">
-          {isCenter ? t("proLogin") : t("login")}
+          {isAdmin ? t("adminLogin") : isCenter ? t("proLogin") : t("login")}
         </h1>
         <p className="auth-panel-description">
-          {isCenter ? t("proLoginHint") : t("donorLoginHint")}
+          {isAdmin ? t("adminLoginHint") : isCenter ? t("proLoginHint") : t("donorLoginHint")}
         </p>
 
         <form onSubmit={onSubmit} noValidate className="auth-panel-form">
@@ -172,7 +185,11 @@ function LoginPage() {
           </button>
         </form>
 
-        {isCenter ? (
+        {isAdmin ? (
+          <p className="auth-note">
+            <ShieldCheck size={16} aria-hidden /> {t("adminAccountNote")}
+          </p>
+        ) : isCenter ? (
           <p className="auth-note">
             <ShieldCheck size={16} aria-hidden /> {t("proAccountNote")}
           </p>
@@ -181,6 +198,18 @@ function LoginPage() {
             {t("noAccount")}{" "}
             <Link to="/register" style={{ color: "var(--primary)", fontWeight: 700 }}>
               {t("register")}
+            </Link>
+          </p>
+        )}
+
+        {!isAdmin && (
+          <p style={{ marginTop: 10, fontSize: 12 }}>
+            <Link
+              to="/login"
+              search={{ espace: "admin" }}
+              style={{ color: "var(--muted-foreground)", textDecoration: "underline" }}
+            >
+              {t("adminAccessLink")}
             </Link>
           </p>
         )}

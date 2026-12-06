@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ActiverCompteRouteImport } from './routes/activer-compte'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReservesRouteImport } from './routes/reserves'
@@ -33,6 +34,11 @@ import { Route as DonorSecurityRouteImport } from './routes/donor.security'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActiverCompteRoute = ActiverCompteRouteImport.update({
+  id: '/activer-compte',
+  path: '/activer-compte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -133,6 +139,7 @@ const DonorSecurityRoute = DonorSecurityRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/activer-compte': typeof ActiverCompteRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/activer-compte': typeof ActiverCompteRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
@@ -178,6 +186,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/activer-compte': typeof ActiverCompteRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reserves': typeof ReservesRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/activer-compte'
     | '/login'
     | '/register'
     | '/reserves'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/activer-compte'
     | '/login'
     | '/register'
     | '/reserves'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/activer-compte'
     | '/login'
     | '/register'
     | '/reserves'
@@ -269,6 +281,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ActiverCompteRoute: typeof ActiverCompteRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   ReservesRoute: typeof ReservesRoute
@@ -297,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activer-compte': {
+      id: '/activer-compte'
+      path: '/activer-compte'
+      fullPath: '/activer-compte'
+      preLoaderRoute: typeof ActiverCompteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -437,6 +457,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ActiverCompteRoute: ActiverCompteRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ReservesRoute: ReservesRoute,

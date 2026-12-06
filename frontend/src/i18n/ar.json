@@ -432,5 +432,17 @@
   "actions": "الإجراءات",
   "cancel": "إلغاء",
   "previous": "السابق",
-  "next": "التالي"
+  "next": "التالي",
+  "adminLogin": "دخول المسؤول",
+  "adminLoginHint": "الولوج مخصص لفريق BloodLink. سيُطلب منك رمز تحقق.",
+  "adminAccountNote": "حساب المسؤول ينشئه الفريق التقني: لا يوجد تسجيل ذاتي.",
+  "adminAccessLink": "ولوج المسؤول",
+  "activationTitle": "تفعيل حسابي",
+  "activationDescription": "اختر كلمة مرورك لتفعيل حساب مركزك.",
+  "activationMissing": "رابط التفعيل غير مكتمل. افتح الرابط الوارد في بريدك أو اطلب رابطاً جديداً من المسؤول.",
+  "activationSubmit": "تفعيل الحساب",
+  "activationDone": "تم تفعيل الحساب: يمكنك تسجيل الدخول.",
+  "passwordRules": "8 أحرف على الأقل مع حرف كبير وصغير ورقم ورمز خاص ودون فراغات.",
+  "passwordMismatch": "يجب أن تتطابق كلمتا المرور.",
+  "confirmPassword": "تأكيد كلمة المرور"
 }

@@ -154,6 +154,18 @@ export const authApi = {
     savePendingProfile(data.email, profile);
     return { email: data.email };
   },
+  /** [SCRUM-251] POST /api/auth/activer-compte : le centre choisit son mot de passe avec le lien reçu. */
+  activerCompte: async (token: string, password: string) => {
+    if (useMock) {
+      if (token === "expire")
+        throw new ApiError(
+          400,
+          "Lien d'activation expiré : demandez un nouveau lien à l'administrateur",
+        );
+      return mockResult(() => ({ message: "ok" }));
+    }
+    return http<{ message: string }>("/api/auth/activer-compte", "POST", { token, password });
+  },
   /** [SCRUM-249] POST /api/auth/verify-email : active le compte avec le code a 6 chiffres. */
   verifyEmail: async (email: string, code: string) => {
     if (useMock) {
