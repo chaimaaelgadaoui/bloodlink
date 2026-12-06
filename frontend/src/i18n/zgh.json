@@ -1,6 +1,9 @@
 {
   "brand": "ⵉⴷⴰⵎⵎⴻⵏ",
   "tifinagh": "ⵉⴷⴰⵎⵎⴻⵏ",
+  "verseSource": "Coran (5:32)",
+  "showPassword": "ⵙⵙⴽⵏ ⴰⵡⴰⵍ ⵏ ⵓⵙⵙⴽⵛⵎ",
+  "pauseArtwork": "ⵙⴱⴷⴷ ⴰⵎⵓⵙⵙⵓ",
   "technical": "BloodLink",
   "home": "ⴰⵙⵏⵓⴱⴳ",
   "how": "ⵎⴰⵎⴽ ⵉⵜⵜⵡⴰⵙⴽⴰⵔ",
@@ -229,7 +232,7 @@
   "demoDonor": "ⴽⵛⵎ ⵙ ⵓⵎⴼⴽⴰ ⵏ ⵓⵙⴽⴰⵏ",
   "reserves": "ⴰⴳⵎⴰⵎ ⵏ ⵉⴷⴰⵎⵎⴻⵏ",
   "proSpace": "ⴰⵙⵉⵔⵙ ⴰⵎⵙⵡⵓⵔⵉ",
-  "reservesTitle": "ⴰⴷⴷⴰⴷ ⵏ ⵓⴳⵎⴰⵎ ⵏ ⵉⴷⴰⵎⵎⴻⵏ ⴳ ⵍⵎⵖⵔⵉⴱ",
+  "reservesTitle": "ⴰⴷⴷⴰⴷ ⵏ ⵓⴳⵎⴰⵎ ⵏ ⵉⴷⴰⵎⵎⴻⵏ <accent>ⴳ ⵍⵎⵖⵔⵉⴱ</accent>",
   "reservesIntro": "ⴽⵓ ⴰⵙⵙ, ⵜⵜⴱⴹⴰⵏ ⵉⵎⵎⴰⵙⵏ ⴰⵙⵡⵉⵔ ⵏ ⵓⴳⵎⴰⵎ ⵏⵏⵙⵏ. ⴽⵓ ⴰⴼⴽⴰ ⵉⵙⵡⴰ.",
   "nationalReserves": "ⴰⴳⵎⴰⵎ ⴰⵏⴰⵎⵓⵔ ⵙ ⵓⵔⴰⵡ ⵏ ⵉⴷⴰⵎⵎⴻⵏ",
   "centersCount": "{{count}} ⵏ ⵉⵎⵎⴰⵙⵏ",

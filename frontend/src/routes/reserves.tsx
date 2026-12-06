@@ -1,6 +1,7 @@
-import dropArtwork from "@/assets/idammen-drop.webp";
+import dropArtwork from "@/assets/idammen-orbit-drop.webp";
+import { DonationVerse } from "@/components/donation-verse";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   AlertTriangle,
   CalendarClock,
@@ -52,12 +53,17 @@ function ReservesPage() {
                   ? t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })
                   : t("loading")}
               </span>
-              <h1 className="editorial-title">{t("reservesTitle")}</h1>
+              <h1 className="editorial-title">
+                <Trans i18nKey="reservesTitle" components={{ accent: <span /> }} />
+              </h1>
               <p className="section-description" style={{ maxWidth: 680 }}>
                 {t("reservesIntro")}
               </p>
             </div>
-            <img src={dropArtwork} alt="" width={800} height={800} />
+            <div className="reserves-illustration">
+              <img src={dropArtwork} alt="" width={513} height={740} />
+              <DonationVerse />
+            </div>
           </div>
         </section>
 

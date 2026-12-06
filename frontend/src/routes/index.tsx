@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import dropArtwork from "@/assets/idammen-drop.webp";
+import { HeroArtwork } from "@/components/hero-artwork";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { MapView } from "@/components/map/map-view";
@@ -66,7 +66,7 @@ function Home() {
         <section className="hero public-pattern">
           <div className="container-id hero-grid">
             <div className="hero-visual">
-              <img src={dropArtwork} alt="" width={800} height={800} fetchPriority="high" />
+              <HeroArtwork />
               <div className="hero-note">
                 <HandHeart size={20} aria-hidden />
                 <span>
@@ -84,6 +84,7 @@ function Home() {
               <div className="hero-actions">
                 <Link to="/register" className="btn btn-primary">
                   <HandHeart size={17} aria-hidden /> {t("register")}
+                  <ArrowRight className="cta-arrow" size={15} aria-hidden />
                 </Link>
                 <Link to="/login" className="btn btn-outline">
                   {t("login")}

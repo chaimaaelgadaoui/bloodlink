@@ -1,4 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
@@ -47,6 +49,7 @@ type RegisterValues = {
 function RegisterPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<RegisterValues>({
     // Cast: le formulaire manipule des strings (inputs HTML), le schéma Zod
     // les convertit/valide (nombre, enum). Les deux types diffèrent volontairement.
@@ -180,28 +183,56 @@ function RegisterPage() {
             </div>
             <div className="field form-wide">
               <label htmlFor="password">{t("password")}</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                {...form.register("password")}
-              />
-              {errors.password && (
-                <span className="field-error">{t(errors.password.message ?? "invalid")}</span>
-              )}
+              <div className="password-control">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby="password-hint"
+                  {...form.register("password")}
+                />
+                <button
+                  type="button"
+                  aria-label={t("showPassword")}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+                </button>
+              </div>
+              <small
+                id="password-hint"
+                className={errors.password ? "field-error" : "registration-note"}
+              >
+                {t(errors.password?.message ?? "invalidPassword")}
+              </small>
             </div>
           </div>
           <small className="registration-note">
             {t("consent")} · {t("demoHint")}
           </small>
-          <button type="submit" className="btn btn-primary" disabled={form.formState.isSubmitting}>
-            {t("createAccount")}
-          </button>
+          <div className="registration-actions">
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={form.formState.isSubmitting}
+            >
+              {t("createAccount")}
+              {form.formState.isSubmitting && (
+                <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />
+              )}
+            </button>
+            <Link to="/" className="back-home">
+              <ArrowLeft size={15} aria-hidden />
+              {t("backHome")}
+            </Link>
+          </div>
           <p style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
             {t("hasAccount")}{" "}
-            <a href="/login" style={{ color: "var(--primary)", fontWeight: 700 }}>
+            <Link to="/login" style={{ color: "var(--primary)", fontWeight: 700 }}>
               {t("login")}
-            </a>
+            </Link>
           </p>
         </form>
       </AuthLayout>

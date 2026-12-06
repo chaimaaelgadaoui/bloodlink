@@ -5,11 +5,12 @@ import { Menu, X } from "lucide-react";
 
 import { useSession } from "@/hooks/use-session";
 import { clearSession, roleHome } from "@/api/session";
-import { Brand } from "./logo";
+import { applyLanguage, languages } from "@/i18n";
+import { LogoMark } from "./logo";
 import { LanguageSelect } from "./language-select";
 
 export function SiteHeader() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const session = useSession();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -23,8 +24,13 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="container-id header-inner">
-        <Link to="/" aria-label="Idammen">
-          <Brand />
+        <Link to="/" className="header-brand" aria-label="Idammen BloodLink" dir="ltr">
+          <span>IDAMMEN</span>
+          <span lang="zgh" aria-hidden="true">
+            {t("tifinagh")}
+          </span>
+          <LogoMark />
+          <span className="header-brand-product">BloodLink</span>
         </Link>
         <nav aria-label={t("mainNav")} className="desktop-nav">
           <Link
@@ -61,7 +67,20 @@ export function SiteHeader() {
           )}
         </nav>
         <div className="header-actions">
-          <LanguageSelect />
+          <div className="language-links" role="group" aria-label={t("language")}>
+            {languages.map((language) => (
+              <button
+                key={language}
+                type="button"
+                aria-label={t(language)}
+                aria-pressed={i18n.language === language}
+                title={t(language)}
+                onClick={() => applyLanguage(language)}
+              >
+                {language === "zgh" ? "ⵜⵎⵣ" : language.toUpperCase()}
+              </button>
+            ))}
+          </div>
           {session ? (
             <>
               {/* Cast: the donor/center routes are not in the generated route tree yet. */}

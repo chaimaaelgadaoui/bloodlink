@@ -1,6 +1,9 @@
 {
   "brand": "Idammen",
   "tifinagh": "ⵉⴷⴰⵎⵎⴻⵏ",
+  "verseSource": "Coran (5:32)",
+  "showPassword": "Afficher le mot de passe",
+  "pauseArtwork": "Mettre l’animation en pause",
   "technical": "BloodLink",
   "home": "Accueil",
   "how": "Comment ça marche",
@@ -229,7 +232,7 @@
   "demoDonor": "Entrer comme donneur de démonstration",
   "reserves": "Réserves de sang",
   "proSpace": "Espace professionnel",
-  "reservesTitle": "Réserves de sang au Maroc",
+  "reservesTitle": "Réserves de sang <accent>au Maroc.</accent>",
   "reservesIntro": "Chaque jour, les centres de transfusion partagent le niveau de leurs réserves. Quand un groupe passe en tension, chaque don compte.",
   "nationalReserves": "Réserves nationales par groupe sanguin",
   "centersCount": "{{count}} centres de transfusion",

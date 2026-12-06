@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import dropArtwork from "@/assets/idammen-drop.webp";
+import dropArtwork from "@/assets/idammen-orbit-drop.webp";
+import { DonationVerse } from "./donation-verse";
 
 export function AuthLayout({
   title,
@@ -17,7 +18,7 @@ export function AuthLayout({
 }) {
   const { t } = useTranslation();
   return (
-    <main className="auth-main public-pattern">
+    <main className="auth-main public-pattern" data-stage={stage}>
       <div className="auth-art">
         <nav aria-label={t("mainNav")} className="public-crumbs">
           <Link to="/">{t("home")}</Link>
@@ -35,7 +36,10 @@ export function AuthLayout({
         <p className="editorial-title">{title}</p>
         <p className="auth-description">{description}</p>
         {stage === "verify" && (
-          <img className="auth-illustration" src={dropArtwork} alt="" width={800} height={800} />
+          <div className="auth-illustration">
+            <img src={dropArtwork} alt="" width={513} height={740} />
+            <DonationVerse />
+          </div>
         )}
         {stage && (
           <ol className="auth-steps">

@@ -1,6 +1,9 @@
 {
   "brand": "إدامن",
   "tifinagh": "ⵉⴷⴰⵎⵎⴻⵏ",
+  "verseSource": "القرآن (المائدة: ٣٢)",
+  "showPassword": "إظهار كلمة المرور",
+  "pauseArtwork": "إيقاف الحركة مؤقتًا",
   "technical": "BloodLink",
   "home": "الرئيسية",
   "how": "كيف يعمل",
@@ -229,7 +232,7 @@
   "demoDonor": "الدخول كمتبرع تجريبي",
   "reserves": "مخزون الدم",
   "proSpace": "الفضاء المهني",
-  "reservesTitle": "وضعية مخزون الدم بالمغرب",
+  "reservesTitle": "وضعية مخزون الدم <accent>بالمغرب</accent>",
   "reservesIntro": "كل يوم، تشارك مراكز تحاقن الدم مستوى مخزونها. عندما تنخفض فصيلة ما، كل تبرع مهم.",
   "nationalReserves": "المخزون الوطني حسب الفصيلة",
   "centersCount": "{{count}} مراكز لتحاقن الدم",
