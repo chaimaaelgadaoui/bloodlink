@@ -1,3 +1,4 @@
+import dropArtwork from "@/assets/idammen-drop.webp";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,7 +15,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { MapView } from "@/components/map/map-view";
 import { PageError, PageLoading } from "@/components/app-shell";
-import { ReserveDrop } from "@/components/reserves/reserve-drop";
+import { ReserveCard } from "@/components/reserves/reserve-card";
 import { useReserves } from "@/hooks/use-reserves";
 import { formatDateTime, ltr } from "@/lib/format";
 import { nationalReserves, worstLevel } from "@/lib/reserves";
@@ -36,21 +37,27 @@ function ReservesPage() {
   return (
     <>
       <SiteHeader />
-      <main>
-        <section className="page-band">
-          <div className="container-id">
-            <span className="eyebrow">
-              <CalendarClock size={14} aria-hidden />
-              {loadedAt
-                ? t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })
-                : t("loading")}
-            </span>
-            <h1 className="section-title" style={{ fontSize: 36 }}>
-              {t("reservesTitle")}
-            </h1>
-            <p className="section-description" style={{ maxWidth: 680 }}>
-              {t("reservesIntro")}
-            </p>
+      <main className="public-main reserves-main">
+        <section className="page-band public-pattern">
+          <div className="container-id reserves-hero">
+            <div>
+              <nav aria-label={t("mainNav")} className="public-crumbs">
+                <Link to="/">{t("home")}</Link>
+                <span aria-hidden>/</span>
+                <span aria-current="page">{t("reserves")}</span>
+              </nav>
+              <span className="eyebrow">
+                <CalendarClock size={14} aria-hidden />
+                {loadedAt
+                  ? t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })
+                  : t("loading")}
+              </span>
+              <h1 className="editorial-title">{t("reservesTitle")}</h1>
+              <p className="section-description" style={{ maxWidth: 680 }}>
+                {t("reservesIntro")}
+              </p>
+            </div>
+            <img src={dropArtwork} alt="" width={800} height={800} />
           </div>
         </section>
 
@@ -69,7 +76,7 @@ function ReservesPage() {
                 </div>
                 <div className="drop-grid">
                   {national.map((r) => (
-                    <ReserveDrop key={r.groupeSanguin} reserve={r} />
+                    <ReserveCard key={r.groupeSanguin} reserve={r} />
                   ))}
                 </div>
               </section>

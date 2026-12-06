@@ -1,27 +1,55 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LogoMark } from "./logo";
+import dropArtwork from "@/assets/idammen-drop.webp";
 
 export function AuthLayout({
   title,
   description,
+  stage,
   children,
 }: {
   title: string;
   description: string;
+  stage?: "register" | "verify";
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="auth-main">
+    <main className="auth-main public-pattern">
       <div className="auth-art">
-        <LogoMark className="brand-mark" />
-        <span className="tifinagh-title">{t("tifinagh")}</span>
-        <h2>{title}</h2>
-        <p>{description}</p>
+        <nav aria-label={t("mainNav")} className="public-crumbs">
+          <Link to="/">{t("home")}</Link>
+          {stage && (
+            <>
+              <span aria-hidden>/</span>
+              {stage === "verify" ? (
+                <Link to="/register">{t("register")}</Link>
+              ) : (
+                <span aria-current="page">{t("register")}</span>
+              )}
+            </>
+          )}
+        </nav>
+        <p className="editorial-title">{title}</p>
+        <p className="auth-description">{description}</p>
+        {stage === "verify" && (
+          <img className="auth-illustration" src={dropArtwork} alt="" width={800} height={800} />
+        )}
+        {stage && (
+          <ol className="auth-steps">
+            <li
+              aria-current={stage === "register" ? "step" : undefined}
+              data-complete={stage === "verify"}
+            >
+              {t("register")}
+            </li>
+            <li aria-current={stage === "verify" ? "step" : undefined}>{t("otpCode")}</li>
+          </ol>
+        )}
       </div>
       <div className="auth-panel">{children}</div>
-    </div>
+    </main>
   );
 }

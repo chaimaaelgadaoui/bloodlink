@@ -27,18 +27,38 @@ export function SiteHeader() {
           <Brand />
         </Link>
         <nav aria-label={t("mainNav")} className="desktop-nav">
-          <Link to="/" hash="how" className="nav-link" activeProps={{}}>
+          <Link
+            to="/"
+            hash="how"
+            className="nav-link"
+            activeOptions={{ exact: true, includeHash: true }}
+          >
             {t("how")}
           </Link>
           <Link to="/reserves" className="nav-link" activeProps={{ "data-status": "active" }}>
             {t("reserves")}
           </Link>
-          <Link to="/" hash="centers" className="nav-link" activeProps={{}}>
+          <Link
+            to="/"
+            hash="centers"
+            className="nav-link"
+            activeOptions={{ exact: true, includeHash: true }}
+          >
             {t("centers")}
           </Link>
-          <Link to="/" hash="compat" className="nav-link" activeProps={{}}>
+          <Link
+            to="/"
+            hash="compat"
+            className="nav-link"
+            activeOptions={{ exact: true, includeHash: true }}
+          >
             {t("compatibility")}
           </Link>
+          {!session && (
+            <Link to="/login" search={{ espace: "centre" }} className="nav-link">
+              {t("proSpace")}
+            </Link>
+          )}
         </nav>
         <div className="header-actions">
           <LanguageSelect />
@@ -58,10 +78,7 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Link to="/login" search={{ espace: "centre" }} className="nav-link">
-                {t("proSpace")}
-              </Link>
-              <Link to="/login" className="nav-link">
+              <Link to="/login" className="btn btn-outline btn-sm">
                 {t("login")}
               </Link>
               <Link to="/register" className="btn btn-primary btn-sm">
@@ -90,6 +107,12 @@ export function SiteHeader() {
           </Link>
           <Link to="/reserves" onClick={() => setOpen(false)}>
             {t("reserves")}
+          </Link>
+          <Link to="/" hash="centers" onClick={() => setOpen(false)}>
+            {t("centers")}
+          </Link>
+          <Link to="/" hash="compat" onClick={() => setOpen(false)}>
+            {t("compatibility")}
           </Link>
           {session ? (
             <>

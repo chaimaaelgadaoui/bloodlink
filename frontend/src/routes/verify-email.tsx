@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { MailCheck } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -9,6 +9,7 @@ import { useMock } from "@/api/client";
 import { errorMessage } from "@/lib/errors";
 import { AuthLayout } from "@/components/auth-layout";
 import { SiteHeader } from "@/components/site-header";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 
 /**
  * [SCRUM-249] Activation du compte apres l'inscription : code a 6 chiffres recu par e-mail (SCRUM-60).
@@ -28,6 +29,7 @@ function VerifyEmailPage() {
   const [pending] = useState(readPendingRegistration);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
   // Arrive depuis la connexion : l'ancien code a sans doute expire, renvoi possible tout de suite.
   const [wait, setWait] = useState(pending?.depuisConnexion ? 0 : RESEND_DELAY);
 
@@ -48,9 +50,10 @@ function VerifyEmailPage() {
   const verify = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!/^\d{6}$/.test(code)) {
-      toast.error(t("otpInvalid"));
+      setFeedback(t("otpInvalid"));
       return;
     }
+    setFeedback("");
     setBusy(true);
     try {
       await authApi.verifyEmail(pending.email, code);
@@ -59,7 +62,7 @@ function VerifyEmailPage() {
       toast.success(t("emailVerified", "Compte activ\u00e9 ! Connectez-vous pour continuer."));
       void navigate({ to: "/login" as "/", replace: true });
     } catch (e) {
-      toast.error(errorMessage(e, t));
+      setFeedback(errorMessage(e, t));
       setCode("");
     } finally {
       setBusy(false);
@@ -80,36 +83,59 @@ function VerifyEmailPage() {
     <>
       <SiteHeader />
       <AuthLayout
+        stage="verify"
         title={t("verifyEmailTitle", "Activez votre compte")}
-        description={t("verifyEmailDescription", "Confirmez votre adresse e-mail pour terminer l'inscription.")}
+        description={t(
+          "verifyEmailDescription",
+          "Confirmez votre adresse e-mail pour terminer l'inscription.",
+        )}
       >
-        <MailCheck size={36} aria-hidden style={{ color: "var(--primary)" }} />
         <h1 style={{ fontSize: 24, fontWeight: 800, margin: "12px 0 4px" }}>
           {t("verifyEmailTitle", "Activez votre compte")}
         </h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--muted-foreground)" }}>
-          {t("verifyEmailSentTo", "Un code d'activation \u00e0 6 chiffres a \u00e9t\u00e9 envoy\u00e9 \u00e0")}{" "}
+          {t(
+            "verifyEmailSentTo",
+            "Un code d'activation \u00e0 6 chiffres a \u00e9t\u00e9 envoy\u00e9 \u00e0",
+          )}{" "}
           <strong dir="ltr">{pending.email}</strong>
         </p>
 
         <form onSubmit={verify} noValidate style={{ display: "grid", gap: 16, marginTop: 20 }}>
-          <div className="field">
-            <label htmlFor="code-activation">{t("otpCode")}</label>
-            <input
+          <div className="activation-code" dir="ltr">
+            <label className="sr-only" htmlFor="code-activation">
+              {t("otpCode")}
+            </label>
+            <InputOTP
               id="code-activation"
               inputMode="numeric"
               autoComplete="one-time-code"
+              pattern="[0-9]*"
               maxLength={6}
-              dir="ltr"
-              placeholder="000000"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              style={{ fontSize: 24, letterSpacing: 8, textAlign: "center" }}
+              aria-invalid={Boolean(feedback)}
+              aria-describedby={feedback ? "activation-feedback" : undefined}
+              onChange={(value) => {
+                setCode(value);
+                setFeedback("");
+              }}
               autoFocus
-            />
+            >
+              <InputOTPGroup className="activation-slots">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <InputOTPSlot key={index} index={index} />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
           </div>
+          {feedback && (
+            <p id="activation-feedback" className="activation-feedback" role="alert">
+              {feedback}
+            </p>
+          )}
           <button type="submit" className="btn btn-primary" style={{ height: 46 }} disabled={busy}>
             {t("verifyEmailSubmit", "Activer mon compte")}
+            {busy && <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />}
           </button>
         </form>
 

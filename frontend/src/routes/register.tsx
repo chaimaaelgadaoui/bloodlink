@@ -73,14 +73,22 @@ function RegisterPage() {
       void navigate({ to: "/verify-email" as "/" });
     } catch (e) {
       // [SCRUM-246] E-mail deja pris (409) : message clair et traduit, au lieu du texte brut du backend
-      toast.error(e instanceof ApiError && e.status === 409 ? t("emailTaken") : errorMessage(e, t));
+      if (e instanceof ApiError && e.status === 409) {
+        form.setError("email", { message: "emailTaken" }, { shouldFocus: true });
+      } else {
+        toast.error(errorMessage(e, t));
+      }
     }
   });
 
   return (
     <>
       <SiteHeader />
-      <AuthLayout title={t("registerTitle")} description={t("registerDescription")}>
+      <AuthLayout
+        stage="register"
+        title={t("registerTitle")}
+        description={t("registerDescription")}
+      >
         <h1 style={{ fontSize: 24, fontWeight: 800 }}>{t("register")}</h1>
         <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 6 }}>
           {t("registerDescription")}
@@ -96,9 +104,18 @@ function RegisterPage() {
             </div>
             <div className="field">
               <label htmlFor="email">{t("email")}</label>
-              <input id="email" type="email" autoComplete="email" {...form.register("email")} />
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "register-email-error" : undefined}
+                {...form.register("email")}
+              />
               {errors.email && (
-                <span className="field-error">{t(errors.email.message ?? "invalid")}</span>
+                <span id="register-email-error" className="field-error" role="alert">
+                  {t(errors.email.message ?? "invalid")}
+                </span>
               )}
             </div>
             <div className="field">
@@ -115,15 +132,10 @@ function RegisterPage() {
               )}
             </div>
             <div className="field">
-              <label htmlFor="password">{t("password")}</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                {...form.register("password")}
-              />
-              {errors.password && (
-                <span className="field-error">{t(errors.password.message ?? "invalid")}</span>
+              <label htmlFor="dateNaissance">{t("birthDate")}</label>
+              <input id="dateNaissance" type="date" {...form.register("dateNaissance")} />
+              {errors.dateNaissance && (
+                <span className="field-error">{t(errors.dateNaissance.message ?? "invalid")}</span>
               )}
             </div>
             <div className="field">
@@ -138,13 +150,6 @@ function RegisterPage() {
               </select>
               {errors.groupeSanguin && (
                 <span className="field-error">{t(errors.groupeSanguin.message ?? "invalid")}</span>
-              )}
-            </div>
-            <div className="field">
-              <label htmlFor="dateNaissance">{t("birthDate")}</label>
-              <input id="dateNaissance" type="date" {...form.register("dateNaissance")} />
-              {errors.dateNaissance && (
-                <span className="field-error">{t(errors.dateNaissance.message ?? "invalid")}</span>
               )}
             </div>
             <div className="field">
@@ -173,25 +178,25 @@ function RegisterPage() {
                 ))}
               </select>
             </div>
+            <div className="field form-wide">
+              <label htmlFor="password">{t("password")}</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                {...form.register("password")}
+              />
+              {errors.password && (
+                <span className="field-error">{t(errors.password.message ?? "invalid")}</span>
+              )}
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={form.formState.isSubmitting}
-            style={{
-              background: "var(--primary)",
-              color: "var(--primary-foreground)",
-              border: 0,
-              borderRadius: 6,
-              padding: "12px 18px",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            {t("createAccount")}
-          </button>
-          <small style={{ color: "var(--muted-foreground)", fontSize: 11 }}>
+          <small className="registration-note">
             {t("consent")} · {t("demoHint")}
           </small>
+          <button type="submit" className="btn btn-primary" disabled={form.formState.isSubmitting}>
+            {t("createAccount")}
+          </button>
           <p style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
             {t("hasAccount")}{" "}
             <a href="/login" style={{ color: "var(--primary)", fontWeight: 700 }}>
