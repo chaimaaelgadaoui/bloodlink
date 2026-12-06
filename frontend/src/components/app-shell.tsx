@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { HeroArtwork } from "./hero-artwork";
 import { SiteHeader } from "./site-header";
 
 type Space = "center" | "donor";
@@ -47,39 +48,51 @@ export function AppShell({
   title,
   intro,
   actions,
+  featured = false,
   children,
 }: {
   space: Space;
   title: ReactNode;
   intro?: ReactNode;
   actions?: ReactNode;
+  featured?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <>
       <SiteHeader />
-      <div className="workspace public-pattern">
-        <aside className="sidebar">
-          <p className="sidebar-title">{space === "center" ? t("centerSpace") : t("donorSpace")}</p>
-          <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>
-            {navItems[space].map(({ to, key, icon: Icon }) => (
-              // Cast: route paths are checked by the generated route tree at build time.
-              <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>
-                <Icon size={18} aria-hidden />
-                <span>{t(key)}</span>
-              </Link>
-            ))}
-          </nav>
-        </aside>
-        <main className="workspace-main">
-          <div className="page-head">
-            <div>
+      <div className="workspace public-pattern" data-space={space}>
+        <div className="portal-navigation">
+          <div className="portal-navigation-inner container-id">
+            <p className="portal-space-label">
+              {space === "center" ? t("centerSpace") : t("donorSpace")}
+            </p>
+            <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>
+              {navItems[space].map(({ to, key, icon: Icon }) => (
+                // Cast: route paths are checked by the generated route tree at build time.
+                <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>
+                  <Icon size={18} aria-hidden />
+                  <span>{t(key)}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </div>
+        <main className="workspace-main container-id">
+          <header className={featured ? "page-head portal-feature" : "page-head"}>
+            <div className="portal-title">
               <h1 className="page-title">{title}</h1>
               {intro && <p className="page-intro">{intro}</p>}
+              {featured && actions && <div className="page-actions">{actions}</div>}
             </div>
-            {actions && <div className="page-actions">{actions}</div>}
-          </div>
+            {featured && (
+              <div className="portal-art">
+                <HeroArtwork compact />
+              </div>
+            )}
+            {!featured && actions && <div className="page-actions">{actions}</div>}
+          </header>
           <div className="stack">{children}</div>
         </main>
       </div>

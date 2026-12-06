@@ -49,13 +49,6 @@ function toValues(d: Donneur): ProfileValues {
   };
 }
 
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-};
-
 function DonorProfilePage() {
   const { t } = useTranslation();
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
@@ -107,6 +100,7 @@ function DonorProfilePage() {
   return (
     <AppShell
       space="donor"
+      featured
       title={donor ? t("helloDonor", { name: donor.nom.split(" ")[0] }) : t("profile")}
       intro={t("donorIntro")}
     >
@@ -127,7 +121,7 @@ function DonorProfilePage() {
           )}
 
           {/* Formulaire de profil */}
-          <section style={card}>
+          <section className="surface">
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>
               {t("personalInfo", "Mes informations")}
             </h2>
@@ -228,7 +222,7 @@ function DonorProfilePage() {
           </section>
 
           {/* Historique des dons */}
-          <section style={card}>
+          <section className="surface">
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>
               {t("donationHistory", "Historique de mes dons")}
             </h2>

@@ -43,7 +43,11 @@ function CenterDashboardPage() {
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const [c, s, r] = await Promise.all([centerApi.me().catch(() => null), centerApi.stock().catch(() => []), requestApi.list()]);
+      const [c, s, r] = await Promise.all([
+        centerApi.me().catch(() => null),
+        centerApi.stock().catch(() => []),
+        requestApi.list(),
+      ]);
       const active = r.filter((d) => !isRequestExpired(d));
       // Donors who confirmed and still have to be validated at the center.
       const responses = await Promise.all(
@@ -79,6 +83,7 @@ function CenterDashboardPage() {
   return (
     <AppShell
       space="center"
+      featured
       title={center?.nom ?? t("dashboard")}
       intro={center ? `${center.adresse} · ${t("centerIntro")}` : t("centerIntro")}
       actions={
@@ -92,7 +97,7 @@ function CenterDashboardPage() {
 
       {state === "ready" && (
         <>
-          <div className="kpi-grid">
+          <div className="kpi-grid portal-kpis">
             <Kpi icon={<Droplets size={20} />} tone="info" value={total} label={t("totalBags")} />
             <Kpi
               icon={<AlertTriangle size={20} />}
@@ -115,7 +120,8 @@ function CenterDashboardPage() {
           </div>
 
           {below.some((s) => stockLevel(s) === "critical") && (
-            <div className="alert-banner" role="status">
+            <div className="alert-banner portal-critical" role="status">
+              <AlertTriangle size={17} aria-hidden />
               <strong>{t("criticalAlert")}</strong>{" "}
               <bdi dir="ltr">
                 {below
@@ -126,7 +132,7 @@ function CenterDashboardPage() {
             </div>
           )}
 
-          <div className="dash-grid">
+          <div className="dash-grid portal-overview">
             <section className="surface">
               <div className="surface-head">
                 <h2 className="surface-title">{t("stockLevels")}</h2>

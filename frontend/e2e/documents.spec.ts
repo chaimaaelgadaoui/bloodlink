@@ -11,7 +11,10 @@ const PNG = Buffer.from(
 test("le donneur ajoute, voit et télécharge ses documents", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Entrer comme donneur de démonstration" }).click();
-  await page.locator("aside.sidebar").getByRole("link", { name: "Mes documents" }).click();
+  await page
+    .getByRole("navigation", { name: "Espace donneur" })
+    .getByRole("link", { name: "Mes documents" })
+    .click();
   await expect(page.getByRole("heading", { name: "Mes documents", level: 1 })).toBeVisible();
   await expect(page.getByText("Aucun document pour l'instant.")).toBeVisible();
 
