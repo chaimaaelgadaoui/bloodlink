@@ -1409,32 +1409,6 @@ button.nav-link {
   color: var(--muted-foreground);
   line-height: 1.6;
 }
-.donor-figures {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-.donor-figures > div {
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--muted);
-}
-.donor-figures svg {
-  color: var(--primary);
-}
-.donor-figures dt {
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
-.donor-figures dd {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-}
 @media (max-width: 1000px) {
   .donor-top {
     grid-template-columns: 1fr;
@@ -3014,11 +2988,6 @@ button.nav-link {
 .public-main .data-table th {
   background: #f5ece8;
 }
-.workspace .donor-card {
-  background:
-    linear-gradient(135deg, #941b37e8, #73121ff2),
-    url("./assets/white-zellige.webp") center / cover;
-}
 .workspace :is(.surface, .request-card, .stock-card) {
   border-color: #e7ddd6;
 }
@@ -3105,73 +3074,59 @@ button.nav-link {
   border-color: #eacdcc;
   font-weight: 700;
 }
-.workspace .portal-feature {
-  position: relative;
+.portal-feature {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(160px, 218px);
-  gap: 16px 34px;
-  min-height: 236px;
-  padding: clamp(23px, 3vw, 36px);
-  border: 1px solid #ead9d3;
-  border-radius: 24px;
-  background:
-    radial-gradient(ellipse at 86% 72%, #f8e8e3, transparent 50%),
-    linear-gradient(125deg, #fffdfa, #fbf8f2);
-  box-shadow: var(--depth-highlight), var(--depth-surface);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(24px, 4vw, 58px);
+  margin-block-end: clamp(30px, 5vw, 64px);
+  padding-block-end: clamp(28px, 5vw, 55px);
+  border-bottom: 1px solid var(--line);
 }
-.workspace .portal-feature .page-title {
-  font-size: clamp(2.15rem, 4.25vw, 3.75rem);
-  line-height: 1.02;
-  margin-block: 0 13px;
-  text-wrap: balance;
+.portal-feature .hero-copy {
+  padding: 0;
 }
-.workspace[data-space="center"] .portal-feature .page-title {
-  font-size: clamp(1.9rem, 3.5vw, 3.1rem);
+.portal-feature .editorial-title {
   text-wrap: pretty;
 }
-.portal-feature .page-intro {
-  max-width: 60ch;
-}
-.portal-feature .page-actions {
-  margin-block-start: 20px;
-}
 .portal-art {
-  width: 100%;
-  max-width: 218px;
+  width: min(100%, 420px);
   justify-self: center;
 }
-.portal-art .account-artwork {
-  width: 100%;
-  view-transition-name: none;
+.portal-kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.portal-art .motion-toggle {
-  inset-inline-end: -8px;
+.workspace[data-space="center"] .portal-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.portal-kpis .kpi {
+.portal-kpis .stat-item {
+  position: relative;
+  box-shadow: var(--depth-highlight), var(--depth-surface);
+  background: linear-gradient(154deg, #fff 64%, #fcf8f3);
+}
+.portal-kpis .stat-item > div {
   display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "value icon";
-  align-items: start;
-  min-height: 106px;
-  padding: 18px;
-  border-radius: 15px;
+  gap: 5px;
+  padding-inline-end: 32px;
 }
-.portal-kpis .kpi > div:last-child {
-  grid-area: value;
+.portal-kpis dd {
+  grid-row: 1;
+  margin: 0;
+  font-size: clamp(1rem, 2vw, 1.65rem);
+  font-weight: 800;
 }
 .portal-kpis .kpi-icon {
-  grid-area: icon;
-  border-radius: 50%;
-}
-.portal-kpis .kpi strong {
-  font-family: var(--editorial-font);
-  font-size: clamp(1.85rem, 3vw, 2.65rem);
-  font-weight: 600;
+  position: absolute;
+  inset-inline-end: 9px;
+  inset-block-start: 9px;
+  width: 30px;
+  height: 30px;
   color: var(--wine);
+  background: #f8eeea;
 }
-.portal-kpis .kpi span {
-  font-size: 12px;
+.portal-kpis .kpi-icon svg {
+  width: 16px;
+  height: 16px;
 }
 .workspace .portal-critical {
   display: flex;
@@ -3192,15 +3147,29 @@ button.nav-link {
   border-radius: 999px;
 }
 .workspace .donor-card {
-  min-height: 305px;
-  box-shadow:
-    inset 0 1px 0 #ffe0dd66,
-    0 22px 44px -20px #65132688;
+  min-height: 265px;
+  color: var(--wine);
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(123deg, #fff 42%, #fff8f3df),
+    url("./assets/white-zellige.webp") center / cover;
+  box-shadow: var(--depth-highlight), var(--depth-surface);
+}
+.workspace .donor-card-logo {
+  color: var(--wine);
 }
 .workspace .donor-card-group {
-  box-shadow:
-    inset 0 1px 0 #fff4,
-    0 7px 18px #4005122b;
+  color: var(--wine);
+  background: #f9eeea;
+  border: 1px solid var(--line);
+}
+.workspace .donor-card-qr {
+  border: 1px solid var(--line);
+}
+.workspace .eligibility-text h2 {
+  font-family: var(--editorial-font);
+  font-weight: 600;
+  color: var(--wine);
 }
 @media (prefers-reduced-motion: no-preference) {
   .portal-overview .level-fill {
@@ -3224,24 +3193,17 @@ button.nav-link {
     padding: 6px 8px;
     font-size: 11px;
   }
-  .workspace .portal-feature {
-    grid-template-columns: minmax(0, 1fr) minmax(74px, 27%);
-    gap: 8px;
-    padding: 17px;
-    min-height: 0;
+  .portal-feature {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
   }
-  .workspace .portal-feature .page-title,
-  .workspace[data-space="center"] .portal-feature .page-title {
-    font-size: clamp(1.5rem, 5.3vw, 2.15rem);
-    overflow-wrap: anywhere;
-    text-wrap: wrap;
+  .portal-feature .hero-copy {
+    grid-row: 1;
   }
-  .portal-art .motion-toggle {
-    width: 27px;
-    height: 27px;
-    bottom: -12px;
+  .portal-feature .editorial-title {
+    font-size: clamp(1.9rem, 7vw, 2.6rem);
   }
-  .portal-kpis .kpi {
-    padding: 11px;
+  .portal-art {
+    width: min(100%, 270px);
   }
 }

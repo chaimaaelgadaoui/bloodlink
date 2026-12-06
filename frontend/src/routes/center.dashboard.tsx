@@ -86,18 +86,9 @@ function CenterDashboardPage() {
       featured
       title={center?.nom ?? t("dashboard")}
       intro={center ? `${center.adresse} · ${t("centerIntro")}` : t("centerIntro")}
-      actions={
-        <Link to="/center/requests" className="btn btn-primary">
-          <Plus size={16} aria-hidden /> {t("newRequest")}
-        </Link>
-      }
-    >
-      {state === "loading" && <PageLoading />}
-      {state === "error" && <PageError message={error} onRetry={() => void load()} />}
-
-      {state === "ready" && (
-        <>
-          <div className="kpi-grid portal-kpis">
+      summary={
+        state === "ready" && (
+          <div className="stat-grid portal-kpis">
             <Kpi icon={<Droplets size={20} />} tone="info" value={total} label={t("totalBags")} />
             <Kpi
               icon={<AlertTriangle size={20} />}
@@ -118,7 +109,19 @@ function CenterDashboardPage() {
               label={t("toValidate")}
             />
           </div>
+        )
+      }
+      actions={
+        <Link to="/center/requests" className="btn btn-primary">
+          <Plus size={16} aria-hidden /> {t("newRequest")}
+        </Link>
+      }
+    >
+      {state === "loading" && <PageLoading />}
+      {state === "error" && <PageError message={error} onRetry={() => void load()} />}
 
+      {state === "ready" && (
+        <>
           {below.some((s) => stockLevel(s) === "critical") && (
             <div className="alert-banner portal-critical" role="status">
               <AlertTriangle size={17} aria-hidden />
@@ -281,13 +284,13 @@ function Kpi({
   label: string;
 }) {
   return (
-    <div className="kpi">
+    <div className="stat-item">
       <div className={`kpi-icon ${tone}`} aria-hidden>
         {icon}
       </div>
       <div>
-        <strong>{value}</strong>
-        <span>{label}</span>
+        <strong className="stat-number">{value}</strong>
+        <span className="stat-label">{label}</span>
       </div>
     </div>
   );

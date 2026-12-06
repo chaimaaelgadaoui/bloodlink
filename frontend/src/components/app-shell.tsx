@@ -42,13 +42,14 @@ const navItems: Record<Space, NavItem[]> = {
   ],
 };
 
-/** Page frame shared by the center portal and the donor space: header, sidebar, page title. */
+/** Page frame shared by the center portal and the donor space: header, navigation, page title. */
 export function AppShell({
   space,
   title,
   intro,
   actions,
   featured = false,
+  summary,
   children,
 }: {
   space: Space;
@@ -56,6 +57,7 @@ export function AppShell({
   intro?: ReactNode;
   actions?: ReactNode;
   featured?: boolean;
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -80,17 +82,18 @@ export function AppShell({
           </div>
         </div>
         <main className="workspace-main container-id">
-          <header className={featured ? "page-head portal-feature" : "page-head"}>
-            <div className="portal-title">
-              <h1 className="page-title">{title}</h1>
-              {intro && <p className="page-intro">{intro}</p>}
-              {featured && actions && <div className="page-actions">{actions}</div>}
-            </div>
+          <header className={featured ? "portal-feature" : "page-head"}>
             {featured && (
               <div className="portal-art">
-                <HeroArtwork compact />
+                <HeroArtwork />
               </div>
             )}
+            <div className={featured ? "portal-title hero-copy" : "portal-title"}>
+              <h1 className={featured ? "editorial-title" : "page-title"}>{title}</h1>
+              {intro && <p className={featured ? "hero-description" : "page-intro"}>{intro}</p>}
+              {featured && actions && <div className="hero-actions">{actions}</div>}
+              {summary}
+            </div>
             {!featured && actions && <div className="page-actions">{actions}</div>}
           </header>
           <div className="stack">{children}</div>

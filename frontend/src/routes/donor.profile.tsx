@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/format";
 import { RoleGuard } from "@/components/role-guard";
 import { AppShell, PageError, PageLoading } from "@/components/app-shell";
 import { DonorCard } from "@/components/donor/donor-card";
-import { EligibilityPanel } from "@/components/donor/eligibility-panel";
+import { DonorFigures, EligibilityPanel } from "@/components/donor/eligibility-panel";
 import { NearbyCenters } from "@/components/donor/nearby-centers";
 
 export const Route = createFileRoute("/donor/profile")({
@@ -103,6 +103,11 @@ function DonorProfilePage() {
       featured
       title={donor ? t("helloDonor", { name: donor.nom.split(" ")[0] }) : t("profile")}
       intro={t("donorIntro")}
+      summary={
+        state === "ready" &&
+        donor &&
+        eligibility && <DonorFigures donor={donor} donations={donations} />
+      }
     >
       {state === "loading" && <PageLoading />}
 
@@ -114,7 +119,7 @@ function DonorProfilePage() {
             <>
               <div className="donor-top">
                 <DonorCard donor={donor} />
-                <EligibilityPanel donor={donor} eligibility={eligibility} donations={donations} />
+                <EligibilityPanel donor={donor} eligibility={eligibility} />
               </div>
               <NearbyCenters donor={donor} />
             </>
