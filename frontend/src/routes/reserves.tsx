@@ -38,7 +38,7 @@ function ReservesPage() {
   return (
     <div className="reserves-frame">
       <SiteHeader />
-      <main className="public-main reserves-main">
+      <main className="public-main reserves-main public-pattern">
         <section className="page-band">
           <div className="container-id reserves-hero">
             <div>

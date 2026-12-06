@@ -49,10 +49,16 @@
 }
 :root {
   --site-header-height: 48px;
-  --background: oklch(0.982 0.008 30);
-  --foreground: oklch(0.25 0.024 26);
-  --primary: oklch(0.545 0.181 30);
-  --primary-dark: oklch(0.43 0.145 29);
+  --paper: #f9f8f4;
+  --ink: #231a19;
+  --wine: #73121f;
+  --line: #e5d8d4;
+  --editorial-font: "Playfair Display", "Amiri", "Noto Sans Tifinagh", Georgia, serif;
+  --paper-gradient: linear-gradient(132deg, #fff 3%, #fafaf6 51%, #f5f4ee 100%);
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --primary: #bd172b;
+  --primary-dark: #851526;
   --primary-foreground: oklch(1 0 0);
   --primary-soft: oklch(0.953 0.025 30);
   --secondary: oklch(0.947 0.012 32);
@@ -61,7 +67,7 @@
   --muted-foreground: oklch(0.51 0.018 30);
   --accent: oklch(0.94 0.025 32);
   --accent-foreground: var(--primary);
-  --border: oklch(0.9 0.018 30);
+  --border: var(--line);
   --card: oklch(1 0 0);
   --ochre: oklch(0.746 0.132 80);
   --success: oklch(0.528 0.094 158);
@@ -325,19 +331,19 @@ select:focus-visible {
   direction: ltr;
 }
 .footer {
-  background: var(--indigo);
-  color: var(--primary-foreground);
-  padding-block: 42px 20px;
-}
-.footer .brand {
-  color: var(--primary-foreground);
+  background: var(--paper-gradient);
+  color: var(--wine);
+  border-block-start: 1px solid var(--line);
+  padding-block: 28px 18px;
 }
 .footer .brand-mark {
-  color: var(--primary-foreground);
+  width: 28px;
+  height: 32px;
 }
-.footer .brand-sub {
-  color: var(--primary-foreground);
-  opacity: 0.6;
+.footer .brand-name {
+  color: var(--wine);
+  font-family: var(--editorial-font);
+  font-weight: 600;
 }
 .footer-links {
   display: flex;
@@ -347,19 +353,23 @@ select:focus-visible {
   align-items: center;
 }
 .footer .language-select {
-  color: var(--primary-foreground);
+  color: var(--wine);
+}
+.footer button.language-select:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .footer option {
   color: var(--foreground);
 }
 .footer-bottom {
-  border-top: 1px solid color-mix(in oklab, var(--primary-foreground) 20%, transparent);
-  padding-top: 20px;
-  margin-top: 30px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 20px;
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  opacity: 0.6;
+  color: var(--muted-foreground);
   gap: 20px;
 }
 .mobile-nav {
@@ -1568,11 +1578,6 @@ button.nav-link {
 /* Public pages */
 .public-main,
 .auth-main {
-  --paper: #f9f8f4;
-  --ink: #231a19;
-  --wine: #73121f;
-  --line: #e5d8d4;
-  --editorial-font: "Playfair Display", "Amiri", "Noto Sans Tifinagh", Georgia, serif;
   background-color: var(--paper);
   color: var(--ink);
 }
@@ -1602,21 +1607,11 @@ button.nav-link {
 .site-header .nav-link[data-status="active"] {
   box-shadow: 0 1px var(--primary);
 }
-.site-header .btn-primary,
-.public-main .btn-primary,
-.auth-main .btn-primary {
-  background: #bd172b;
-}
-.site-header .btn-primary:hover:not(:disabled),
-.public-main .btn-primary:hover:not(:disabled),
-.auth-main .btn-primary:hover:not(:disabled) {
-  background: #851526;
-}
 .public-pattern {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  background: linear-gradient(132deg, #fff 3%, #fafaf6 51%, #f5f4ee 100%);
+  background: var(--paper-gradient);
 }
 .public-pattern::before,
 .public-pattern::after {
@@ -3047,12 +3042,10 @@ button.nav-link {
 }
 
 .workspace {
-  background:
-    radial-gradient(ellipse at 98% 0%, #f0e2dc, transparent 44%),
-    radial-gradient(ellipse at 18% 100%, #f0e8df, transparent 45%), #faf8f5;
+  background: var(--paper-gradient);
 }
 .workspace .sidebar {
-  background: #fffcf8d9;
+  background: #fffdf9d9;
   box-shadow: 7px 0 24px -21px #40212455;
 }
 .sidebar a {
@@ -3068,12 +3061,38 @@ button.nav-link {
     0 4px 10px -6px #7427394d;
 }
 .workspace .page-title {
-  font-family: "Playfair Display", "Amiri", "Noto Sans Tifinagh", Georgia, serif;
+  font-family: var(--editorial-font);
+  font-weight: 600;
+  color: var(--wine);
+  font-size: clamp(1.8rem, 3.05vw, 2.65rem);
+  line-height: 1.11;
+  text-wrap: pretty;
+}
+.workspace .sidebar-title {
+  color: var(--wine);
+}
+.workspace .page-head > div:first-child {
+  flex: 1 1 min(100%, 28rem);
+  min-width: 0;
+}
+.workspace .page-head {
+  margin-block-end: 24px;
+}
+.workspace .page-head .page-intro {
+  margin-block-end: 0;
+}
+.workspace .surface-title,
+.workspace .stack > :is(section, article) h2 {
+  font-family: var(--editorial-font);
   font-weight: 600;
 }
-.public-main .section-alternate {
-  background-color: #f8f5f0;
+.workspace .btn-primary {
+  border-radius: 999px;
 }
+.workspace .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 5px 14px #b8143528;
+}
+
 :where(.public-main, .workspace)
   :is(.surface, .kpi, .metric, .request-card, .stock-card, .center-card),
 .public-main :is(.reserve-card, .stat-item, .pro-band, .cta-band, .data-table) {
@@ -3084,8 +3103,17 @@ button.nav-link {
     transform 280ms var(--depth-ease);
 }
 .public-main :is(.reserve-card, .stat-item),
-.workspace :is(.metric, .kpi) {
-  background: linear-gradient(154deg, #fff 50%, #fcf6f1);
+.workspace :is(.metric, .kpi, .surface) {
+  background: linear-gradient(154deg, #fff 64%, #fcf8f3);
+}
+.workspace .data-table th,
+.public-main .data-table th {
+  background: #f5ece8;
+}
+.workspace .donor-card {
+  background:
+    linear-gradient(135deg, #941b37e8, #73121ff2),
+    url("./assets/white-zellige.webp") center / cover;
 }
 .workspace :is(.surface, .request-card, .stock-card) {
   border-color: #e7ddd6;

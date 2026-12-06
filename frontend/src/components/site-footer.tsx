@@ -80,7 +80,7 @@ export function SiteFooter() {
             alignItems: "center",
           }}
         >
-          <Brand light />
+          <Brand />
           <div className="footer-links">
             <button type="button" className="language-select" onClick={() => setDialog("privacy")}>
               {t("privacy")}

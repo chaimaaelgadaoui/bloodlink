@@ -59,7 +59,7 @@ export function AppShell({
   return (
     <>
       <SiteHeader />
-      <div className="workspace">
+      <div className="workspace public-pattern">
         <aside className="sidebar">
           <p className="sidebar-title">{space === "center" ? t("centerSpace") : t("donorSpace")}</p>
           <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>

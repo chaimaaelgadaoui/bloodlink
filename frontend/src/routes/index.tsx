@@ -142,7 +142,7 @@ function Home() {
         </section>
 
         {reserves.length > 0 && (
-          <section className="section" id="reserves">
+          <section className="section public-pattern" id="reserves">
             <div className="container-id">
               <div className="surface-head" style={{ marginBottom: 26 }}>
                 <div>
@@ -192,7 +192,7 @@ function Home() {
           </div>
         </section>
 
-        <section className="section">
+        <section className="section public-pattern">
           <div className="container-id">
             <div className="pro-band">
               <div>

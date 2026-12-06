@@ -89,7 +89,7 @@ function CenterStatsPage() {
                   <Bar
                     dataKey="dons"
                     name={t("monthlyDonations")}
-                    fill="#b5332a"
+                    fill="var(--primary)"
                     radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
@@ -110,10 +110,15 @@ function CenterStatsPage() {
                   <Bar
                     dataKey="poches"
                     name={t("bags", { count: 0 }).replace(/^0\s*/, "")}
-                    fill="#1f3a5f"
+                    fill="var(--wine)"
                     radius={[6, 6, 0, 0]}
                   />
-                  <Bar dataKey="seuil" name={t("threshold")} fill="#d9a441" radius={[6, 6, 0, 0]} />
+                  <Bar
+                    dataKey="seuil"
+                    name={t("threshold")}
+                    fill="var(--ochre)"
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
