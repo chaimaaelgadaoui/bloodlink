@@ -2939,7 +2939,36 @@ button.nav-link {
 }
 
 .workspace {
+  --success: #685650;
+  --success-soft: #f1ebe6;
+  --ochre: #a75a4a;
+  --indigo: #783847;
+  --map-center: var(--primary);
+  --map-ready: var(--success);
+  --map-low: var(--ochre);
+  --map-current: var(--wine);
+  --map-ineligible: #9a8b82;
   background: var(--paper-gradient);
+}
+.workspace .status.warn {
+  background: #f7e8e0;
+  color: #783c30;
+}
+.workspace .btn-success {
+  background: var(--wine);
+  border-radius: 999px;
+}
+.workspace .btn-success:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+.workspace .stock-card.critical {
+  background: #fff4f2;
+}
+.workspace .alert-banner {
+  border-color: #dfb3b6;
+}
+.workspace .level-bar {
+  background: #f2e9e5;
 }
 .workspace .page-title {
   font-family: var(--editorial-font);

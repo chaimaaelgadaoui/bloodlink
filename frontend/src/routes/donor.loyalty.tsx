@@ -177,15 +177,7 @@ function DonorLoyaltyPage() {
                       type="button"
                       disabled={busyId === r.id || cannot || none}
                       onClick={() => void exchange(r)}
-                      style={{
-                        background: cannot || none ? "var(--muted)" : "#2e7d5b",
-                        color: cannot || none ? "var(--muted-foreground)" : "#fff",
-                        border: 0,
-                        borderRadius: 6,
-                        padding: "10px 14px",
-                        fontWeight: 700,
-                        cursor: cannot || none ? "not-allowed" : "pointer",
-                      }}
+                      className="btn btn-primary"
                     >
                       {none ? t("outOfStock") : t("exchange")}
                     </button>

@@ -3,13 +3,13 @@ import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
 import type { MapMarker, MapViewProps } from "./map-types";
 
 const COLORS: Record<string, string> = {
-  eligible: "#3a7d5c",
-  ineligible: "#8a8a8a",
-  center: "#b5332a",
-  ok: "#3a7d5c",
-  low: "#d9a441",
-  critical: "#b5332a",
-  me: "#1f3a5f",
+  eligible: "var(--map-ready, #3a7d5c)",
+  ineligible: "var(--map-ineligible, #8a8a8a)",
+  center: "var(--map-center, #b5332a)",
+  ok: "var(--map-ready, #3a7d5c)",
+  low: "var(--map-low, #d9a441)",
+  critical: "var(--map-center, #b5332a)",
+  me: "var(--map-current, #1f3a5f)",
 };
 
 export function MapInner({ center, zoom = 6, markers }: MapViewProps) {
