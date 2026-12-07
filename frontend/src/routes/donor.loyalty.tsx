@@ -80,7 +80,7 @@ function DonorLoyaltyPage() {
         <>
           <p style={{ color: "var(--muted-foreground)", margin: 0 }}>{t("loyaltyIntro")}</p>
 
-          <section style={{ ...card, display: "grid", gap: 14 }}>
+          <section className="surface" style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
               <div>
                 <div style={{ fontSize: 34, fontWeight: 900, color: "var(--primary)" }}>
