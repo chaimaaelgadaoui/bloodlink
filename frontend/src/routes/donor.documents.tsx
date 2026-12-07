@@ -20,13 +20,6 @@ export const Route = createFileRoute("/donor/documents")({
   ),
 });
 
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-};
-
 /** 1 234 567 octets -> « 1,2 Mo ». */
 function formatSize(bytes: number, locale: string) {
   const units = ["o", "Ko", "Mo"];
@@ -101,8 +94,8 @@ function DonorDocumentsPage() {
       {state === "error" && <PageError message={error} onRetry={() => void load()} />}
       {state === "ready" && (
         <div style={{ display: "grid", gap: 20 }}>
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 6 }}>
+          <section className="surface">
+            <h2 className="surface-title" style={{ marginBottom: 6 }}>
               {t("documentAddTitle")}
             </h2>
             <p style={{ margin: "0 0 14px", fontSize: 14, color: "var(--muted-foreground)" }}>
@@ -129,8 +122,8 @@ function DonorDocumentsPage() {
             </button>
           </section>
 
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>
+          <section className="surface">
+            <h2 className="surface-title" style={{ marginBottom: 14 }}>
               {t("documentListTitle")}
             </h2>
             {documents.length === 0 ? (

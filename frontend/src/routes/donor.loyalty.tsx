@@ -19,13 +19,6 @@ export const Route = createFileRoute("/donor/loyalty")({
   ),
 });
 
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-};
-
 function DonorLoyaltyPage() {
   const { t } = useTranslation();
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
@@ -139,8 +132,10 @@ function DonorLoyaltyPage() {
             )}
           </section>
 
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>{t("rewards")}</h2>
+          <section className="surface">
+            <h2 className="surface-title" style={{ marginBottom: 14 }}>
+              {t("rewards")}
+            </h2>
             <div
               style={{
                 display: "grid",
@@ -152,16 +147,7 @@ function DonorLoyaltyPage() {
                 const cannot = (points?.pointsActuels ?? 0) < r.coutPoints;
                 const none = r.stockDisponible < 1;
                 return (
-                  <article
-                    key={r.id}
-                    style={{
-                      border: "1px solid var(--border, #e5e0df)",
-                      borderRadius: 10,
-                      padding: 16,
-                      display: "grid",
-                      gap: 10,
-                    }}
-                  >
+                  <article key={r.id} className="reward-tile">
                     <strong style={{ fontSize: 16 }}>
                       {r.translationKey
                         ? t(`${r.translationKey}Desc`, r.description)
@@ -188,8 +174,10 @@ function DonorLoyaltyPage() {
           </section>
 
           {exchanges.length > 0 && (
-            <section style={card}>
-              <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>{t("rewardCode")}</h2>
+            <section className="surface">
+              <h2 className="surface-title" style={{ marginBottom: 14 }}>
+                {t("rewardCode")}
+              </h2>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                 <tbody>
                   {exchanges.map((x) => (

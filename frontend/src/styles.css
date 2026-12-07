@@ -54,6 +54,10 @@
   --wine: #73121f;
   --line: #e5d8d4;
   --editorial-font: "Playfair Display", "Amiri", "Noto Sans Tifinagh", Georgia, serif;
+  --panel-fill: linear-gradient(154deg, #fff 62%, #fcf8f3);
+  --panel-radius: 12px;
+  --field-radius: 7px;
+  --table-heading: #f5ece8;
   --paper-gradient: linear-gradient(132deg, #fff 3%, #fafaf6 51%, #f5f4ee 100%);
   --background: var(--paper);
   --foreground: var(--ink);
@@ -422,10 +426,7 @@ select:focus-visible {
   color: var(--muted-foreground);
 }
 .surface {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 26px;
+  padding: clamp(18px, 2.3vw, 26px);
 }
 .form-grid {
   display: grid;
@@ -446,7 +447,7 @@ select:focus-visible {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--field-radius);
   background: var(--card);
   color: var(--foreground);
   min-height: 42px;
@@ -480,9 +481,9 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  border-radius: 5px;
+  border-radius: 999px;
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--wine);
   font-size: 10px;
   font-weight: 700;
 }
@@ -668,7 +669,7 @@ button.nav-link {
   gap: 8px;
   height: 40px;
   padding-inline: 16px;
-  border-radius: 6px;
+  border-radius: 999px;
   border: 1px solid transparent;
   font-size: 13px;
   font-weight: 700;
@@ -695,8 +696,8 @@ button.nav-link {
 }
 .btn-outline {
   background: var(--card);
-  color: var(--primary);
-  border-color: var(--border);
+  color: var(--wine);
+  border-color: var(--line);
 }
 .btn-outline:hover:not(:disabled) {
   border-color: var(--primary);
@@ -2842,7 +2843,7 @@ button.nav-link {
 }
 .auth-main[data-stage] .auth-panel {
   border-color: #e3dbd7;
-  background: linear-gradient(150deg, #fff 60%, #fdf9f7);
+  background: var(--panel-fill);
   box-shadow:
     0 14px 46px #4b242014,
     0 1px 3px #4b242008;
@@ -3000,25 +3001,59 @@ button.nav-link {
   box-shadow: 0 5px 14px #b8143528;
 }
 
-:where(.public-main, .workspace)
-  :is(.surface, .kpi, .metric, .request-card, .stock-card, .center-card),
-.public-main :is(.reserve-card, .stat-item, .pro-band, .cta-band, .data-table) {
+.surface,
+.auth-panel,
+.stat-item,
+.reserve-card,
+.reward-tile {
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--panel-fill);
   box-shadow: var(--depth-highlight), var(--depth-surface);
+}
+.security-panel {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+.reward-tile {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+.surface-title {
+  color: var(--wine);
+  font-family: var(--editorial-font);
+  font-weight: 600;
+}
+:where(.public-main, .workspace)
+  :is(
+    .surface,
+    .stat-item,
+    .reserve-card,
+    .kpi,
+    .metric,
+    .request-card,
+    .stock-card,
+    .center-card,
+    .reward-tile,
+    .pro-band,
+    .cta-band,
+    .data-table
+  ) {
   transition:
     box-shadow 280ms var(--depth-ease),
     border-color 220ms var(--depth-ease),
     transform 280ms var(--depth-ease);
 }
-.public-main :is(.reserve-card, .stat-item),
-.workspace :is(.metric, .kpi, .surface) {
-  background: linear-gradient(154deg, #fff 64%, #fcf8f3);
+.workspace :is(.metric, .kpi) {
+  background: var(--panel-fill);
 }
-.workspace .data-table th,
-.public-main .data-table th {
-  background: #f5ece8;
+.data-table th {
+  background: var(--table-heading);
 }
-.workspace :is(.surface, .request-card, .stock-card) {
-  border-color: #e7ddd6;
+.workspace :is(.request-card, .stock-card) {
+  border-color: var(--line);
 }
 .workspace .field :is(input, select, textarea):focus-visible {
   border-color: var(--primary);
@@ -3031,7 +3066,7 @@ button.nav-link {
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .public-main :is(.reserve-card, .stat-item):hover,
-  .workspace :is(.metric, .kpi, .stock-card):hover {
+  .workspace :is(.metric, .kpi, .stock-card, .reward-tile):hover {
     transform: translateY(-3px);
     box-shadow: var(--depth-highlight), var(--depth-raised);
   }
@@ -3131,7 +3166,7 @@ button.nav-link {
 .portal-kpis .stat-item {
   position: relative;
   box-shadow: var(--depth-highlight), var(--depth-surface);
-  background: linear-gradient(154deg, #fff 64%, #fcf8f3);
+  background: var(--panel-fill);
 }
 .portal-kpis .stat-item > div {
   display: grid;

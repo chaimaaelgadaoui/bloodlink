@@ -26,13 +26,6 @@ export const Route = createFileRoute("/center/stats")({
   ),
 });
 
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-};
-
 function CenterStatsPage() {
   const { t } = useTranslation();
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
@@ -75,8 +68,8 @@ function CenterStatsPage() {
         <>
           <p style={{ color: "var(--muted-foreground)", margin: 0 }}>{t("statsIntro")}</p>
 
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>
+          <section className="surface">
+            <h2 className="surface-title" style={{ marginBottom: 14 }}>
               {t("monthlyDonations")}
             </h2>
             <div style={{ width: "100%", height: 320 }}>
@@ -97,8 +90,11 @@ function CenterStatsPage() {
             </div>
           </section>
 
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>{t("stockByGroup")}</h2>
+          <section className="surface">
+            <h2 className="surface-title" style={{ marginBottom: 14 }}>
+              {" "}
+              {t("stockByGroup")}
+            </h2>
             <div style={{ width: "100%", height: 320 }}>
               <ResponsiveContainer>
                 <BarChart data={stock} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
