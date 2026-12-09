@@ -1,5 +1,6 @@
 package com.bloodlink.loyalty.kafka;
 
+import com.bloodlink.loyalty.client.DonneurIdentiteClient;
 import com.bloodlink.loyalty.event.DonValideEvent;
 import com.bloodlink.loyalty.service.PointsService;
 import org.slf4j.Logger;
@@ -18,10 +19,13 @@ public class DonValideConsumer {
 
     private final JsonMapper jsonMapper;
     private final PointsService pointsService;
+    private final DonneurIdentiteClient donneurClient;
 
-    public DonValideConsumer(JsonMapper jsonMapper, PointsService pointsService) {
+    public DonValideConsumer(JsonMapper jsonMapper, PointsService pointsService,
+                             DonneurIdentiteClient donneurClient) {
         this.jsonMapper = jsonMapper;
         this.pointsService = pointsService;
+        this.donneurClient = donneurClient;
     }
 
     @KafkaListener(topics = TOPIC, groupId = "loyalty-service")
@@ -34,6 +38,14 @@ public class DonValideConsumer {
             log.error("Message {} illisible ignore ({})", TOPIC, e.getClass().getSimpleName());
             return;
         }
-        pointsService.traiter(event);
+        // le request-service publie l'id du compte ; les points sont portes par l'id du profil donneur
+        Long profilId = event.donneurId() == null ? null
+                : donneurClient.donneurIdPourCompte(event.donneurId()).orElse(null);
+        if (profilId == null) {
+            log.warn("don-valide ignore : aucun profil donneur pour le compte (donId={})", event.donId());
+            return;
+        }
+        pointsService.traiter(new DonValideEvent(event.eventId(), event.donId(), event.demandeId(), profilId,
+                event.centreId(), event.groupeSanguin(), event.quantite(), event.dateDon()));
     }
 }
