@@ -1,0 +1,35 @@
+# Proprietaires du code [SCRUM-254] : GitHub leur demande la relecture quand leurs fichiers changent.
+# Deux proprietaires par ligne : l'autrice d'une PR ne peut pas l'approuver elle-meme.
+# La DERNIERE ligne qui correspond a un fichier l'emporte : le general d'abord, le precis ensuite.
+
+# Par defaut
+*                                   @chaimaaelgadaoui @essaidisara
+
+# Services
+/center-service/                    @essaidisara @chaimaaelgadaoui
+/loyalty-service/                   @essaidisara @chaimaaelgadaoui
+/notification-service/              @essaidisara @chaimaaelgadaoui
+/donor-service/                     @EL-KISSANY-KAOUTAR @chaimaaelgadaoui
+/auth-service/                      @EL-KISSANY-KAOUTAR @chaimaaelgadaoui
+/api-gateway/                       @EL-KISSANY-KAOUTAR @chaimaaelgadaoui
+/config-server/                     @EL-KISSANY-KAOUTAR @chaimaaelgadaoui
+/eureka-server/                     @EL-KISSANY-KAOUTAR @chaimaaelgadaoui
+/request-service/                   @chaimaaelgadaoui @EL-KISSANY-KAOUTAR
+/matching-service/                  @chaimaaelgadaoui @EL-KISSANY-KAOUTAR
+/frontend/                          @bachirsoukaina @chaimaaelgadaoui
+
+# Infrastructure et pipelines
+/infra/                             @chaimaaelgadaoui @EL-KISSANY-KAOUTAR
+/.github/                           @chaimaaelgadaoui @essaidisara
+
+# Outils de securite
+/.github/workflows/sca.yml          @essaidisara @chaimaaelgadaoui
+/.github/dependabot.yml             @essaidisara @chaimaaelgadaoui
+/.trivyignore                       @essaidisara @chaimaaelgadaoui
+/.dependency-check-suppressions.xml @essaidisara @chaimaaelgadaoui
+/.github/workflows/sast.yml         @chaimaaelgadaoui @essaidisara
+/sonar-project.properties           @chaimaaelgadaoui @essaidisara
+/.github/workflows/gitleaks.yml     @bachirsoukaina @chaimaaelgadaoui
+/.gitleaksignore                    @bachirsoukaina @chaimaaelgadaoui
+/.github/CODEOWNERS                 @essaidisara @chaimaaelgadaoui
+/SECURITY.md                        @essaidisara @chaimaaelgadaoui

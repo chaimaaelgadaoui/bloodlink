@@ -1,0 +1,117 @@
+# Mises a jour automatiques des dependances [SCRUM-108].
+# Chaque lundi, Dependabot ouvre des Pull Requests quand une version plus recente existe.
+# Les PR passent par les memes controles que les autres (CI, Gitleaks, SAST, SCA) et sont relues :
+# aucune fusion automatique. Les mises a jour de securite arrivent des qu'une faille est publiee
+# si "Dependabot security updates" est active dans les reglages du depot.
+version: 2
+updates:
+  # Dependances Maven : un bloc par microservice.
+  - package-ecosystem: maven
+    directory: "/api-gateway"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(api-gateway)"
+
+  - package-ecosystem: maven
+    directory: "/auth-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(auth-service)"
+
+  - package-ecosystem: maven
+    directory: "/center-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(center-service)"
+
+  - package-ecosystem: maven
+    directory: "/config-server"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(config-server)"
+
+  - package-ecosystem: maven
+    directory: "/donor-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(donor-service)"
+
+  - package-ecosystem: maven
+    directory: "/eureka-server"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(eureka-server)"
+
+  - package-ecosystem: maven
+    directory: "/loyalty-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(loyalty-service)"
+
+  - package-ecosystem: maven
+    directory: "/matching-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(matching-service)"
+
+  - package-ecosystem: maven
+    directory: "/notification-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(notification-service)"
+
+  - package-ecosystem: maven
+    directory: "/request-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(request-service)"
+
+  # Dependances npm du frontend.
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(frontend)"
+
+  # Actions utilisees par les workflows.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
