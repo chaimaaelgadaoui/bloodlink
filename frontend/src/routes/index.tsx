@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -55,6 +56,13 @@ const COMPAT: { group: string; gives: string; receives: string }[] = [
 function Home() {
   const { t, i18n } = useTranslation();
   const { reserves } = useReserves();
+  const [selectedCity, setSelectedCity] = useState<(typeof cities)[number] | null>(null);
+  const [donorGroup, setDonorGroup] = useState<string>("O-");
+  const gives = COMPAT.find((row) => row.group === donorGroup)?.gives;
+  const recipients = gives === "allGroups" ? bloodGroups : (gives?.split(", ") ?? []);
+  const cityCenters = selectedCity
+    ? reserves.filter(({ centre }) => centre.ville === selectedCity.key)
+    : [];
   const national = nationalReserves(reserves);
   const totalBags = national.reduce((n, r) => n + r.quantitePoches, 0);
   const tension = national.filter((r) => stockLevel(r) !== "ok");
@@ -62,21 +70,25 @@ function Home() {
   return (
     <>
       <SiteHeader />
-      <main className="public-main">
+      <main className="public-main spatial-story">
+        <svg
+          className="story-ribbon"
+          viewBox="0 0 100 1000"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            pathLength="1"
+            d="M 29 0 C 2 130 98 210 69 325 S 3 464 32 565 S 99 692 65 810 S 24 920 44 1000"
+          />
+        </svg>
         <section className="hero public-pattern">
-          <div className="container-id hero-grid">
-            <div className="hero-visual">
-              <HeroArtwork />
-              <div className="hero-note">
-                <HandHeart size={20} aria-hidden />
-                <span>
-                  <strong>{t("heroNote")}</strong>
-                  <small>{t("heroNoteSub")}</small>
-                </span>
-              </div>
-            </div>
+          <div className="container-id hero-grid spatial-stage">
+            <span className="spatial-backtype" aria-hidden="true" dir="ltr">
+              IDAMMEN
+            </span>
+            <h1 className="editorial-title spatial-headline">{t("tagline")}</h1>
             <div className="hero-copy">
-              <h1 className="editorial-title">{t("tagline")}</h1>
               <p className="hero-brand">
                 {t("brand")} <span aria-hidden>·</span> {t("tifinagh")} — {t("technical")}
               </p>
@@ -93,32 +105,42 @@ function Home() {
               <Link to="/login" search={{ espace: "centre" }} className="hero-pro-link">
                 {t("proSpace")} <ArrowRight size={14} aria-hidden />
               </Link>
-              <section className="stat-grid" aria-label={t("todayReserves")}>
-                <div className="stat-item">
-                  <strong className="stat-number">{reserves.length || "—"}</strong>
-                  <span className="stat-label">{t("partners")}</span>
-                </div>
-                <div className="stat-item">
-                  <strong className="stat-number">
-                    {reserves.length ? totalBags.toLocaleString(i18n.language) : "—"}
-                  </strong>
-                  <span className="stat-label">{t("bagsNational")}</span>
-                </div>
-                <div className="stat-item">
-                  <strong className="stat-number">{reserves.length ? tension.length : "—"}</strong>
-                  <span className="stat-label">{t("groupsInTension")}</span>
-                  {tension.length > 0 && (
-                    <ul className="stat-groups">
-                      {tension.map((r) => (
-                        <li key={r.groupeSanguin}>
-                          <bdi>{r.groupeSanguin}</bdi>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </section>
             </div>
+            <div className="hero-visual">
+              <HeroArtwork />
+              <div className="hero-note">
+                <HandHeart size={20} aria-hidden />
+                <span>
+                  <strong>{t("heroNote")}</strong>
+                  <small>{t("heroNoteSub")}</small>
+                </span>
+              </div>
+            </div>
+            <section className="stat-grid" aria-label={t("todayReserves")}>
+              <div className="stat-item">
+                <strong className="stat-number">{reserves.length || "—"}</strong>
+                <span className="stat-label">{t("partners")}</span>
+              </div>
+              <div className="stat-item">
+                <strong className="stat-number">
+                  {reserves.length ? totalBags.toLocaleString(i18n.language) : "—"}
+                </strong>
+                <span className="stat-label">{t("bagsNational")}</span>
+              </div>
+              <div className="stat-item">
+                <strong className="stat-number">{reserves.length ? tension.length : "—"}</strong>
+                <span className="stat-label">{t("groupsInTension")}</span>
+                {tension.length > 0 && (
+                  <ul className="stat-groups">
+                    {tension.map((r) => (
+                      <li key={r.groupeSanguin}>
+                        <bdi>{r.groupeSanguin}</bdi>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
             <section className="hero-how" id="how">
               <h2>{t("how")}</h2>
               <p className="section-description">{t("howDescription")}</p>
@@ -171,14 +193,28 @@ function Home() {
               <p className="section-description">{t("cityDescription")}</p>
               <div className="city-list">
                 {cities.map((c) => (
-                  <span key={c.key}>
+                  <button
+                    type="button"
+                    key={c.key}
+                    aria-pressed={selectedCity?.key === c.key}
+                    onClick={() => setSelectedCity(selectedCity?.key === c.key ? null : c)}
+                  >
                     <span className="map-dot" />
                     {t(c.key)}
-                  </span>
+                  </button>
+                ))}
+              </div>
+              <div className="city-results" aria-live="polite">
+                {cityCenters.map(({ centre }) => (
+                  <article className="center-card" key={centre.id}>
+                    <strong>{centre.nom}</strong>
+                    <small>{centre.adresse}</small>
+                  </article>
                 ))}
               </div>
             </div>
             <MapView
+              focus={selectedCity ? [selectedCity.latitude, selectedCity.longitude] : undefined}
               center={[31.8, -7.5]}
               zoom={5}
               markers={reserves.map((r) => ({
@@ -215,13 +251,59 @@ function Home() {
               <span className="eyebrow">{t("compatEyebrow")}</span>
               <h2 className="section-title">{t("compatTitle")}</h2>
               <p className="section-description">{t("compatDescription")}</p>
-              <div style={{ marginTop: 22, display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {bloodGroups.map((g) => (
-                  <span key={g} className="blood-badge">
-                    {g}
-                  </span>
+              <div className="compat-groups" role="group" aria-label={t("bloodGroup")}>
+                {bloodGroups.map((group) => (
+                  <button
+                    type="button"
+                    key={group}
+                    className="blood-badge"
+                    aria-pressed={donorGroup === group}
+                    onClick={() => setDonorGroup(group)}
+                  >
+                    <bdi>{group}</bdi>
+                  </button>
                 ))}
               </div>
+              <div className="compat-visual" dir="ltr">
+                <svg viewBox="0 0 200 200" aria-hidden="true">
+                  <circle cx="100" cy="100" r="73" />
+                  {bloodGroups.map((group, index) => {
+                    const angle = (index * Math.PI) / 4 - Math.PI / 2;
+                    return (
+                      <line
+                        key={group}
+                        x1="100"
+                        y1="100"
+                        x2={100 + 73 * Math.cos(angle)}
+                        y2={100 + 73 * Math.sin(angle)}
+                        data-compatible={recipients.includes(group)}
+                      />
+                    );
+                  })}
+                </svg>
+                <strong className="compat-source">
+                  <bdi>{donorGroup}</bdi>
+                </strong>
+                {bloodGroups.map((group, index) => {
+                  const angle = (index * Math.PI) / 4 - Math.PI / 2;
+                  return (
+                    <span
+                      key={group}
+                      className="compat-node"
+                      data-compatible={recipients.includes(group)}
+                      style={{
+                        left: `${50 + 36.5 * Math.cos(angle)}%`,
+                        top: `${50 + 36.5 * Math.sin(angle)}%`,
+                      }}
+                    >
+                      <bdi>{group}</bdi>
+                    </span>
+                  );
+                })}
+              </div>
+              <p className="compat-result" aria-live="polite">
+                {t("redCellRecipients")} <bdi>{recipients.join(", ")}</bdi>
+              </p>
             </div>
             <table className="data-table">
               <thead>

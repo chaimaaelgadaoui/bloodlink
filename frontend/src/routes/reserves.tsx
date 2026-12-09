@@ -1,3 +1,4 @@
+import { useState } from "react";
 import dropArtwork from "@/assets/idammen-orbit-drop.webp";
 import { DonationVerse } from "@/components/donation-verse";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -32,6 +33,7 @@ const dotColor = { critical: "var(--primary)", low: "var(--ochre)", ok: "var(--s
 function ReservesPage() {
   const { t } = useTranslation();
   const { state, reserves, loadedAt, reload } = useReserves();
+  const [focusedGroup, setFocusedGroup] = useState<string | null>(null);
   const national = nationalReserves(reserves);
   const tension = national.filter((r) => stockLevel(r) !== "ok");
 
@@ -100,7 +102,14 @@ function ReservesPage() {
                 </div>
                 <div className="drop-grid">
                   {national.map((r) => (
-                    <ReserveCard key={r.groupeSanguin} reserve={r} />
+                    <ReserveCard
+                      key={r.groupeSanguin}
+                      reserve={r}
+                      focused={focusedGroup === r.groupeSanguin}
+                      onFocusGroup={() =>
+                        setFocusedGroup(focusedGroup === r.groupeSanguin ? null : r.groupeSanguin)
+                      }
+                    />
                   ))}
                 </div>
               </section>
@@ -143,7 +152,15 @@ function ReservesPage() {
 
                 <section className="surface">
                   <div className="surface-head">
-                    <h2 className="surface-title">{t("reservesByCity")}</h2>
+                    <h2 className="surface-title">
+                      {t("reservesByCity")}
+                      {focusedGroup && (
+                        <>
+                          {" "}
+                          · <bdi>{focusedGroup}</bdi>
+                        </>
+                      )}
+                    </h2>
                   </div>
                   <div className="row-list">
                     {reserves.map((r) => (
@@ -158,15 +175,17 @@ function ReservesPage() {
                           </small>
                         </div>
                         <ul className="group-dots" aria-label={t("stockLevels")}>
-                          {r.stock.map((s) => (
-                            <li
-                              key={s.groupeSanguin}
-                              title={`${s.groupeSanguin} : ${t(levelKey(stockLevel(s)))}`}
-                            >
-                              <i style={{ background: dotColor[stockLevel(s)] }} />
-                              {s.groupeSanguin}
-                            </li>
-                          ))}
+                          {r.stock
+                            .filter((s) => !focusedGroup || s.groupeSanguin === focusedGroup)
+                            .map((s) => (
+                              <li
+                                key={s.groupeSanguin}
+                                title={`${s.groupeSanguin} : ${t(levelKey(stockLevel(s)))}`}
+                              >
+                                <i style={{ background: dotColor[stockLevel(s)] }} />
+                                {s.groupeSanguin}
+                              </li>
+                            ))}
                         </ul>
                       </article>
                     ))}

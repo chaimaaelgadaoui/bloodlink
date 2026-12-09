@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Check } from "lucide-react";
-import { HeroArtwork } from "./hero-artwork";
+import { AccountSceneSlot } from "./account-scene";
 import { DonationVerse } from "./donation-verse";
 
 export function AuthLayout({
@@ -47,7 +47,7 @@ export function AuthLayout({
         {!stage && <p className="auth-description">{description}</p>}
         {(stage || illustrated) && (
           <div className="account-visual">
-            <HeroArtwork compact />
+            <AccountSceneSlot />
             {stage === "verify" && <DonationVerse />}
           </div>
         )}

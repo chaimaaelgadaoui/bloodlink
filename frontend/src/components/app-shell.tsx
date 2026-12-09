@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { HeroArtwork } from "./hero-artwork";
 import { SiteHeader } from "./site-header";
 
 type Space = "center" | "donor";
@@ -83,17 +82,12 @@ export function AppShell({
         </div>
         <main className="workspace-main container-id">
           <header className={featured ? "portal-feature" : "page-head"}>
-            {featured && (
-              <div className="portal-art">
-                <HeroArtwork />
-              </div>
-            )}
             <div className={featured ? "portal-title hero-copy" : "portal-title"}>
               <h1 className={featured ? "editorial-title" : "page-title"}>{title}</h1>
               {intro && <p className={featured ? "hero-description" : "page-intro"}>{intro}</p>}
               {featured && actions && <div className="hero-actions">{actions}</div>}
-              {summary}
             </div>
+            {summary}
             {!featured && actions && <div className="page-actions">{actions}</div>}
           </header>
           <div className="stack">{children}</div>

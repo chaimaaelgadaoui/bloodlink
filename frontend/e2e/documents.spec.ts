@@ -44,6 +44,13 @@ test("le donneur ajoute, voit et télécharge ses documents", async ({ page }) =
   const list = page.getByRole("list", { name: "Mes documents enregistrés" });
   await expect(list.getByText("carte-groupe-sanguin.png")).toBeVisible();
 
+  await list.getByRole("button", { name: "Aperçu" }).click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(list.getByRole("button", { name: "Aperçu" })).toBeFocused();
+
   // Téléchargement sous le nom d'origine, avec le même contenu.
   const [download] = await Promise.all([
     page.waitForEvent("download"),

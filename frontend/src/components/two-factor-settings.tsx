@@ -200,13 +200,15 @@ export function TwoFactorSettings() {
         <p style={{ margin: 0, color: "var(--muted-foreground)" }}>
           {t("twoFactorBackupLeft")} : <strong>{status.codesSecoursRestants}</strong>
         </p>
-        <form onSubmit={deactivate} noValidate style={{ display: "grid", gap: 12 }}>
-          <p style={{ margin: 0 }}>{t("twoFactorDisableHelp")}</p>
-          <CodeInput id="code-off" value={code} onChange={setCode} />
-          <button type="submit" className="btn btn-outline" disabled={busy}>
-            {t("twoFactorDisable")}
-          </button>
-        </form>
+        <details className="security-disclosure" open>
+          <summary>{t("twoFactorDisableHelp")}</summary>
+          <form onSubmit={deactivate} noValidate style={{ display: "grid", gap: 12 }}>
+            <CodeInput id="code-off" value={code} onChange={setCode} />
+            <button type="submit" className="btn btn-outline" disabled={busy}>
+              {t("twoFactorDisable")}
+            </button>
+          </form>
+        </details>
       </section>
     );
   }

@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useId, useState, type CSSProperties, type PointerEvent } from "react";
 import { Pause, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -56,9 +56,48 @@ function LiquidRibbon({ front = false }: { front?: boolean }) {
       />
       <g clipPath={`url(#${id}-clip)`}>
         <path d={highlight} className="ribbon-edge" />
+        <path d={highlight} className="ribbon-current" pathLength="100" />
         <path d={highlight} className="ribbon-flow" pathLength="100" />
       </g>
     </svg>
+  );
+}
+
+const solidarityLights = [
+  [232, 918],
+  [377, 736],
+  [592, 620],
+  [771, 724],
+  [757, 898],
+  [483, 1043],
+];
+
+function CrystalLighting() {
+  const glow = useId();
+  return (
+    <div className="crystal-lighting">
+      <div className="crystal-caustic" />
+      <svg viewBox="0 0 1038 1515" preserveAspectRatio="none">
+        <defs>
+          <radialGradient id={glow}>
+            <stop stopColor="#ffcdd9" stopOpacity=".58" />
+            <stop offset="1" stopColor="#ff819f" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {solidarityLights.map(([x, y], index) => (
+          <ellipse
+            key={index}
+            className="crystal-pulse"
+            cx={x}
+            cy={y}
+            rx="112"
+            ry="135"
+            fill={`url(#${glow})`}
+            style={{ animationDelay: `${index * 1.15 - 8}s` }}
+          />
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -66,10 +105,67 @@ export function HeroArtwork({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const [paused, setPaused] = useState(false);
 
+  const spring = useRef({ x: 0, y: 0, targetX: 0, targetY: 0, vx: 0, vy: 0, frame: 0 });
+  const sceneRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const state = spring.current;
+    if (paused) {
+      state.x = state.y = state.vx = state.vy = state.targetX = state.targetY = 0;
+      sceneRef.current?.style.removeProperty("--scene-x");
+      sceneRef.current?.style.removeProperty("--scene-y");
+    }
+    return () => {
+      cancelAnimationFrame(state.frame);
+      state.frame = 0;
+    };
+  }, [paused]);
+
+  function targetScene(x: number, y: number) {
+    const scene = sceneRef.current;
+    if (!scene || paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const state = spring.current;
+    state.targetX = x;
+    state.targetY = y;
+    if (state.frame) return;
+
+    let previous = performance.now();
+    function step(now: number) {
+      const dt = Math.min((now - previous) / 1000, 0.024);
+      previous = now;
+      state.vx += (170 * (state.targetX - state.x) - 23 * state.vx) * dt;
+      state.vy += (170 * (state.targetY - state.y) - 23 * state.vy) * dt;
+      state.x += state.vx * dt;
+      state.y += state.vy * dt;
+      const settled =
+        Math.hypot(state.targetX - state.x, state.targetY - state.y) < 0.001 &&
+        Math.hypot(state.vx, state.vy) < 0.003;
+      scene?.style.setProperty("--scene-x", String(settled ? state.targetX : state.x));
+      scene?.style.setProperty("--scene-y", String(settled ? state.targetY : state.y));
+      state.frame = settled ? 0 : requestAnimationFrame(step);
+    }
+    state.frame = requestAnimationFrame(step);
+  }
+
+  function moveScene(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    targetScene(
+      (event.clientX - bounds.left) / bounds.width - 0.5,
+      (event.clientY - bounds.top) / bounds.height - 0.5,
+    );
+  }
+
   return (
     <div className={compact ? "hero-artwork account-artwork" : "hero-artwork"} data-paused={paused}>
       {!compact && <DonationVerse curved />}
-      <div className="drop-scene" aria-hidden="true">
+      <div
+        className="drop-scene"
+        aria-hidden="true"
+        onPointerMove={moveScene}
+        ref={sceneRef}
+        onPointerLeave={() => targetScene(0, 0)}
+      >
         <div className="drop-shadow" />
         {compact && (
           <div className="account-ripples">
@@ -80,7 +176,13 @@ export function HeroArtwork({ compact = false }: { compact?: boolean }) {
         )}
         <div className="floating-drop">
           <LiquidRibbon />
-          <img src={droplet} alt="" fetchPriority="high" width={507} height={740} />
+          <div
+            className="drop-material"
+            style={{ "--drop-mask": `url("${droplet}")` } as CSSProperties}
+          >
+            <img src={droplet} alt="" fetchPriority="high" width={780} height={1138} />
+            <CrystalLighting />
+          </div>
           <LiquidRibbon front />
           <span className="liquid-orbit" />
           <span className="liquid-bead bead-one" />
