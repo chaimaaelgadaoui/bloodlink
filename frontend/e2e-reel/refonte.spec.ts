@@ -1,7 +1,15 @@
 import { appendFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-import { dansJournal, GATEWAY, LOGS, preparerCentre, seConnecter, tracerErreurs } from "./aide";
+import {
+  dansJournal,
+  GATEWAY,
+  jetonApi,
+  LOGS,
+  preparerCentre,
+  seConnecter,
+  tracerErreurs,
+} from "./aide";
 
 const suffixe = process.env["RUN_ID"] ?? Date.now().toString().slice(-6);
 const CENTRE = {
@@ -142,22 +150,32 @@ test("D. centre valide le don ; stock et points de fidélité", async ({ browser
   await centre.goto("/center/responses");
   await centre.getByRole("button", { name: "Valider le don" }).first().click();
   await expect(centre.getByText("Le don a été validé.")).toBeVisible();
-  let stock = "";
+  // Stock et statistiques réels du centre, lus à travers la passerelle.
+  const jeton = await jetonApi(CENTRE.email, CENTRE.password);
   await expect
     .poll(
       async () => {
-        await centre.goto("/center/stock");
-        await centre.waitForLoadState("networkidle");
-        stock = await centre.locator("main").innerText();
-        return /O-[\s\S]{0,40}\b1\b/.test(stock);
+        const r = await fetch(`${GATEWAY}/api/stocks/me`, {
+          headers: { Authorization: `Bearer ${jeton}` },
+        });
+        const j = (await r.json()) as {
+          stocks: { groupeSanguin: string; quantitePoches: number }[];
+        };
+        return j.stocks.find((x) => x.groupeSanguin === "O_NEGATIF")?.quantitePoches ?? 0;
       },
-      { timeout: 30_000, intervals: [3000] },
+      { timeout: 30_000, intervals: [2000] },
     )
-    .toBe(true)
-    .catch(() =>
-      note(`D. stock O- non incrémenté. texte : ${stock.replace(/\s+/g, " ").slice(0, 300)}`),
-    );
-  note(`D. stock centre : ${stock.replace(/\s+/g, " ").slice(0, 300)}`);
+    .toBe(1);
+  const rs = await fetch(`${GATEWAY}/api/centers/me/stats/dons-mensuels`, {
+    headers: { Authorization: `Bearer ${jeton}` },
+  });
+  const mensuel = (await rs.json()) as { month: number; dons: number }[];
+  note(`D. dons mensuels : ${JSON.stringify(mensuel)}`);
+  expect(mensuel).toHaveLength(6);
+  expect(mensuel.at(-1)?.dons).toBe(1);
+  await centre.goto("/center/stock");
+  await centre.waitForLoadState("networkidle");
+  await expect(centre.getByText("Une erreur est survenue")).toHaveCount(0);
   await ctxC.close();
 
   const ctxD = await browser.newContext({ locale: "fr-FR" });
