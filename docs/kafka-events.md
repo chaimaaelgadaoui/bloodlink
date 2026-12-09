@@ -27,6 +27,7 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 {"eventId":"uuid","donId":108,"demandeId":42,"donneurId":17,"centreId":3,"groupeSanguin":"O_NEGATIF","quantite":1,"dateDon":"2026-10-14T15:40:00"}
 ```
 - center-service : augmente le stock ; loyalty-service : crédite des points au donneur.
+- `centreId` et `donneurId` sont les identifiants des **comptes** (X-User-Id). center-service retrouve la fiche centre par `utilisateurId` ; loyalty-service convertit le compte en profil donneur via le donor-service.
 
 ## points-credites
 ```json

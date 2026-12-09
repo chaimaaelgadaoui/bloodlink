@@ -38,7 +38,9 @@ public class DonValideConsumer {
             log.error("Message {} illisible ignore ({})", TOPIC, e.getClass().getSimpleName());
             return;
         }
-        // le request-service publie l'id du compte ; les points sont portes par l'id du profil donneur
+        // Le request-service publie l'id du COMPTE du donneur ; les points sont portes par l'id du PROFIL donneur
+        // (celui que retrouve GET /api/loyalty/mes-points). Si le donor-service est indisponible, l'exception
+        // remonte : le message n'est pas perdu en silence.
         Long profilId = event.donneurId() == null ? null
                 : donneurClient.donneurIdPourCompte(event.donneurId()).orElse(null);
         if (profilId == null) {
