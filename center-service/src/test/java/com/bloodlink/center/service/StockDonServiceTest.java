@@ -2,6 +2,9 @@ package com.bloodlink.center.service;
 
 import java.time.LocalDateTime;
 
+import java.util.Optional;
+
+import com.bloodlink.center.entity.Centre;
 import com.bloodlink.center.entity.DonComptabilise;
 import com.bloodlink.center.entity.GroupeSanguin;
 import com.bloodlink.center.event.DonValideEvent;
@@ -40,7 +43,10 @@ class StockDonServiceTest {
         donRepository = mock(DonComptabiliseRepository.class);
         service = new StockDonService(centreRepository, stockRepository, donRepository,
                 TransactionOperations.withoutTransaction());
-        when(centreRepository.existsById(3L)).thenReturn(true);
+        // l'evenement porte l'id du compte (3) ; la fiche centre a son propre id (30)
+        Centre centre = new Centre();
+        centre.setId(30L);
+        when(centreRepository.findByUtilisateurId(3L)).thenReturn(Optional.of(centre));
     }
 
     private DonValideEvent evenement(Long donId, Long centreId, String groupe, Integer quantite) {
@@ -52,12 +58,12 @@ class StockDonServiceTest {
         boolean fait = service.traiter(evenement(108L, 3L, "O_NEGATIF", 1));
 
         assertThat(fait).isTrue();
-        verify(stockRepository).ajouterPoches(eq(3L), eq("O_NEGATIF"), eq(1), any());
+        verify(stockRepository).ajouterPoches(eq(30L), eq("O_NEGATIF"), eq(1), any());
         ArgumentCaptor<DonComptabilise> trace = ArgumentCaptor.forClass(DonComptabilise.class);
         verify(donRepository).saveAndFlush(trace.capture());
         assertThat(trace.getValue().getDonId()).isEqualTo(108L);
         assertThat(trace.getValue().getEventId()).isEqualTo("evt-108");
-        assertThat(trace.getValue().getCentreId()).isEqualTo(3L);
+        assertThat(trace.getValue().getCentreId()).isEqualTo(30L);
         assertThat(trace.getValue().getGroupeSanguin()).isEqualTo(GroupeSanguin.O_NEGATIF);
         assertThat(trace.getValue().getQuantite()).isEqualTo(1);
     }

@@ -59,6 +59,12 @@ spring:
               predicates:
                 - Path=/api/centers/**, /api/stocks/**
 
+            # Reserves publiques (accueil, sans connexion) : /api/public/reserves -> center-service
+            - id: center-public
+              uri: lb://center-service
+              predicates:
+                - Path=/api/public/reserves
+
             - id: notification-service
               uri: lb://notification-service
               predicates:
