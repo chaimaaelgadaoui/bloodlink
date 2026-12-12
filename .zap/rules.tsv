@@ -1,0 +1,9 @@
+# Regles ZAP (scans baseline et API) [SCRUM-263].
+# Format : <id de regle><TAB><IGNORE|WARN|FAIL><TAB><commentaire ou regex d'URL>
+# Par defaut toute regle est en WARN : l'alerte est dans le rapport. La barriere (.zap/run-dast.sh barriere)
+# bloque sur les alertes HIGH.
+# Faux positif (politique docs/gestion-vulnerabilites.md, section 3) : ajouter une ligne IGNORE ci-dessous
+# avec : justification, personne qui l'accepte, date de revision (180 jours maximum), ET la meme ligne dans
+# le registre de docs/gestion-vulnerabilites.md, dans la meme PR. Jamais d'IGNORE sur une gravite entiere.
+#
+# (aucune exception a ce jour : a remplir apres le premier scan sur le staging)

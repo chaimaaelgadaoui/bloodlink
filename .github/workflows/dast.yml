@@ -1,0 +1,136 @@
+# Analyse dynamique de securite (DAST) avec OWASP ZAP [SCRUM-263]
+# Test "boite noire" : ZAP attaque BloodLink en fonctionnement, comme le ferait un attaquant.
+# Workflow reutilisable : deploy.yml l'appelle apres chaque deploiement.
+#
+#   dast-staging : runner auto-heberge sur la VM Azure (le staging n'est PAS expose sur Internet)
+#                  - scan baseline du frontend et de la gateway ;
+#                  - scan d'API sur les descriptions OpenAPI (Swagger) des services ;
+#                  - rapports HTML joints au run ; une alerte HIGH fait echouer le job, donc
+#                    bloque la promotion vers la demo (deploy.yml : needs: dast-staging).
+#   dast-demo    : apres le deploiement en demo, scan baseline de l'URL publique (HTTPS, en-tetes).
+#
+# Dans deploy.yml :
+#   dast-staging:
+#     needs: deploy-staging
+#     uses: ./.github/workflows/dast.yml
+#     with: { cible: staging }
+#   deploy-demo:
+#     needs: dast-staging          # <- la barriere HIGH bloque ici
+#   dast-demo:
+#     needs: deploy-demo
+#     uses: ./.github/workflows/dast.yml
+#     with: { cible: demo }
+#
+# Variables du depot (Settings > Secrets and variables > Actions > Variables) :
+#   DAST_RESEAU_DOCKER  reseau Docker du staging (defaut : infra_default)
+#   DAST_URL_FRONTEND   defaut http://frontend:8080
+#   DAST_URL_GATEWAY    defaut http://api-gateway:8080
+#   DEMO_URL            URL publique de la demo (https://...), obligatoire pour cible=demo
+# Regle de securite : seuls le staging et la demo de l'equipe sont scannes (liste d'hotes dans le script).
+# Faux positifs : .zap/rules.tsv, politique docs/gestion-vulnerabilites.md. Details : docs/dast-zap.md.
+name: DAST
+
+on:
+  workflow_call:
+    inputs:
+      cible:
+        description: "staging ou demo"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      cible:
+        description: "Cible a scanner"
+        type: choice
+        options: [staging, demo]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast-${{ inputs.cible }}
+  cancel-in-progress: false
+
+env:
+  # Image ZAP officielle. Pour figer une version : variable ZAP_IMAGE (ex. ghcr.io/zaproxy/zaproxy:2.x.y).
+  ZAP_IMAGE: ${{ vars.ZAP_IMAGE || 'ghcr.io/zaproxy/zaproxy:stable' }}
+
+jobs:
+  dast-staging:
+    name: DAST staging
+    if: inputs.cible == 'staging'
+    # Runner installe sur la VM Azure : il atteint le staging par le reseau Docker, sans l'exposer.
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 45
+    env:
+      DAST_RESEAU_DOCKER: ${{ vars.DAST_RESEAU_DOCKER || 'infra_default' }}
+      DAST_HOTES_AUTORISES: frontend,api-gateway,donor-service,request-service,center-service,loyalty-service
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan baseline du frontend
+        env:
+          URL_FRONTEND: ${{ vars.DAST_URL_FRONTEND || 'http://frontend:8080' }}
+        run: .zap/run-dast.sh baseline frontend "$URL_FRONTEND"
+
+      - name: Scan baseline de la gateway
+        env:
+          URL_GATEWAY: ${{ vars.DAST_URL_GATEWAY || 'http://api-gateway:8080' }}
+        run: .zap/run-dast.sh baseline gateway "$URL_GATEWAY"
+
+      - name: Scans d'API (descriptions OpenAPI des services)
+        run: |
+          set -euo pipefail
+          .zap/run-dast.sh api api-donor   http://donor-service:8081/v3/api-docs
+          .zap/run-dast.sh api api-request http://request-service:8082/v3/api-docs
+          .zap/run-dast.sh api api-center  http://center-service:8084/v3/api-docs
+          .zap/run-dast.sh api api-loyalty http://loyalty-service:8086/v3/api-docs
+
+      - name: Barriere (alerte HIGH = echec)
+        run: .zap/run-dast.sh barriere | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Joindre les rapports HTML au run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-dast-staging
+          path: rapport-dast/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  dast-demo:
+    name: DAST demo (URL publique)
+    if: inputs.cible == 'demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_URL: ${{ vars.DEMO_URL }}
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan baseline de la demo (HTTPS et en-tetes de securite)
+        run: |
+          set -euo pipefail
+          if [ -z "$DEMO_URL" ]; then echo "::error::Variable DEMO_URL non definie"; exit 1; fi
+          # Seul l'hote de la demo de l'equipe est autorise.
+          export DAST_HOTES_AUTORISES="$(printf '%s' "$DEMO_URL" | sed -E 's#^[a-zA-Z]+://([^/:?\#]+).*#\1#')"
+          .zap/run-dast.sh baseline demo "$DEMO_URL" --exiger-https
+
+      - name: Barriere (alerte HIGH = echec)
+        run: .zap/run-dast.sh barriere | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Joindre le rapport HTML au run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-dast-demo
+          path: rapport-dast/
+          if-no-files-found: ignore
+          retention-days: 30

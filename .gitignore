@@ -36,3 +36,4 @@ build-*.txt
 
 # SonarQube scanner (SCRUM-105)
 .scannerwork/
+rapport-dast/

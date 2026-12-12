@@ -2,7 +2,7 @@
 
 Détecter ne suffit pas : chaque vulnérabilité trouvée est **corrigée** ou **acceptée de façon tracée**. Une alerte justifiée ne doit jamais se confondre avec une alerte oubliée.
 
-Cette politique couvre les alertes de **SonarQube Cloud** (SAST), **Trivy** (SCA), **Gitleaks** (secrets), et les signalements faits par une personne (voir [SECURITY.md](../SECURITY.md)).
+Cette politique couvre les alertes de **SonarQube Cloud** (SAST), **OWASP ZAP** (DAST), **Trivy** (SCA), **Gitleaks** (secrets), et les signalements faits par une personne (voir [SECURITY.md](../SECURITY.md)).
 
 ## 1. Délais de correction
 
@@ -52,6 +52,7 @@ Un faux positif est une alerte qui ne correspond à aucune faille réelle. Ce n'
 | **SonarQube Cloud** | Dans Sonar : *Status* → **False positive** (vulnérabilité) ou **Review** → **Safe** (hotspot), avec un commentaire. Voir [sast-sonarqube.md](sast-sonarqube.md). |
 | **Trivy** | Ajouter l'identifiant CVE dans `.trivyignore`, avec au-dessus un commentaire : justification et date de révision. |
 | **OWASP Dependency-Check** | Ajouter un bloc `<suppress>` **limité à un composant précis** dans `.dependency-check-suppressions.xml`, avec une note. |
+| **OWASP ZAP** (DAST) | Ajouter une ligne `IGNORE` dans `.zap/rules.tsv`, avec au-dessus un commentaire : justification et date de révision. Voir [dast-zap.md](dast-zap.md). |
 | **Gitleaks** | Ajouter l'empreinte (*fingerprint*) de l'alerte dans un fichier `.gitleaksignore`, avec un commentaire. Uniquement pour une valeur qui n'est **pas** un secret (exemple, donnée de test). |
 
 ## 4. Registre unique des exceptions
