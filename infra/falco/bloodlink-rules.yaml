@@ -1,0 +1,93 @@
+# Regles Falco personnalisees BloodLink [SCRUM-269]
+# Chargees apres les regles par defaut. Valide avec Falco 0.42.1 et 0.45.2 (falco -V).
+
+# --- Perimetre ---------------------------------------------------------
+# Namespace Kubernetes de l'application BloodLink (a adapter si different).
+- macro: bl_container
+  condition: >
+    container.id != host and k8s.ns.name = "bloodlink"
+
+- list: bl_shell_binaries
+  items: [sh, bash, dash, ash, zsh, ksh, csh, tcsh]
+
+- list: bl_sensitive_files
+  items: [/etc/shadow, /etc/gshadow, /etc/sudoers]
+
+# Jeton du compte de service monte par Kubernetes (/var/run est un lien vers /run).
+- list: bl_sa_token_files
+  items:
+    - /var/run/secrets/kubernetes.io/serviceaccount/token
+    - /run/secrets/kubernetes.io/serviceaccount/token
+
+- list: bl_private_networks
+  items: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8"]
+
+# Ports SMTP autorises uniquement pour notification-service (Mailtrap / Gmail).
+- list: bl_smtp_ports
+  items: [25, 465, 587, 2525]
+
+- macro: bl_never_true
+  condition: (evt.num = 0)
+
+# --- Exceptions (faux positifs justifies, politique SCRUM-253) -----------
+# Chaque ajout doit etre inscrit au registre de docs/gestion-vulnerabilites.md.
+- macro: bl_shell_exceptions
+  condition: (bl_never_true)
+- macro: bl_sensitive_read_exceptions
+  condition: (bl_never_true)
+- macro: bl_egress_exceptions
+  condition: (bl_never_true)
+
+# --- Regle 1 : shell dans un conteneur BloodLink -------------------------
+- rule: BloodLink - Shell lance dans un conteneur
+  desc: Un shell est lance dans un conteneur de l'application (acces interactif ou reverse shell).
+  condition: >
+    evt.type in (execve, execveat)
+    and proc.name in (bl_shell_binaries)
+    and bl_container
+    and not bl_shell_exceptions
+  output: >
+    Shell lance dans un conteneur BloodLink
+    (user=%user.name shell=%proc.name cmdline=%proc.cmdline parent=%proc.pname
+    pod=%k8s.pod.name ns=%k8s.ns.name container=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [bloodlink, container, shell, mitre_execution]
+
+# --- Regle 2 : lecture d'un fichier sensible ----------------------------
+- rule: BloodLink - Lecture d'un fichier sensible
+  desc: Lecture de /etc/shadow ou du jeton de compte de service depuis un conteneur BloodLink.
+  condition: >
+    evt.type in (open, openat, openat2) and evt.is_open_read = true and fd.typechar = 'f'
+    and (fd.name in (bl_sensitive_files) or fd.name in (bl_sa_token_files))
+    and bl_container
+    and not bl_sensitive_read_exceptions
+  output: >
+    Fichier sensible lu dans un conteneur BloodLink
+    (file=%fd.name user=%user.name proc=%proc.name cmdline=%proc.cmdline
+    pod=%k8s.pod.name ns=%k8s.ns.name container=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [bloodlink, container, filesystem, mitre_credential_access]
+
+# --- Regle 3 : connexion sortante inattendue -----------------------------
+# Inattendue = vers une IP publique, sauf SMTP depuis notification-service.
+- macro: bl_outbound_public
+  condition: >
+    evt.type = connect and (fd.typechar = 4 or fd.typechar = 6)
+    and fd.ip != "0.0.0.0" and not fd.snet in (bl_private_networks)
+    and (evt.rawres >= 0 or evt.res = EINPROGRESS)
+
+- macro: bl_allowed_smtp
+  condition: k8s.pod.name startswith "notification-service" and fd.sport in (bl_smtp_ports)
+
+- rule: BloodLink - Connexion sortante inattendue
+  desc: Un conteneur BloodLink ouvre une connexion vers une IP publique non prevue.
+  condition: >
+    bl_outbound_public and bl_container
+    and not bl_allowed_smtp
+    and not bl_egress_exceptions
+  output: >
+    Connexion sortante inattendue depuis un conteneur BloodLink
+    (dest=%fd.sip:%fd.sport proc=%proc.name cmdline=%proc.cmdline
+    pod=%k8s.pod.name ns=%k8s.ns.name container=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [bloodlink, container, network, mitre_command_and_control]
