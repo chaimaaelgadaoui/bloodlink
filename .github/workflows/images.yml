@@ -1,0 +1,194 @@
+# Durcissement et scan des images Docker [SCRUM-274] (N-6).
+# Meme outil que le SCA (Trivy). Le SCA des dependances reste dans sca.yml.
+#
+# 1. Configuration (trivy config) : a chaque pull request, analyse des Dockerfiles et de toute
+#    infrastructure reconnue par Trivy (Helm, Kubernetes, Terraform). Rouge sur une alerte HIGH ou CRITICAL.
+#    Trivy ne lit pas les fichiers Docker Compose : le job verifie aussi que les images du Compose
+#    ont une version exacte (pas de :latest) et qu'aucun conteneur n'est lance en mode privilegie.
+# 2. Images (trivy image) : les 11 images sont construites sans etre publiees, puis scannees.
+#    Sur main, chaque lundi, et sur les PR qui modifient un Dockerfile ou des dependances
+#    (economie de minutes GitHub Actions). Rouge sur une CVE CRITICAL ; les HIGH sont listees.
+# 3. « Sécurité des images » : resultat global, a rendre obligatoire dans la protection de main.
+#    Il est vert quand les images n'ont pas eu besoin d'etre scannees (PR sans Dockerfile ni dependance).
+#
+# Exceptions (faux positif, faille sans correctif) : .trivyignore avec justification et date de revision,
+# et inscription au registre de docs/gestion-vulnerabilites.md.
+name: Images
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+  configuration:
+    name: Configuration des conteneurs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rapport complet (toutes gravites, ne bloque pas)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src "$TRIVY_IMAGE" config \
+            --skip-dirs '**/node_modules' --skip-dirs '**/target' \
+            --format table --output /src/trivy-config.txt /src
+          cat trivy-config.txt
+
+      - name: Bloquer sur une alerte HIGH ou CRITICAL
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src "$TRIVY_IMAGE" config \
+            --skip-dirs '**/node_modules' --skip-dirs '**/target' \
+            --severity HIGH,CRITICAL --exit-code 1 /src
+
+      - name: Docker Compose (version exacte, pas de mode privilegie)
+        run: |
+          erreurs=0
+          for f in infra/docker-compose*.yml; do
+            if grep -nE '^\s*image:\s*[^:#[:space:]]+(:latest)?\s*$' "$f"; then
+              echo "::error file=$f::image sans version exacte (tag absent ou latest)"; erreurs=1
+            fi
+            if grep -nE '^\s*privileged:\s*true' "$f"; then
+              echo "::error file=$f::conteneur en mode privilegie"; erreurs=1
+            fi
+            if grep -n 'docker.sock' "$f"; then
+              echo "::error file=$f::socket Docker monte dans un conteneur"; erreurs=1
+            fi
+          done
+          exit $erreurs
+
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-trivy-config
+          path: trivy-config.txt
+          if-no-files-found: ignore
+
+  # Sur une PR : un Dockerfile ou des dependances ont-ils change ?
+  perimetre:
+    name: Images concernées ?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      images: ${{ steps.decision.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+
+      - id: filtre
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        with:
+          filters: |
+            images:
+              - '**/Dockerfile'
+              - '*/pom.xml'
+              - 'frontend/package.json'
+              - 'frontend/package-lock.json'
+              - 'frontend/docker/**'
+              - '.trivyignore'
+              - '.github/workflows/images.yml'
+
+      - id: decision
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "images=true" >> "$GITHUB_OUTPUT"
+          else echo "images=${{ steps.filtre.outputs.images }}" >> "$GITHUB_OUTPUT"; fi
+
+  images:
+    name: Image ${{ matrix.service }}
+    needs: perimetre
+    if: needs.perimetre.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - center-service
+          - config-server
+          - donor-service
+          - eureka-server
+          - frontend
+          - loyalty-service
+          - matching-service
+          - notification-service
+          - request-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Construire l'image (sans la publier)
+        run: docker build -t "bloodlink-${{ matrix.service }}:scan" "${{ matrix.service }}"
+
+      - name: Utilisateur non-root et image sans outils de compilation
+        run: |
+          img="bloodlink-${{ matrix.service }}:scan"
+          utilisateur=$(docker image inspect -f '{{.Config.User}}' "$img")
+          echo "Utilisateur : ${utilisateur:-root}"
+          case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; esac
+          if docker run --rm --entrypoint sh "$img" -c 'command -v javac || command -v mvn || [ -d /build/src ] || [ -d /workspace/src ] || [ -d /app/src ]'; then
+            echo "::error::l'image finale contient un JDK, Maven ou le code source"; exit 1
+          fi
+
+      - name: Garder la base de failles de Trivy en cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}-${{ matrix.service }}
+          restore-keys: trivy-db-
+
+      - name: Rapport (HIGH et CRITICAL, ne bloque pas)
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/src" -w /src -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL \
+            --format table --output "/src/trivy-image-${{ matrix.service }}.txt" "bloodlink-${{ matrix.service }}:scan"
+          cat "trivy-image-${{ matrix.service }}.txt"
+
+      - name: Bloquer sur une CVE CRITICAL
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/src" -w /src -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" image --scanners vuln --severity CRITICAL \
+            --ignorefile /src/.trivyignore --exit-code 1 "bloodlink-${{ matrix.service }}:scan"
+
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-trivy-image-${{ matrix.service }}
+          path: trivy-image-${{ matrix.service }}.txt
+          if-no-files-found: ignore
+
+  resultat:
+    name: Sécurité des images
+    needs: [configuration, perimetre, images]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resultat global
+        run: |
+          echo "Configuration : ${{ needs.configuration.result }}"
+          echo "Images        : ${{ needs.images.result }} (scannees : ${{ needs.perimetre.outputs.images }})"
+          [ "${{ needs.configuration.result }}" = "success" ] || exit 1
+          [ "${{ needs.perimetre.result }}" = "success" ] || exit 1
+          case "${{ needs.images.result }}" in success|skipped) ;; *) exit 1 ;; esac

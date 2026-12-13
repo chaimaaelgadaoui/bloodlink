@@ -115,3 +115,24 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(ci)"
+
+  # Images de base des Dockerfiles [SCRUM-274] : versions exactes, mises a jour par PR.
+  - package-ecosystem: docker
+    directories:
+      - "/api-gateway"
+      - "/auth-service"
+      - "/center-service"
+      - "/config-server"
+      - "/donor-service"
+      - "/eureka-server"
+      - "/frontend"
+      - "/loyalty-service"
+      - "/matching-service"
+      - "/notification-service"
+      - "/request-service"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(docker)"

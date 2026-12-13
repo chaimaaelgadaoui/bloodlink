@@ -13,6 +13,7 @@ Les délais et les exceptions suivent la [politique de gestion des vulnérabilit
 | `Détection de secrets` | Gitleaks, `gitleaks.yml` | Un secret dans le code ou dans l'historique Git | 1 secret | `.gitleaksignore`, uniquement pour une valeur qui n'est pas un secret |
 | `SAST SonarQube` | SonarQube Cloud, `sast.yml` | Nouvelle vulnérabilité ou Security Hotspot non revu | Condition de sécurité en échec | Statut dans Sonar avec justification, voir [sast-sonarqube.md](sast-sonarqube.md) |
 | `Analyse des dépendances` | Trivy, `sca.yml` | Dépendance Maven ou npm avec une faille connue | CRITICAL (variable `SCA_SEUIL_BLOQUANT`) | `.trivyignore` avec justification et date de révision |
+| `Sécurité des images` | Trivy, `images.yml` [SCRUM-274], voir [images-docker.md](images-docker.md) | Dockerfile ou infrastructure mal configurés (HIGH/CRITICAL), image en root ou avec JDK/Maven/code source, CVE CRITICAL dans une image | 1 alerte | `.trivyignore` avec justification et date de révision |
 | Tests de sécurité des API | À créer [SCRUM-255] | IDOR, jetons, rôles, limitation de débit | 1 test en échec | Aucune : on corrige |
 | Relecture | GitHub, `CODEOWNERS` | Fusion sans approbation d'un propriétaire du code | 1 approbation | Aucune |
 
@@ -22,7 +23,6 @@ Toute exception est aussi inscrite au registre de la politique. Désactiver un c
 
 | Contrôle | Quand | Pourquoi il n'est pas obligatoire |
 | --- | --- | --- |
-| `Sécurité des images` (Trivy) | `main`, chaque lundi, PR qui modifient un Dockerfile ou des dépendances | Ne tourne pas sur toutes les PR : obligatoire, il bloquerait les autres |
 | OWASP Dependency-Check | Chaque lundi ou à la demande | Second avis |
 | Dependabot | Chaque lundi et dès qu'une faille est publiée | Propose des PR, ne bloque pas |
 
@@ -40,7 +40,7 @@ Dans GitHub : **Settings → Branches** (ou **Rules → Rulesets**).
 - [ ] **Annuler les approbations** après un nouveau push (*Dismiss stale pull request approvals*).
 - [ ] **Relecture des propriétaires du code** exigée (*Require review from Code Owners*).
 - [ ] Branche **à jour** avec `main` avant la fusion (*Require branches to be up to date*).
-- [ ] Checks obligatoires : `backend`, `frontend`, `Détection de secrets`, `SAST SonarQube`, `Analyse des dépendances`.
+- [ ] Checks obligatoires : `backend`, `frontend`, `Détection de secrets`, `SAST SonarQube`, `Analyse des dépendances`, `Sécurité des images`.
 - [ ] Ajouter les tests de sécurité des API aux checks obligatoires quand SCRUM-255 est fusionné.
 - [ ] **Aucun contournement**, administratrices comprises (*Do not allow bypassing the above settings*).
 - [ ] Force push et suppression de `main` interdits.
