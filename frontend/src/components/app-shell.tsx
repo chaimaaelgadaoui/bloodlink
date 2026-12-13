@@ -41,45 +41,55 @@ const navItems: Record<Space, NavItem[]> = {
   ],
 };
 
-/** Page frame shared by the center portal and the donor space: header, sidebar, page title. */
+/** Page frame shared by the center portal and the donor space: header, navigation, page title. */
 export function AppShell({
   space,
   title,
   intro,
   actions,
+  featured = false,
+  summary,
   children,
 }: {
   space: Space;
   title: ReactNode;
   intro?: ReactNode;
   actions?: ReactNode;
+  featured?: boolean;
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <>
       <SiteHeader />
-      <div className="workspace">
-        <aside className="sidebar">
-          <p className="sidebar-title">{space === "center" ? t("centerSpace") : t("donorSpace")}</p>
-          <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>
-            {navItems[space].map(({ to, key, icon: Icon }) => (
-              // Cast: route paths are checked by the generated route tree at build time.
-              <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>
-                <Icon size={18} aria-hidden />
-                <span>{t(key)}</span>
-              </Link>
-            ))}
-          </nav>
-        </aside>
-        <main className="workspace-main">
-          <div className="page-head">
-            <div>
-              <h1 className="page-title">{title}</h1>
-              {intro && <p className="page-intro">{intro}</p>}
-            </div>
-            {actions && <div className="page-actions">{actions}</div>}
+      <div className="workspace public-pattern" data-space={space}>
+        <div className="portal-navigation">
+          <div className="portal-navigation-inner container-id">
+            <p className="portal-space-label">
+              {space === "center" ? t("centerSpace") : t("donorSpace")}
+            </p>
+            <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>
+              {navItems[space].map(({ to, key, icon: Icon }) => (
+                // Cast: route paths are checked by the generated route tree at build time.
+                <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>
+                  <Icon size={18} aria-hidden />
+                  <span>{t(key)}</span>
+                </Link>
+              ))}
+            </nav>
           </div>
+        </div>
+        <main className="workspace-main container-id">
+          <header className={featured ? "portal-feature" : "page-head"}>
+            <div className={featured ? "portal-title hero-copy" : "portal-title"}>
+              <h1 className={featured ? "editorial-title" : "page-title"}>{title}</h1>
+              {intro && <p className={featured ? "hero-description" : "page-intro"}>{intro}</p>}
+              {featured && actions && <div className="hero-actions">{actions}</div>}
+            </div>
+            {summary}
+            {!featured && actions && <div className="page-actions">{actions}</div>}
+          </header>
           <div className="stack">{children}</div>
         </main>
       </div>

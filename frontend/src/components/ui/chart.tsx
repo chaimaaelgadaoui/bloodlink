@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 
+import { couleurSure, identifiantSur } from "@/lib/css-safe";
 import { cn } from "@/lib/utils";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -63,22 +64,27 @@ ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color);
+  const idSur = identifiantSur(id);
 
-  if (!colorConfig.length) {
+  if (!colorConfig.length || !idSur) {
     return null;
   }
 
+  // Seul HTML injecté de l'application : du CSS dont chaque clé et chaque couleur passe par une liste blanche.
   return (
     <style
       dangerouslySetInnerHTML={{
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${idSur}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
-    const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
+    const color = couleurSure(
+      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color,
+    );
+    const cle = identifiantSur(key);
+    return color && cle ? `  --color-${cle}: ${color};` : null;
   })
   .join("\n")}
 }

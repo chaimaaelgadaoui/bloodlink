@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
@@ -11,6 +12,7 @@ import { useEffect } from "react";
 import { Toaster } from "sonner";
 import { useTranslation } from "react-i18next";
 
+import { AccountSceneProvider } from "@/components/account-scene";
 import { applyStoredLanguage } from "@/i18n";
 
 function NotFoundComponent() {
@@ -77,6 +79,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname.replace(/\/$/, ""),
+  });
+  const account = ["/login", "/register", "/verify-email", "/verify-otp"].includes(pathname);
 
   useEffect(() => {
     applyStoredLanguage();
@@ -88,7 +94,9 @@ function RootComponent() {
       <HeadContent />
       <Toaster position="top-center" richColors />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <AccountSceneProvider active={account}>
+        <Outlet />
+      </AccountSceneProvider>
     </QueryClientProvider>
   );
 }

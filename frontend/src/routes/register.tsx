@@ -1,4 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
@@ -47,6 +49,7 @@ type RegisterValues = {
 function RegisterPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<RegisterValues>({
     // Cast: le formulaire manipule des strings (inputs HTML), le schéma Zod
     // les convertit/valide (nombre, enum). Les deux types diffèrent volontairement.
@@ -73,19 +76,25 @@ function RegisterPage() {
       void navigate({ to: "/verify-email" as "/" });
     } catch (e) {
       // [SCRUM-246] E-mail deja pris (409) : message clair et traduit, au lieu du texte brut du backend
-      toast.error(e instanceof ApiError && e.status === 409 ? t("emailTaken") : errorMessage(e, t));
+      if (e instanceof ApiError && e.status === 409) {
+        form.setError("email", { message: "emailTaken" }, { shouldFocus: true });
+      } else {
+        toast.error(errorMessage(e, t));
+      }
     }
   });
 
   return (
     <>
       <SiteHeader />
-      <AuthLayout title={t("registerTitle")} description={t("registerDescription")}>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>{t("register")}</h1>
-        <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 6 }}>
-          {t("registerDescription")}
-        </p>
-        <form onSubmit={onSubmit} noValidate style={{ display: "grid", gap: 16, marginTop: 20 }}>
+      <AuthLayout
+        stage="register"
+        title={t("registerTitle")}
+        description={t("registerDescription")}
+      >
+        <h1 className="auth-panel-title">{t("register")}</h1>
+        <p className="auth-panel-description">{t("registerDescription")}</p>
+        <form onSubmit={onSubmit} noValidate className="auth-panel-form">
           <div className="form-grid">
             <div className="field">
               <label htmlFor="nom">{t("name")}</label>
@@ -96,9 +105,18 @@ function RegisterPage() {
             </div>
             <div className="field">
               <label htmlFor="email">{t("email")}</label>
-              <input id="email" type="email" autoComplete="email" {...form.register("email")} />
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "register-email-error" : undefined}
+                {...form.register("email")}
+              />
               {errors.email && (
-                <span className="field-error">{t(errors.email.message ?? "invalid")}</span>
+                <span id="register-email-error" className="field-error" role="alert">
+                  {t(errors.email.message ?? "invalid")}
+                </span>
               )}
             </div>
             <div className="field">
@@ -115,15 +133,10 @@ function RegisterPage() {
               )}
             </div>
             <div className="field">
-              <label htmlFor="password">{t("password")}</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                {...form.register("password")}
-              />
-              {errors.password && (
-                <span className="field-error">{t(errors.password.message ?? "invalid")}</span>
+              <label htmlFor="dateNaissance">{t("birthDate")}</label>
+              <input id="dateNaissance" type="date" {...form.register("dateNaissance")} />
+              {errors.dateNaissance && (
+                <span className="field-error">{t(errors.dateNaissance.message ?? "invalid")}</span>
               )}
             </div>
             <div className="field">
@@ -138,13 +151,6 @@ function RegisterPage() {
               </select>
               {errors.groupeSanguin && (
                 <span className="field-error">{t(errors.groupeSanguin.message ?? "invalid")}</span>
-              )}
-            </div>
-            <div className="field">
-              <label htmlFor="dateNaissance">{t("birthDate")}</label>
-              <input id="dateNaissance" type="date" {...form.register("dateNaissance")} />
-              {errors.dateNaissance && (
-                <span className="field-error">{t(errors.dateNaissance.message ?? "invalid")}</span>
               )}
             </div>
             <div className="field">
@@ -173,30 +179,58 @@ function RegisterPage() {
                 ))}
               </select>
             </div>
+            <div className="field form-wide">
+              <label htmlFor="password">{t("password")}</label>
+              <div className="password-control">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby="password-hint"
+                  {...form.register("password")}
+                />
+                <button
+                  type="button"
+                  aria-label={t("showPassword")}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+                </button>
+              </div>
+              <small
+                id="password-hint"
+                className={errors.password ? "field-error" : "registration-note"}
+              >
+                {t(errors.password?.message ?? "invalidPassword")}
+              </small>
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={form.formState.isSubmitting}
-            style={{
-              background: "var(--primary)",
-              color: "var(--primary-foreground)",
-              border: 0,
-              borderRadius: 6,
-              padding: "12px 18px",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            {t("createAccount")}
-          </button>
-          <small style={{ color: "var(--muted-foreground)", fontSize: 11 }}>
+          <small className="registration-note">
             {t("consent")} · {t("demoHint")}
           </small>
+          <div className="registration-actions">
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={form.formState.isSubmitting}
+            >
+              {t("createAccount")}
+              {form.formState.isSubmitting && (
+                <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />
+              )}
+            </button>
+            <Link to="/" className="back-home">
+              <ArrowLeft size={15} aria-hidden />
+              {t("backHome")}
+            </Link>
+          </div>
           <p style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
             {t("hasAccount")}{" "}
-            <a href="/login" style={{ color: "var(--primary)", fontWeight: 700 }}>
+            <Link to="/login" style={{ color: "var(--primary)", fontWeight: 700 }}>
               {t("login")}
-            </a>
+            </Link>
           </p>
         </form>
       </AuthLayout>
