@@ -6,4 +6,21 @@
 # avec : justification, personne qui l'accepte, date de revision (180 jours maximum), ET la meme ligne dans
 # le registre de docs/gestion-vulnerabilites.md, dans la meme PR. Jamais d'IGNORE sur une gravite entiere.
 #
-# (aucune exception a ce jour : a remplir apres le premier scan sur le staging)
+# Exceptions issues du premier scan (13/12/2026), inscrites au registre de docs/gestion-vulnerabilites.md.
+#
+# 40018 SQL Injection (HIGH) sur POST /requests, parametre groupeSanguin : faux positif.
+# Les deux charges (A_POSITIF AND 1=1 / AND 1=2) recoivent la meme reponse 400 : le champ est une enumeration
+# fermee, refusee avant tout acces a la base ; aucune requete SQL n'est construite avec une chaine (JPA uniquement).
+# Route interne du request-service, non routee par la gateway. Revision : 2027-06-01.
+40018	IGNORE	/requests$
+# 10055 CSP style-src 'unsafe-inline' (MEDIUM) : risque accepte. Les graphiques et la carte Leaflet posent des
+# styles en ligne ; script-src reste 'self' (aucun script en ligne). Voir docs/securite-frontend.md. Revision : 2027-06-01.
+10055	IGNORE	
+# 90003 Sub Resource Integrity absente (MEDIUM) sur la feuille Google Fonts : risque accepte. Google genere ce CSS
+# selon le navigateur, son empreinte change : un attribut integrity casserait l'affichage. La CSP limite les styles
+# et polices a fonts.googleapis.com et fonts.gstatic.com. C'est la seule ressource externe du site. Revision : 2027-06-01.
+90003	IGNORE	
+# 10021 X-Content-Type-Options absent (LOW) sur les ports internes des services : faux positif pour un navigateur.
+# Le scan d'API interroge les services directement sur le reseau du staging ; tout ce qui sort vers un navigateur
+# passe par la gateway, qui ajoute nosniff a chaque reponse (route et refus 401/403). Revision : 2027-06-01.
+10021	IGNORE	^http://(donor|request|center|loyalty)-service:

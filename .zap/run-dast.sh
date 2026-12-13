@@ -5,13 +5,13 @@
 #   .zap/run-dast.sh api      <nom> <url-openapi>
 #   .zap/run-dast.sh barriere            (echoue si une alerte HIGH est dans rapport-dast/*.json)
 # Variables :
-#   ZAP_IMAGE              image ZAP (defaut : ghcr.io/zaproxy/zaproxy:stable)
+#   ZAP_IMAGE              image ZAP (defaut : ghcr.io/zaproxy/zaproxy:2.17.1, version exacte)
 #   DAST_RESEAU_DOCKER     reseau Docker a rejoindre (defaut : host)
 #   DAST_HOTES_AUTORISES   liste d'hotes autorises separes par des virgules
 # Regle de securite : seuls les hotes de l'equipe (staging, demo) sont scannes, jamais un systeme tiers.
 set -euo pipefail
 
-ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
+ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:2.17.1}"
 RESEAU="${DAST_RESEAU_DOCKER:-host}"
 HOTES_AUTORISES="${DAST_HOTES_AUTORISES:-}"
 SORTIE="${DAST_SORTIE:-rapport-dast}"
@@ -80,7 +80,28 @@ case "$mode" in
       echo "|---|---|---|---|---|"
     } | tee "$SORTIE/resume.md"
     for f in "${fichiers[@]}"; do
-      read -r h m l i < <(jq -r '[.site[]?.alerts[]?.riskcode] | "\(map(select(.=="3"))|length) \(map(select(.=="2"))|length) \(map(select(.=="1"))|length) \(map(select(.=="0"))|length)"' "$f")
+      # Les exceptions IGNORE de .zap/rules.tsv (id de regle + regex d'URL facultative) ne comptent pas.
+      read -r h m l i < <(python3 - "$f" "$REGLES" <<'PY'
+import json, re, sys
+rapport, regles = sys.argv[1], sys.argv[2]
+ignores = []
+for ligne in open(regles, encoding="utf-8"):
+    if ligne.startswith("#") or not ligne.strip():
+        continue
+    champs = ligne.rstrip("\n").split("\t")
+    if len(champs) >= 2 and champs[1] == "IGNORE":
+        ignores.append((champs[0], champs[2] if len(champs) > 2 and champs[2] else None))
+compte = {"3": 0, "2": 0, "1": 0, "0": 0}
+for site in json.load(open(rapport, encoding="utf-8")).get("site", []):
+    for alerte in site.get("alerts", []):
+        restantes = [i for i in alerte.get("instances", [])
+                     if not any(r == alerte["pluginid"] and (rx is None or re.search(rx, i.get("uri", "")))
+                                for r, rx in ignores)]
+        if restantes:
+            compte[alerte["riskcode"]] += 1
+print(compte["3"], compte["2"], compte["1"], compte["0"])
+PY
+)
       echo "| $(basename "$f" .json) | $h | $m | $l | $i |" | tee -a "$SORTIE/resume.md"
       total=$((total + h))
     done

@@ -53,8 +53,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Image ZAP officielle. Pour figer une version : variable ZAP_IMAGE (ex. ghcr.io/zaproxy/zaproxy:2.x.y).
-  ZAP_IMAGE: ${{ vars.ZAP_IMAGE || 'ghcr.io/zaproxy/zaproxy:stable' }}
+  # Image ZAP officielle en version exacte (modifiable par la variable du depot ZAP_IMAGE).
+  ZAP_IMAGE: ${{ vars.ZAP_IMAGE || 'ghcr.io/zaproxy/zaproxy:2.17.1' }}
 
 jobs:
   dast-staging:

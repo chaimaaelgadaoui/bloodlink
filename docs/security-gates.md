@@ -12,8 +12,8 @@ Les délais et les exceptions suivent la [politique de gestion des vulnérabilit
 | `frontend` | TypeScript et Vite, `ci.yml` | Erreur de type ou de build du frontend | 1 erreur | Aucune : on corrige |
 | `Détection de secrets` | Gitleaks, `gitleaks.yml` | Un secret dans le code ou dans l'historique Git | 1 secret | `.gitleaksignore`, uniquement pour une valeur qui n'est pas un secret |
 | `SAST SonarQube` | SonarQube Cloud, `sast.yml` | Nouvelle vulnérabilité ou Security Hotspot non revu | Condition de sécurité en échec | Statut dans Sonar avec justification, voir [sast-sonarqube.md](sast-sonarqube.md) |
-| `Analyse des dépendances` | Trivy, `sca.yml` | Dépendance Maven ou npm avec une faille connue | CRITICAL (variable `SCA_SEUIL_BLOQUANT`) | `.trivyignore` avec justification et date de révision |
 | `DAST staging` | OWASP ZAP, `dast.yml` (appelé par `deploy.yml`) | Promotion vers la demo si une alerte HIGH est trouvée sur le staging | 1 alerte HIGH | `.zap/rules.tsv` + registre, voir [dast-zap.md](dast-zap.md) |
+| `Analyse des dépendances` | Trivy, `sca.yml` | Dépendance Maven ou npm avec une faille connue | CRITICAL (variable `SCA_SEUIL_BLOQUANT`) | `.trivyignore` avec justification et date de révision |
 | Tests de sécurité des API | À créer [SCRUM-255] | IDOR, jetons, rôles, limitation de débit | 1 test en échec | Aucune : on corrige |
 | Relecture | GitHub, `CODEOWNERS` | Fusion sans approbation d'un propriétaire du code | 1 approbation | Aucune |
 
