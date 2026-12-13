@@ -7,16 +7,19 @@ export default defineConfig({
   timeout: 120_000,
   workers: 1,
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: process.env["FRONT_URL"] ?? "http://localhost:5173",
     trace: "off",
     locale: "fr-FR",
     timezoneId: "Africa/Casablanca",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:5173",
-    reuseExistingServer: false,
-    env: { VITE_USE_MOCK: "false", VITE_API_URL: "http://localhost:8080" },
-  },
+  // FRONT_URL : cible un frontend déjà servi (image Nginx, build statique) au lieu du serveur de dev.
+  webServer: process.env["FRONT_URL"]
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: "http://localhost:5173",
+        reuseExistingServer: false,
+        env: { VITE_USE_MOCK: "false", VITE_API_URL: "http://localhost:8080" },
+      },
 });
