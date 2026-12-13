@@ -23,6 +23,8 @@ spring:
           # Evite les en-tetes CORS en double si un service ajoute aussi les siens
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+            # Le navigateur ne devine jamais le type d'une reponse de l'API (alerte du scan DAST OWASP ZAP) [SCRUM-263]
+            - SetResponseHeader=X-Content-Type-Options, nosniff
           routes:
             # [SCRUM-109] Journal d'audit des acces donneurs : /api/admin/audit/** -> donor-service.
             # Doit rester AVANT la route auth-service (/api/admin/**), sinon elle l'emporterait.

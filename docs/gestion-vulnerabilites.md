@@ -2,7 +2,7 @@
 
 Détecter ne suffit pas : chaque vulnérabilité trouvée est **corrigée** ou **acceptée de façon tracée**. Une alerte justifiée ne doit jamais se confondre avec une alerte oubliée.
 
-Cette politique couvre les alertes de **SonarQube Cloud** (SAST), **Trivy** (SCA), **Gitleaks** (secrets), et les signalements faits par une personne (voir [SECURITY.md](../SECURITY.md)).
+Cette politique couvre les alertes de **SonarQube Cloud** (SAST), **OWASP ZAP** (DAST), **Trivy** (SCA), **Gitleaks** (secrets), et les signalements faits par une personne (voir [SECURITY.md](../SECURITY.md)).
 
 ## 1. Délais de correction
 
@@ -52,6 +52,7 @@ Un faux positif est une alerte qui ne correspond à aucune faille réelle. Ce n'
 | **SonarQube Cloud** | Dans Sonar : *Status* → **False positive** (vulnérabilité) ou **Review** → **Safe** (hotspot), avec un commentaire. Voir [sast-sonarqube.md](sast-sonarqube.md). |
 | **Trivy** | Ajouter l'identifiant CVE dans `.trivyignore`, avec au-dessus un commentaire : justification et date de révision. |
 | **OWASP Dependency-Check** | Ajouter un bloc `<suppress>` **limité à un composant précis** dans `.dependency-check-suppressions.xml`, avec une note. |
+| **OWASP ZAP** (DAST) | Ajouter une ligne `IGNORE` dans `.zap/rules.tsv`, avec au-dessus un commentaire : justification et date de révision. Voir [dast-zap.md](dast-zap.md). |
 | **Gitleaks** | Ajouter l'empreinte (*fingerprint*) de l'alerte dans un fichier `.gitleaksignore`, avec un commentaire. Uniquement pour une valeur qui n'est **pas** un secret (exemple, donnée de test). |
 
 ## 4. Registre unique des exceptions
@@ -62,6 +63,10 @@ Toute exception est inscrite ici. Une exception présente dans un outil mais abs
 | --- | --- | --- | --- | --- | --- |
 | Dependency-Check | CVE d'XStream (CPE `xstream:xstream`) | `mxparser` 1.2.2 (via `eureka-client`) | Faux positif : confusion de version entre `mxparser` 1.2.2 et XStream. Le projet utilise XStream 1.4.21, analysé normalement. | À confirmer | 2027-03-01 |
 | Dependency-Check | CVE-2026-53914 | `kotlin-stdlib` (matching-service) | Non applicable : la faille concerne les outils de build Kotlin, pas la bibliothèque d'exécution. Aucun build Kotlin dans le projet. | À confirmer | 2027-03-01 |
+| OWASP ZAP | 40018 SQL Injection (HIGH) | request-service, `POST /requests`, paramètre `groupeSanguin` | Faux positif : les charges `AND 1=1` et `AND 1=2` reçoivent la même réponse 400 (énumération fermée, refusée avant tout accès à la base), aucune requête SQL construite avec une chaîne. Route interne, non routée par la gateway. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
+| OWASP ZAP | 10055 CSP `style-src 'unsafe-inline'` (MEDIUM) | frontend | Risque accepté : styles en ligne des graphiques et de Leaflet ; `script-src 'self'` sans script en ligne. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
+| OWASP ZAP | 90003 Sub Resource Integrity absente (MEDIUM) | frontend, feuille Google Fonts | Risque accepté : CSS généré par Google selon le navigateur, empreinte variable ; CSP limitée à `fonts.googleapis.com` et `fonts.gstatic.com`. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
+| OWASP ZAP | 10021 X-Content-Type-Options absent (LOW) | ports internes des services | Faux positif pour un navigateur : la gateway ajoute `nosniff` à toutes ses réponses ; les services ne sont joignables que sur le réseau interne. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
 
 Aucune exception à ce jour pour Trivy (`.trivyignore` vide) ni pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
 

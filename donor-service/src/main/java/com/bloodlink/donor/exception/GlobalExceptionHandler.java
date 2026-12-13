@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -46,6 +47,15 @@ public class GlobalExceptionHandler {
         return construire(HttpStatus.BAD_REQUEST,
                 "Corps de requete invalide (dates au format AAAA-MM-JJ, nombres sans guillemets)",
                 request, null);
+    }
+
+    // 400 : parametre d'URL du mauvais type (identifiant non numerique, date illisible) [SCRUM-263]
+    // Sans ce cas, l'erreur tombait dans le 500 generique (constat du scan DAST OWASP ZAP).
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErreurResponse> parametreInvalide(MethodArgumentTypeMismatchException ex,
+                                                            HttpServletRequest request) {
+        return construire(HttpStatus.BAD_REQUEST,
+                "Parametre invalide : " + ex.getName(), request, null);
     }
 
     // 400 : fichier vide, type non autorise ou contenu falsifie [SCRUM-74]

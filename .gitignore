@@ -1,3 +1,6 @@
+# Rapports des scans DAST OWASP ZAP (SCRUM-263)
+rapport-dast/
+
 # Java / Maven
 target/
 *.class
