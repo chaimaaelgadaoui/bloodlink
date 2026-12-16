@@ -96,10 +96,14 @@ Gmail, stockage Blob, Traefik et NSG ; flux F11, F13.
 | N° | Élément ou flux | Lettre | Scénario de menace | Mesure existante | P | I |
 | --- | --- | --- | --- | --- | --- | --- |
 | SE-1 | Sauvegardes (F13) | I | Une sauvegarde volée dans le stockage Blob expose toutes les données des donneurs | Chiffrement avant envoi et accès privé prévus | 1 | 3 |
-| SE-2 | | | | | | |
-| SE-3 | | | | | | |
-| SE-4 | | | | | | |
-| SE-5 | | | | | | |
+| SE-2 | center, loyalty, notification : appel direct sans passer par la gateway | S | Un attaquant qui atteint le réseau interne appelle un service en posant lui-même `X-User-Role: ADMIN` ou `CENTRE` et se fait passer pour un autre compte. | La gateway supprime puis repose ces en-têtes ; ports non publiés dans le Compose complet ; pas de Spring Security dans les services ; NetworkPolicy prévue (SCRUM-261) | 2 | 3 |
+| SE-3 | Kafka, topic `don-valide` (center, loyalty) | T | Un faux message `don-valide`, publié sur Kafka sans authentification, gonfle le stock de sang d'un centre et crédite des points à un donneur. | Unicité sur `don_id` ; contrôle du groupe sanguin et de la quantité ; aucune authentification Kafka | 2 | 2 |
+| SE-4 | Validation des codes de récompense (loyalty) | R | Un administrateur nie avoir validé un code de récompense, et rien ne permet de prouver qui l'a fait. | Validation réservée au rôle ADMIN ; code à usage unique ; date d'utilisation enregistrée ; identité de l'administrateur non enregistrée | 2 | 2 |
+| SE-5 | E-mails vers Gmail (F11, notification) | I | Un mot de passe d'application qui fuit, ou une connexion SMTP sans chiffrement, expose des adresses et des e-mails d'urgence contenant le groupe sanguin. | Identifiants en variables d'environnement ; STARTTLS activé mais pas exigé ; adresses masquées dans les journaux | 2 | 2 |
+| SE-6 | Traefik et gateway (ports 80/443) | D | Un flot de requêtes sur la VM unique rend toute l'application indisponible. | NSG limité à 80/443 ; limitation de débit dans la gateway avec Redis (SCRUM-104), qui laisse passer si Redis est indisponible ; protection réseau contre un flot massif et configuration Traefik : à vérifier | 2 | 3 |
+| SE-7 | NSG Azure et SSH vers la VM | E | Une règle SSH temporaire oubliée, ou une clé SSH volée, donne un accès administrateur à la VM, donc à K3s et à toutes les bases. | NSG : seuls 80/443 ouverts ; SSH limité à une IP et désactivé par défaut ; clé obligatoire et root interdit (Terraform, pas encore déployé) | 2 | 3 |
+| SE-8 | `/actuator/prometheus` (center, loyalty, notification) | I | Les métriques exposées révèlent les services, les volumes d'activité et les erreurs à qui atteint le port. | Exposition limitée à `health,info,prometheus` ; la gateway ne laisse publique que sa route `/actuator/health` ; aucune authentification sur les métriques | 2 | 1 |
+| SE-9 | PostgreSQL center, loyalty, notification | E | Le compte applicatif peut modifier le schéma (`ddl-auto: update`) : une faille dans un service permet de modifier ou supprimer des tables. | Une base par service ; mot de passe en variable d'environnement ; requêtes natives à paramètres liés ; droits du compte et chiffrement au repos : à vérifier | 1 | 3 |
 
 ### 5.4 Soukaina : frontend, utilisateurs, chaîne CI/CD
 
