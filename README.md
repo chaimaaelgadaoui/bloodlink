@@ -57,6 +57,33 @@ cd config-server && ./mvnw spring-boot:run
 cd frontend && npm install && npm start
 ```
 
+### 🚦 Limitation du nombre de requêtes (rate limiting)
+
+La gateway limite le nombre de requêtes pour bloquer la force brute et les abus (SCRUM-104).
+Au-delà de la limite, elle répond **`429 Too Many Requests`** avec l'en-tête **`Retry-After`**
+(nombre de secondes à attendre), **sans appeler le service**.
+
+| Routes | Limite par défaut | Compteur | Variable |
+|---|---|---|---|
+| Routes sensibles : `login`, `verify-otp`, `verify-email`, `activer-compte`, `register`, `resend-otp`, `resend-verification`, `2fa/setup-connexion`, `2fa/activer`, `2fa/desactiver` | **5 / minute** | par adresse IP **et** par route | `RATE_LIMIT_CONNEXION_PAR_MINUTE` |
+| Toutes les autres routes | **100 / minute** | par utilisateur connecté (par IP sans jeton) | `RATE_LIMIT_UTILISATEUR_PAR_MINUTE` |
+
+- L'adresse IP utilisée est celle de la connexion. L'en-tête `X-Forwarded-For` est ignoré, car le client peut l'écrire lui-même.
+- Le frontend peut lire `Retry-After` (exposé par CORS) pour afficher « réessayez dans X secondes ».
+
+**Redis (service `redis` de `infra/docker-compose.full.yml`)** garde les compteurs. Il est sécurisé :
+
+- **aucun port publié** : il n'est joignable que par la gateway, sur le réseau Docker ;
+- utilisateur `default` **désactivé** ; la gateway utilise l'utilisateur ACL **`gateway`**, limité aux commandes du rate limiting (`EVAL`, `EVALSHA`, `GET`, `SETEX`, `TIME`) et aux clés `request_rate_limiter.*` ;
+- mot de passe **`REDIS_GATEWAY_PASSWORD`** dans `infra/.env` (Docker refuse de démarrer s'il manque) ;
+- **sans persistance** : pas de volume, ni sauvegarde RDB ni AOF (les compteurs sont temporaires).
+
+Côté gateway : `REDIS_HOST` (défaut `localhost`), `REDIS_PORT` (défaut `6379`), `REDIS_GATEWAY_USER` (défaut `gateway`), `REDIS_GATEWAY_PASSWORD`, avec un délai court (0,5 s) pour ne jamais bloquer une requête.
+
+**Si Redis est indisponible**, la gateway **laisse passer les requêtes** (pas de limitation pendant la panne) : pas d'erreur 500, pas d'attente longue. Ce choix privilégie la **disponibilité** de BloodLink ; la double authentification protège toujours la connexion pendant la panne. Ce comportement est vérifié par le test `RateLimitingSansRedisTest`. En lançant la gateway avec `mvnw` (hors Docker), Redis n'est pas joignable : la limitation est donc désactivée en local.
+
+**Tests** (api-gateway, Docker nécessaire) : `RateLimitingTest` (6 connexions rapides depuis la même IP → la 6e reçoit 429 avec `Retry-After: 12`, avec un Redis qui a les mêmes règles ACL que le Compose) et `RateLimitingSansRedisTest`.
+
 ### 📊 Monitoring (Prometheus + Grafana)
 
 ```bash
@@ -210,13 +237,15 @@ Pour tracer un nouvel accès, poser `@AuditAcces(action = "...", cible = ...)` s
 
 ### 🛡️ Analyse des dépendances (SCA)
 
-Le workflow `.github/workflows/sca.yml` [SCRUM-108] cherche les failles connues dans les dépendances et les images Docker, à chaque Pull Request vers `main` et chaque lundi :
+Le workflow `.github/workflows/sca.yml` [SCRUM-108] cherche les failles connues dans les dépendances et les images Docker, pour les dépendances à chaque Pull Request vers `main`, à chaque push sur `main` et chaque lundi :
 
 - **Trivy (dépendances)** : lit les `pom.xml` et `package-lock.json` ;
-- **Trivy (images)** : construit puis scanne l'image Docker de chaque service ;
-- **OWASP Dependency-Check** : second avis sur les dépendances Maven (nécessite le secret GitHub `NVD_API_KEY`, gratuit sur nvd.nist.gov ; sans lui, ce job est ignoré).
+- **Sécurité des images** : construit puis scanne l'image Docker de chaque service, sur `main`, chaque lundi, et sur les PR qui modifient un Dockerfile ou des dépendances (check non obligatoire) ;
+- **OWASP Dependency-Check** : second avis sur les dépendances Maven, chaque lundi ou à la demande, pas sur les PR (nécessite le secret GitHub `NVD_API_KEY`, gratuit sur nvd.nist.gov ; sans lui, ce job est ignoré).
 
-Le pipeline devient **rouge** si une faille **CRITICAL avec correctif disponible** est trouvée. Les failles HIGH sont seulement listées dans les rapports (artefacts du workflow).
+Le check **Analyse des dépendances** devient **rouge** si une faille **CRITICAL** est trouvée, avec ou sans correctif (seuil modifiable par la variable de dépôt `SCA_SEUIL_BLOQUANT`). Les images Docker bloquent seulement sur une CRITICAL qui a un correctif. Les failles HIGH sont listées dans les rapports (artefacts du workflow).
+
+**Dependabot** (`.github/dependabot.yml`) propose chaque lundi des mises à jour Maven, npm et GitHub Actions, par Pull Request relue comme les autres.
 
 Lancer Trivy en local (Docker suffit, rien à installer) :
 
