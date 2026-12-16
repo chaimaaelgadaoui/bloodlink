@@ -19,6 +19,9 @@ spring:
 bloodlink:
   documents:
     dossier: uploads/documents
+  # [SCRUM-109] IP reelle du client, posee par la gateway (ClientIpFilter remplace celle envoyee par le client)
+  audit:
+    entete-ip: X-Client-Ip
   # [SCRUM-102] Cle AES-256 (32 octets en Base64) : uniquement depuis infra/.env, jamais dans Git
   chiffrement:
     cle: ${DONNEES_CLE_CHIFFREMENT:}

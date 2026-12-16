@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -41,7 +42,9 @@ public class AuditService {
     }
 
     /** Ajoute une ligne par donneur concerne (un meme donneur n'est note qu'une fois par appel). */
-    @Transactional
+    // Transaction propre : l'audit est souvent appele pendant une lecture en lecture seule (readOnly),
+    // ou PostgreSQL refuse tout INSERT [SCRUM-256].
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void tracer(Long acteurId, String acteurRole, String action, String typeDonnee,
                        Collection<Long> donneurIds, String adresseIp) {
         LocalDateTime maintenant = LocalDateTime.now();
