@@ -11,15 +11,15 @@
 
 ## 2. Synthèse
 
-**39 menaces** : 10 élevées, 26 moyennes, 3 faibles.
+**40 menaces** : 10 élevées, 27 moyennes, 3 faibles.
 
 | Catégorie STRIDE | S | T | R | I | D | E |
 | --- | --- | --- | --- | --- | --- | --- |
-| Nombre | 7 | 7 | 3 | 13 | 5 | 4 |
+| Nombre | 8 | 7 | 3 | 13 | 5 | 4 |
 
 | Responsable | Menaces | Élevées |
 | --- | --- | --- |
-| Chaimaa (CE) | 10 | 2 |
+| Chaimaa (CE) | 11 | 2 |
 | Kaoutar (KK) | 10 | 2 |
 | Sara (SE) | 9 | 3 |
 | Soukaina (B) | 10 | 3 |
@@ -39,7 +39,7 @@
 | B-3 | Sur un Wi-Fi public, mot de passe, JWT et données de santé interceptés | Réduire : HTTPS + HSTS | SCRUM-261 |
 | B-9 | Un secret commité devient public, historique compris | Réduire : garder Gitleaks bloquant | — |
 
-**Regroupements :** KK-1 et SE-2 décrivent le même risque (faux en-tête de rôle par appel direct), comme CE-1 et SE-3 (faux message `don-valide`). La **NetworkPolicy (SCRUM-261)** traite à elle seule 8 menaces : CE-1, CE-5, KK-1, KK-8, KK-9, SE-2, SE-3, et une partie de SE-6.
+**Regroupements :** KK-1 et SE-2 décrivent le même risque (faux en-tête de rôle par appel direct), comme CE-1 et SE-3 (faux message `don-valide`). La **NetworkPolicy (SCRUM-261)** traite à elle seule 9 menaces : CE-1, CE-5, CE-11, KK-1, KK-8, KK-9, SE-2, SE-3, et une partie de SE-6.
 
 ## 4. Registre complet
 
@@ -55,6 +55,7 @@
 | CE-8 | PostgreSQL partagé | I | Un service compromis utilise le même compte de base et lit aussi `auth_db` | Un seul utilisateur pour les bases (à vérifier) | 2 | 3 | 6 🔴 Élevé | Réduire : un compte par base, droits minimaux | — |
 | CE-9 | Runner de déploiement (F15, F16) | T | Une image modifiée ou non signée est déployée | Signature Cosign des images (PR #141 et #149, fusionnées le 16/12) ; `cosign verify` bloquant prévu | 1 | 3 | 3 🟠 Moyen | Réduire : vérification bloquante au déploiement | SCRUM-262 |
 | CE-10 | API Kubernetes (F18) | E | Le jeton du runner a trop de droits : vol = contrôle du cluster | Droits limités aux namespaces de l'application prévus | 1 | 3 | 3 🟠 Moyen | Réduire : RBAC minimal | SCRUM-262 |
+| CE-11 | request-service (anciennes routes `/requests`, `/dons`) | S | Un appel direct au service (réseau interne) envoie le `centreId`, le `donneurId` ou le `validePar` d'un autre compte : fausse demande, fausse réponse ou faux don validé | Les routes du frontend (`/api/...`) vérifient la signature du JWT et le propriétaire ; les anciennes routes, sans chemin dans la gateway, font confiance au corps de la requête (signalé par Sara le 16/12) | 1 | 3 | 3 🟠 Moyen | Réduire : supprimer les anciennes routes ; NetworkPolicy | SCRUM-261 |
 | KK-1 | Gateway → services (F5) | S | Appel direct à un service avec un faux en-tête `X-User-Role: CENTRE` | La gateway efface les faux en-têtes ; ports des services non publiés ; NetworkPolicy prévue | 2 | 3 | 6 🔴 Élevé | Réduire : NetworkPolicy (même risque que SE-2) | SCRUM-261 |
 | KK-2 | API Gateway | S | Faux jeton JWT pour se faire passer pour un administrateur | Signature vérifiée ; `JWT_SECRET` hors du code et changé | 1 | 3 | 3 🟠 Moyen | Accepter (mesure en place) | — |
 | KK-3 | API Gateway | D | Inonder la gateway de requêtes | Limitation 100/min par utilisateur, 429 + Retry-After (PR #95) | 2 | 2 | 4 🟠 Moyen | Accepter (mesure en place) | — |
@@ -92,6 +93,7 @@
 | B-8 | Protection de `main` activée et testée (« Merging is blocked, waiting on code owner review ») | P passe de 2 à 1 : niveau 6 → 3 |
 | B-2, CE-3, KK-3, KK-4 | Limitation de débit fusionnée (PR #95) | Mesure en place, plus « prévue » |
 | B-10, CE-9 | Signature Cosign et SBOM fusionnées (PR #141, #149) | Mesure en place ; reste la vérification bloquante au déploiement |
+| CE-11 | Nouvelle menace signalée par Sara en relisant la #136 : anciennes routes du request-service sans contrôle d'identité | Ajoutée (niveau 3) |
 | B-9 | Historique complet analysé par Gitleaks avant le passage en public (232 commits) | Mesure confirmée |
 
 ## 6. Suivi
