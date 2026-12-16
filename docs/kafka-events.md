@@ -9,6 +9,7 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 | `donneurs-trouves` | matching-service | notification-service, request-service | Donneurs compatibles et proches trouvés |
 | `don-valide` | request-service | center-service, loyalty-service | Le centre valide un don |
 | `points-credites` | loyalty-service | notification-service | Les points d'un don valide viennent d'être crédités |
+| `centre-statut` | auth-service | center-service | L'administrateur désactive ou réactive le compte d'un centre |
 
 ## demande-creee
 ```json
@@ -39,6 +40,14 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 - `niveau` / `niveauPrecedent` : BRONZE, ARGENT, OR ; `niveauChange` vaut `true` si le niveau vient de changer.
 - notification-service : envoie au donneur un email de confirmation avec les points gagnés. Un seul email par `donId` (publication « au moins une fois »).
 - Aucune donnée personnelle dans l'événement (ni nom, ni email, ni téléphone).
+
+## centre-statut
+```json
+{"eventId":"uuid","utilisateurId":3,"actif":false,"dateChangement":"2026-12-16T10:00:00Z"}
+```
+- Publié par auth-service quand l'administrateur désactive (`actif: false`) ou réactive (`actif: true`) le compte d'un centre ; clé du message : `utilisateurId`.
+- `utilisateurId` : id du **compte** du centre (X-User-Id). `dateChangement` : instant UTC du changement.
+- center-service met à jour la fiche (`Centre.actif`) : un centre désactivé n'apparaît plus dans `/api/public/reserves`. Un événement plus ancien que le dernier appliqué est ignoré ; un compte sans fiche centre est ignoré.
 
 ## Règles
 - `eventId` (UUID) pour ne pas traiter deux fois un message.

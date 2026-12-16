@@ -36,6 +36,7 @@ public class ReserveService {
                     .put(s.getGroupeSanguin(), s);
         }
         return centreRepository.findAll().stream()
+                .filter(c -> c.isActif())                 // un centre desactive par l'administrateur n'est plus affiche
                 .sorted(Comparator.comparing(c -> c.getNom().toLowerCase()))
                 .map(c -> {
                     Map<GroupeSanguin, StockSang> stocks = parCentre.getOrDefault(c.getId(), Map.of());
