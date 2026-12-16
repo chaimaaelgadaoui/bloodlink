@@ -1,0 +1,24 @@
+#cloud-config
+# Durcissement de la VM Wazuh au premier demarrage [SCRUM-258]. Aucun secret ici.
+
+package_update: true
+package_upgrade: true
+packages:
+  - unattended-upgrades
+  - curl
+
+write_files:
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/ssh/sshd_config.d/10-bloodlink.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+
+runcmd:
+  - systemctl restart ssh
