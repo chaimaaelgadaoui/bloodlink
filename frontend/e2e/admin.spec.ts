@@ -39,7 +39,7 @@ test("l'administrateur crée un centre, le désactive puis le réactive", async 
 test("l'administrateur consulte et filtre le journal d'audit", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Entrer comme administrateur de démonstration" }).click();
-  await page.locator("aside.sidebar").getByRole("link", { name: "Journal d'audit" }).click();
+  await page.locator(".portal-navigation nav").getByRole("link", { name: "Journal d'audit" }).click();
   await expect(page.getByRole("heading", { name: "Journal d'audit", level: 1 })).toBeVisible();
   await expect(page.getByText("47 accès enregistré(s)")).toBeVisible();
   await expect(page.locator("tbody tr")).toHaveCount(20);

@@ -66,7 +66,8 @@ function AdminCentresPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       const created = await adminApi.creer(values);
-      setCentres((list) => [...list, created].sort((a, b) => a.nom.localeCompare(b.nom, "fr")));
+      setCentres(await adminApi.centres());
+      setState("ready");
       toast.success(t("adminCentreCreated", { email: created.email }));
       form.reset(EMPTY);
       setCreating(false);
@@ -124,7 +125,12 @@ function AdminCentresPage() {
       title={t("adminCentres")}
       intro={t("adminCentresIntro")}
       actions={
-        <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={state !== "ready"}
+          onClick={() => setCreating((v) => !v)}
+        >
           <Plus size={16} aria-hidden /> {t("adminNewCentre")}
         </button>
       }

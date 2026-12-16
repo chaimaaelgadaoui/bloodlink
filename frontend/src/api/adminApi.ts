@@ -46,7 +46,7 @@ export const adminApi = {
     useMock
       ? mockResult(() => {
           requireMockRole("ADMIN");
-          return comptes;
+          return [...comptes];
         })
       : http<CompteCentre[]>("/api/admin/centres"),
 

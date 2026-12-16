@@ -74,9 +74,7 @@ export function AppShell({
       <div className="workspace public-pattern" data-space={space}>
         <div className="portal-navigation">
           <div className="portal-navigation-inner container-id">
-            <p className="portal-space-label">
-              {spaceName}
-            </p>
+            <p className="portal-space-label">{spaceName}</p>
             <nav aria-label={spaceName}>
               {navItems[space].map(({ to, key, icon: Icon }) => (
                 // Cast: route paths are checked by the generated route tree at build time.
