@@ -11,7 +11,10 @@ const PNG = Buffer.from(
 test("le donneur ajoute, voit et télécharge ses documents", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Entrer comme donneur de démonstration" }).click();
-  await page.locator("aside.sidebar").getByRole("link", { name: "Mes documents" }).click();
+  await page
+    .getByRole("navigation", { name: "Espace donneur" })
+    .getByRole("link", { name: "Mes documents" })
+    .click();
   await expect(page.getByRole("heading", { name: "Mes documents", level: 1 })).toBeVisible();
   await expect(page.getByText("Aucun document pour l'instant.")).toBeVisible();
 
@@ -40,6 +43,13 @@ test("le donneur ajoute, voit et télécharge ses documents", async ({ page }) =
   await expect(page.getByText("Document ajouté.")).toBeVisible();
   const list = page.getByRole("list", { name: "Mes documents enregistrés" });
   await expect(list.getByText("carte-groupe-sanguin.png")).toBeVisible();
+
+  await list.getByRole("button", { name: "Aperçu" }).click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(list.getByRole("button", { name: "Aperçu" })).toBeFocused();
 
   // Téléchargement sous le nom d'origine, avec le même contenu.
   const [download] = await Promise.all([
