@@ -10,7 +10,7 @@ Objectif : seules des images construites par notre pipeline peuvent être déplo
 | Analyse du code | SonarQube | `sast.yml` | Oui |
 | Analyse des dépendances et des images | Trivy | `sca.yml` | Oui (CRITICAL) |
 | Tests | Maven, Vite | `ci.yml` | Oui |
-| Publication des images par digest | Buildx | `release.yml` (tag `vX.Y.Z`) | Oui |
+| Publication des images par digest | Docker (`docker build` / `docker push`) | `release.yml` (tag `vX.Y.Z`) | Oui |
 | Scan de l'image avant publication (regles N-6) | Trivy | `release.yml` | Oui |
 | SBOM CycloneDX | Trivy | `release.yml` | Oui |
 | Signature | Cosign | `release.yml` | Oui |
