@@ -29,6 +29,8 @@ resource "azurerm_network_security_group" "application" {
   tags                = local.balises
 }
 
+# Risque accepte : application web publique, seuls 80 et 443 ouverts a Internet. Revision : 2027-01-15.
+#trivy:ignore:AZU-0047
 resource "azurerm_network_security_rule" "web" {
   name                        = "autoriser-http-https"
   priority                    = 100
