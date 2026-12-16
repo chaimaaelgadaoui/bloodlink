@@ -11,7 +11,8 @@ Objectif : seules des images construites par notre pipeline peuvent être déplo
 | Analyse des dépendances et des images | Trivy | `sca.yml` | Oui (CRITICAL) |
 | Tests | Maven, Vite | `ci.yml` | Oui |
 | Publication des images par digest | Buildx | `release.yml` (tag `vX.Y.Z`) | Oui |
-| SBOM CycloneDX | Syft | `release.yml` | Oui |
+| Scan de l'image avant publication (regles N-6) | Trivy | `release.yml` | Oui |
+| SBOM CycloneDX | Trivy | `release.yml` | Oui |
 | Signature | Cosign | `release.yml` | Oui |
 | Attestation SBOM + provenance SLSA | `cosign attest` | `release.yml` | Oui |
 | Vérification avant déploiement | `cosign verify`, `verify-attestation` | `.github/actions/verifier-image` (pour `deploy.yml`, N-10) | Oui |
@@ -21,7 +22,7 @@ Objectif : seules des images construites par notre pipeline peuvent être déplo
 - **Cosign avec une paire de clés** (secrets GitHub), pas le mode *keyless* : la vérification ne dépend ainsi d'aucun service externe (ni Fulcio, ni le journal public Rekor). Ce choix a été fait quand le dépôt était privé, pour ne pas publier son nom dans Rekor, et reste valable maintenant qu'il est public. On signe donc avec `--tlog-upload=false` et on vérifie avec `--private-infrastructure`.
 - **Attestations avec `cosign attest`** : elles étaient indisponibles avec le dépôt privé ; `cosign attest` garde un format unique, vérifié par la même clé que la signature.
 - **Signature par digest** (`image@sha256:...`), jamais par tag : un tag peut être déplacé, un digest non. `scripts/verify-image.sh` refuse une image désignée par un tag.
-- Les versions de Cosign et Syft sont fixées avec leur empreinte SHA-256.
+- Les versions de Cosign et Trivy sont fixées avec leur empreinte SHA-256.
 
 ## 3. Mise en place (une seule fois, par l'administratrice)
 
@@ -67,6 +68,8 @@ scripts/verify-image.sh ghcr.io/<proprietaire>/bloodlink-auth-service@sha256:<di
 Une image signée avec une autre clé échoue aussi (`no matching signatures`), et une image désignée par un tag est refusée (code 2).
 
 ## 7. Résultat du test (13/12/2026)
+
+> Depuis N-7 (SCRUM-259), le SBOM est produit par Trivy (meme format CycloneDX). Le test ci-dessous a ete realise avant ce changement, avec Syft ; il sera refait sur la v1.0.0.
 
 Test réalisé avec les mêmes versions que le workflow (Cosign v2.4.1, Syft 1.18.1, empreintes vérifiées), sur un registre local et une paire de clés de test. Une image frontend a été signée par digest, avec ses deux attestations (SBOM CycloneDX produit par Syft, provenance SLSA), puis contrôlée par `scripts/verify-image.sh` :
 
