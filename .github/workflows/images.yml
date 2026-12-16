@@ -144,7 +144,12 @@ jobs:
           utilisateur=$(docker image inspect -f '{{.Config.User}}' "$img")
           echo "Utilisateur : ${utilisateur:-root}"
           case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; esac
-          if docker run --rm --entrypoint sh "$img" -c 'command -v javac || command -v mvn || [ -d /build/src ] || [ -d /workspace/src ] || [ -d /app/src ]'; then
+          # Lecture de la liste des fichiers de l'image : marche aussi pour une image sans shell
+          cid=$(docker create "$img")
+          trouves=$(docker export "$cid" | tar -t | grep -E '(^|/)bin/(javac|mvn)$|^(build|workspace|app)/src/' || true)
+          docker rm "$cid" > /dev/null
+          if [ -n "$trouves" ]; then
+            echo "$trouves" | head -n 5
             echo "::error::l'image finale contient un JDK, Maven ou le code source"; exit 1
           fi
 
