@@ -6,11 +6,14 @@ import com.bloodlink.auth.dto.CompteCentreResponse;
 import com.bloodlink.auth.dto.CreationCentreRequest;
 import com.bloodlink.auth.entity.Role;
 import com.bloodlink.auth.entity.Utilisateur;
+import com.bloodlink.auth.event.CentreStatutChange;
 import com.bloodlink.auth.exception.CompteCentreIntrouvableException;
 import com.bloodlink.auth.exception.EmailDejaUtiliseException;
 import com.bloodlink.auth.exception.ServiceCentreIndisponibleException;
 import com.bloodlink.auth.repository.UtilisateurRepository;
 import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +21,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,15 +37,18 @@ public class AdminCentreService {
     private final PasswordEncoder passwordEncoder;
     private final CentreClient centreClient;
     private final ActivationCompteService activationCompteService;
+    private final ApplicationEventPublisher evenements;
 
     public AdminCentreService(UtilisateurRepository utilisateurRepository,
                               PasswordEncoder passwordEncoder,
                               CentreClient centreClient,
-                              ActivationCompteService activationCompteService) {
+                              ActivationCompteService activationCompteService,
+                              ApplicationEventPublisher evenements) {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.centreClient = centreClient;
         this.activationCompteService = activationCompteService;
+        this.evenements = evenements;
     }
 
     /** Tous les comptes CENTRE (actifs et desactives), avec la ville et l'adresse de leur fiche. */
@@ -99,13 +106,18 @@ public class AdminCentreService {
         activationCompteService.envoyerLien(centre);
     }
 
-    /** Desactive (false) ou reactive (true). Rien n'est supprime : les donnees restent. */
+    /**
+     * Desactive (false) ou reactive (true). Rien n'est supprime : les donnees restent.
+     * Le center-service est prevenu par le topic centre-statut, publie apres le commit (CentreStatutProducer) :
+     * un centre desactive disparait des reserves publiques.
+     */
     @Transactional
     public CompteCentreResponse changerStatut(Long id, boolean actif) {
         Utilisateur centre = centre(id);
         centre.setActif(actif);
         Utilisateur sauvegarde = utilisateurRepository.save(centre);
         log.info("Compte centre {} {} par l'administrateur", id, actif ? "reactive" : "desactive");
+        evenements.publishEvent(new CentreStatutChange(id, actif, Instant.now().truncatedTo(ChronoUnit.MILLIS)));
         return CompteCentreResponse.depuis(sauvegarde, lireFichesSansBloquer(List.of(id)).get(id));
     }
 
