@@ -32,7 +32,7 @@ public class DonneursProchesService {
      * @param eligiblesSeulement si vrai, seulement les donneurs au statut ELIGIBLE
      */
     @Transactional(readOnly = true)
-    @com.bloodlink.donor.audit.AuditAcces(action = "DONNEURS_PROCHES_CONSULTES",
+    @com.bloodlink.donor.audit.AuditAcces(action = "DONNEURS_PROCHES_CONSULTES", type = "PROFIL",
             cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEURS_DU_RESULTAT)
     public List<DonneurProcheResponse> trouver(double latitude, double longitude, double rayonKm,
                                                String groupeReceveur, boolean eligiblesSeulement) {

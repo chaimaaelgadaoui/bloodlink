@@ -223,7 +223,11 @@ Copier le résultat après `DONNEES_CLE_CHIFFREMENT=` dans `infra/.env`.
 
 ### 🧾 Audit trail : qui a consulté quelles données donneur
 
-Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `audit_acces_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
+Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `journal_audit_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
+
+Chaque entrée porte aussi le **type de donnée** et le **résultat** (`AUTORISE` ou `REFUSE`) : les modifications (`PROFIL_MODIFIE`, `DOCUMENT_DEPOSE`) et les accès refusés par le donor-service (`ACCES_REFUSE`, 401 et 403) sont tracés. L'adresse IP reste vide tant que `bloodlink.audit.entete-ip` ne désigne pas un en-tête fiable posé par la gateway (`X-Forwarded-For` peut être falsifié).
+
+Le donneur voit qui a consulté ou modifié ses données avec `GET /api/donors/me/audit` (sans les adresses IP).
 
 L'administrateur le consulte (lecture seule, la plus récente d'abord, 20 lignes par page, 100 au maximum) :
 
