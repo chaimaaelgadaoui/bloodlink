@@ -40,7 +40,7 @@ public class DonValideConsumer {
         }
         // Le request-service publie l'id du COMPTE du donneur ; les points sont portes par l'id du PROFIL donneur
         // (celui que retrouve GET /api/loyalty/mes-points). Si le donor-service est indisponible, l'exception
-        // remonte : le message n'est pas perdu en silence.
+        // remonte au gestionnaire d'erreurs (KafkaConsumerConfig) : nouvelles tentatives espacees, puis don-valide.DLT.
         Long profilId = event.donneurId() == null ? null
                 : donneurClient.donneurIdPourCompte(event.donneurId()).orElse(null);
         if (profilId == null) {
