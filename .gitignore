@@ -36,3 +36,6 @@ build-*.txt
 
 # SonarQube scanner (SCRUM-105)
 .scannerwork/
+
+# Cle privee Cosign : ne jamais committer [SCRUM-260]
+cosign.key

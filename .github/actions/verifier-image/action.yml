@@ -1,0 +1,34 @@
+# Etape de verification pour deploy.yml (N-10) [SCRUM-260].
+# Bloquante : une image non signee, modifiee ou designee par un tag fait echouer le deploiement.
+# Usage dans deploy.yml, avant toute etape de deploiement :
+#   - uses: ./.github/actions/verifier-image
+#     with:
+#       images: |
+#         ghcr.io/<proprietaire>/bloodlink-auth-service@sha256:<digest>
+name: Verifier les images (Cosign)
+description: Refuse toute image non signee par la cle BloodLink
+inputs:
+  images:
+    description: Images a verifier, une par ligne, au format image@sha256:digest
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verifier chaque image
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.images }}
+        COSIGN_VERSION: v2.4.1
+        COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+      run: |
+        if ! command -v cosign >/dev/null; then
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign
+        fi
+        fail=0
+        while IFS= read -r img; do
+          [ -z "$img" ] && continue
+          "${GITHUB_WORKSPACE}/scripts/verify-image.sh" "$img" || { echo "::error::Image refusee : $img"; fail=1; }
+        done <<< "$IMAGES"
+        exit $fail
