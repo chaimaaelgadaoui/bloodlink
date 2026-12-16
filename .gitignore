@@ -43,3 +43,6 @@ build-*.txt
 *.tfstate.*
 *.tfplan
 *.tfvars
+
+# Cle privee Cosign : ne jamais committer [SCRUM-260]
+cosign.key
