@@ -65,7 +65,7 @@ jobs:
           img="${IMAGE}:${GITHUB_REF_NAME}"
           utilisateur=$(docker image inspect -f '{{.Config.User}}' "$img")
           echo "Utilisateur : ${utilisateur:-root}"
-          case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; esac
+          case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; *) echo "OK : utilisateur non-root" ;; esac
           if docker run --rm --entrypoint sh "$img" -c 'command -v javac || command -v mvn || [ -d /build/src ] || [ -d /workspace/src ] || [ -d /app/src ]'; then
             echo "::error::l'image finale contient un JDK, Maven ou le code source"; exit 1
           fi
