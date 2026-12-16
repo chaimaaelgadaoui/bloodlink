@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/format";
 import { RoleGuard } from "@/components/role-guard";
 import { AppShell, PageError, PageLoading } from "@/components/app-shell";
 import { DonorCard } from "@/components/donor/donor-card";
-import { EligibilityPanel } from "@/components/donor/eligibility-panel";
+import { DonorFigures, EligibilityPanel } from "@/components/donor/eligibility-panel";
 import { NearbyCenters } from "@/components/donor/nearby-centers";
 
 export const Route = createFileRoute("/donor/profile")({
@@ -48,13 +48,6 @@ function toValues(d: Donneur): ProfileValues {
     longitude: String(d.longitude),
   };
 }
-
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-};
 
 function DonorProfilePage() {
   const { t } = useTranslation();
@@ -107,8 +100,14 @@ function DonorProfilePage() {
   return (
     <AppShell
       space="donor"
+      featured
       title={donor ? t("helloDonor", { name: donor.nom.split(" ")[0] }) : t("profile")}
       intro={t("donorIntro")}
+      summary={
+        state === "ready" &&
+        donor &&
+        eligibility && <DonorFigures donor={donor} donations={donations} />
+      }
     >
       {state === "loading" && <PageLoading />}
 
@@ -120,14 +119,14 @@ function DonorProfilePage() {
             <>
               <div className="donor-top">
                 <DonorCard donor={donor} />
-                <EligibilityPanel donor={donor} eligibility={eligibility} donations={donations} />
+                <EligibilityPanel donor={donor} eligibility={eligibility} />
               </div>
               <NearbyCenters donor={donor} />
             </>
           )}
 
           {/* Formulaire de profil */}
-          <section style={card}>
+          <section className="surface">
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>
               {t("personalInfo", "Mes informations")}
             </h2>
@@ -228,7 +227,7 @@ function DonorProfilePage() {
           </section>
 
           {/* Historique des dons */}
-          <section style={card}>
+          <section className="surface">
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>
               {t("donationHistory", "Historique de mes dons")}
             </h2>
