@@ -47,7 +47,7 @@ Chaque exigence est validée quand sa preuve existe (test qui passe, check au ve
 | EX-11 | Les champs sensibles des donneurs sont chiffrés en base (AES) ; les champs laissés en clair sont justifiés | 8.3.4 ; 6.2.1 | Liste des champs dans la PR ; test de lecture directe en base | SCRUM-102 |
 | EX-12 | Aucune donnée sensible (mot de passe, jeton, code OTP, donnée de santé) n'apparaît dans les journaux | 7.1.1 | Recherche dans les logs pendant le parcours de démo | SCRUM-109, SCRUM-264 |
 | EX-13 | Une erreur renvoie un message générique, sans trace technique | 7.4.1 | Test e2e : réponse d'erreur sans stack trace | Chaque service |
-| EX-14 | Chaque accès aux données d'un donneur est enregistré dans un journal en ajout seul | 7.1.3 (N2) | Test du donor-service (`AuditAccesAspect`) | SCRUM-109 |
+| EX-14 | Chaque accès aux données d'un donneur (profil, éligibilité, documents, recherche, accès refusés) est enregistré dans un journal en ajout seul | 7.1.3 (N2) | Test du donor-service (`AuditAccesAspect`). Aujourd'hui : profil et éligibilité tracés ; documents, recherche et refus prévus | SCRUM-109 |
 
 ### 1.5 Communications
 
@@ -56,6 +56,7 @@ Chaque exigence est validée quand sa preuve existe (test qui passe, check au ve
 | EX-15 | Tout le trafic des utilisateurs passe en HTTPS (certificat Let's Encrypt), HTTP redirigé, HSTS actif | 9.1.1 ; 14.4.5 | Capture du certificat et des en-têtes en staging | SCRUM-261 |
 | EX-16 | Le frontend envoie les en-têtes CSP, `X-Content-Type-Options`, `X-Frame-Options` et `Referrer-Policy` | 14.4.3 ; 14.4.4 ; 14.4.6 ; 14.4.7 | Capture des en-têtes dans la PR | SCRUM-111 |
 | EX-17 | CORS n'autorise que l'origine du frontend | 14.5.3 | Test : requête depuis une autre origine refusée | SCRUM-61 |
+| EX-23 | L'envoi d'e-mails exige une connexion chiffrée (STARTTLS obligatoire, pas seulement activé) ; les alertes limitent les données de santé au strict nécessaire | 9.2.2 (N2) | Configuration SMTP (`starttls.required=true`) ; relecture du texte des alertes | SCRUM-103 |
 
 ### 1.6 Configuration, dépendances et chaîne CI/CD
 
@@ -97,9 +98,9 @@ Les points qui concernent BloodLink :
 | --- | --- | --- |
 | Limiter l'accès aux données de santé | Rôles séparés, contrôle IDOR, journal des accès | EX-05 à EX-07, EX-14 |
 | Protéger les données stockées | Chiffrement AES des champs sensibles, sauvegardes chiffrées | EX-11, SCRUM-266 |
-| Protéger les données en transit | HTTPS de bout en bout côté utilisateur | EX-15 |
+| Protéger les données en transit | HTTPS de bout en bout côté utilisateur ; TLS obligatoire pour les e-mails | EX-15, EX-23 |
 | Ne collecter que le nécessaire | Champs en clair limités à ceux dont le matching a besoin (groupe sanguin, position) | EX-11 |
-| Tracer les accès | Journal d'audit en ajout seul | EX-14 |
+| Tracer les accès | Journal d'audit des accès (ajout seul garanti par l'API ; couverture complète prévue) | EX-14 |
 
 ### 2.3 Limites du projet
 
