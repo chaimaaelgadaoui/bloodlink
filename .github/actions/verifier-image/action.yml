@@ -22,7 +22,7 @@ runs:
         COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
       run: |
         if ! command -v cosign >/dev/null; then
-          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
           echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
           sudo install -m 0755 cosign /usr/local/bin/cosign
         fi

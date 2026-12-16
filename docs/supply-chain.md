@@ -18,8 +18,8 @@ Objectif : seules des images construites par notre pipeline peuvent être déplo
 
 ## 2. Choix techniques
 
-- **Cosign avec une paire de clés** (secrets GitHub), pas le mode *keyless* : keyless inscrirait le nom du dépôt et du workflow dans le journal public Rekor, ce qu'on évite pour un dépôt privé. On signe donc avec `--tlog-upload=false` et on vérifie avec `--private-infrastructure`.
-- **Attestations avec `cosign attest`** : les attestations natives de GitHub ne sont pas disponibles pour un dépôt privé avec notre offre.
+- **Cosign avec une paire de clés** (secrets GitHub), pas le mode *keyless* : la vérification ne dépend ainsi d'aucun service externe (ni Fulcio, ni le journal public Rekor). Ce choix a été fait quand le dépôt était privé, pour ne pas publier son nom dans Rekor, et reste valable maintenant qu'il est public. On signe donc avec `--tlog-upload=false` et on vérifie avec `--private-infrastructure`.
+- **Attestations avec `cosign attest`** : elles étaient indisponibles avec le dépôt privé ; `cosign attest` garde un format unique, vérifié par la même clé que la signature.
 - **Signature par digest** (`image@sha256:...`), jamais par tag : un tag peut être déplacé, un digest non. `scripts/verify-image.sh` refuse une image désignée par un tag.
 - Les versions de Cosign et Syft sont fixées avec leur empreinte SHA-256.
 

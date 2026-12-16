@@ -51,10 +51,10 @@ jobs:
 
       - name: Installer Cosign et Syft (version et empreinte fixees)
         run: |
-          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
           echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
           sudo install -m 0755 cosign /usr/local/bin/cosign
-          curl -sSfL -o syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          curl --proto "=https" --tlsv1.2 -sSfL -o syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
           echo "${SYFT_SHA256}  syft.tgz" | sha256sum -c -
           tar xzf syft.tgz syft
           sudo install -m 0755 syft /usr/local/bin/syft
@@ -105,7 +105,7 @@ jobs:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
         run: |
-          # Pas de journal public Rekor : on evite d'y publier le nom du depot prive.
+          # Pas de journal public Rekor : la verification se fait uniquement avec cosign.pub.
           if [ -z "${COSIGN_PRIVATE_KEY}" ]; then echo "Secret COSIGN_PRIVATE_KEY absent"; exit 1; fi
           REF="${IMAGE}@${DIGEST}"
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "${REF}"
