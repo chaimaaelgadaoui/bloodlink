@@ -93,9 +93,11 @@ public class CentreController {
             @Parameter(description = "Groupe du receveur : ne renvoie que les donneurs compatibles")
             @RequestParam(required = false) GroupeSanguin groupeSanguin,
             @Parameter(description = "true : ne renvoie que les donneurs eligibles")
-            @RequestParam(defaultValue = "false") boolean eligiblesSeulement) {
+            @RequestParam(defaultValue = "false") boolean eligiblesSeulement,
+            @Parameter(hidden = true)
+            @RequestHeader(value = "X-Client-Ip", required = false) String adresseIp) {
         return donneursProchesService.donneursProches(centreService.verifierCentre(userId, role), rayonKm,
-                groupeSanguin, eligiblesSeulement);
+                groupeSanguin, eligiblesSeulement, adresseIp);
     }
 
     /** Liste des centres. Tout utilisateur authentifie. */
