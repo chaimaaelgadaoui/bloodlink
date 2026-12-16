@@ -48,6 +48,17 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
 		</dependency>
+		<!-- [SCRUM-104] Rate limiting : compteurs dans Redis -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+		</dependency>
+		<!-- [SCRUM-104] Test : Redis temporaire dans Docker -->
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
 
 		<!-- JWT : verification des tokens emis par auth-service [SCRUM-61] -->
 		<dependency>

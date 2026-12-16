@@ -1,0 +1,123 @@
+# Release de BloodLink : publication, signature et attestation des images [SCRUM-260]
+# Declenchee par un tag vX.Y.Z. Pour chaque image :
+#   1. construction et publication sur GHCR, l'image est ensuite designee par son DIGEST ;
+#   2. SBOM CycloneDX (syft) ;
+#   3. signature Cosign (cle privee en secret) ;
+#   4. deux attestations : SBOM (cyclonedx) et provenance (slsaprovenance) ;
+#   5. verification immediate (cosign verify et verify-attestation).
+# Secrets requis : COSIGN_PRIVATE_KEY, COSIGN_PASSWORD (voir docs/supply-chain.md).
+# La cle publique est dans le depot : cosign.pub.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  COSIGN_VERSION: v2.4.1
+  COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+  SYFT_VERSION: 1.18.1
+  SYFT_SHA256: 066c251652221e4d44fcc4d115ce3df33a91769da38c830a8533199db2f65aab
+
+jobs:
+  release:
+    name: Release ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - center-service
+          - config-server
+          - donor-service
+          - eureka-server
+          - frontend
+          - loyalty-service
+          - matching-service
+          - notification-service
+          - request-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installer Cosign et Syft (version et empreinte fixees)
+        run: |
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign
+          curl --proto "=https" --tlsv1.2 -sSfL -o syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          echo "${SYFT_SHA256}  syft.tgz" | sha256sum -c -
+          tar xzf syft.tgz syft
+          sudo install -m 0755 syft /usr/local/bin/syft
+
+      - name: Nom de l'image (en minuscules)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bloodlink-${{ matrix.service }}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et publier l'image
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.service }}
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.ref_name }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Produire le SBOM CycloneDX et la provenance
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          SYFT_CHECK_FOR_APP_UPDATE=false syft "${IMAGE}@${DIGEST}" -o cyclonedx-json=sbom.cdx.json
+          jq -n \
+            --arg repo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --arg commit "${GITHUB_SHA}" \
+            --arg ref "${GITHUB_REF}" \
+            --arg wf "${GITHUB_WORKFLOW_REF}" \
+            --arg run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{builder:{id:$wf},
+              buildType:"https://github.com/bloodlink/release@v1",
+              invocation:{configSource:{uri:("git+"+$repo+"@"+$ref),digest:{sha1:$commit},entryPoint:".github/workflows/release.yml"},
+                          parameters:{run:$run}},
+              metadata:{buildStartedOn:$date,completeness:{parameters:true,environment:false,materials:false},reproducible:false}}' \
+            > provenance.json
+
+      - name: Signer et attester (par digest, jamais par tag)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          # Pas de journal public Rekor : la verification se fait uniquement avec cosign.pub.
+          if [ -z "${COSIGN_PRIVATE_KEY}" ]; then echo "Secret COSIGN_PRIVATE_KEY absent"; exit 1; fi
+          REF="${IMAGE}@${DIGEST}"
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "${REF}"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --type cyclonedx --predicate sbom.cdx.json "${REF}"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --type slsaprovenance --predicate provenance.json "${REF}"
+
+      - name: Verifier la signature et les attestations
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          REF="${IMAGE}@${DIGEST}"
+          cosign verify --key cosign.pub --private-infrastructure "${REF}"
+          cosign verify-attestation --key cosign.pub --private-infrastructure --type cyclonedx "${REF}" > /dev/null
+          cosign verify-attestation --key cosign.pub --private-infrastructure --type slsaprovenance "${REF}" > /dev/null
+          echo "OK ${REF}"
