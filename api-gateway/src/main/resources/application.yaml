@@ -4,6 +4,18 @@ server:
 spring:
   application:
     name: api-gateway
+  # [SCRUM-104] Redis garde les compteurs du rate limiting.
+  # Service redis de infra/docker-compose.full.yml (sans port publie, utilisateur ACL gateway).
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      username: ${REDIS_GATEWAY_USER:gateway}
+      # Vide hors Docker (Redis n'y est pas joignable) ; obligatoire dans le Compose (${...:?})
+      password: ${REDIS_GATEWAY_PASSWORD:}
+      # Delais courts : si Redis est en panne, la requete n'attend pas (elle passe sans limitation)
+      timeout: 500ms
+      connect-timeout: 1s
   cloud:
     gateway:
       server:
@@ -19,11 +31,34 @@ spring:
                   - http://localhost:4173
                 allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
                 allowed-headers: Authorization, Content-Type
+                # [SCRUM-104] Le front peut lire Retry-After pour afficher "reessayez dans X secondes"
+                exposed-headers: Retry-After
                 max-age: 3600
           # Evite les en-tetes CORS en double si un service ajoute aussi les siens
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+            # [SCRUM-104] Toutes les routes : limite par utilisateur connecte (par IP sans jeton)
+            - name: RequestRateLimiter
+              args:
+                rate-limiter: "#{@limiteurUtilisateur}"
+                key-resolver: "#{@cleUtilisateur}"
           routes:
+            # [SCRUM-104] Routes sensibles : limite stricte par IP et par route.
+            # - mot de passe ou code a deviner (force brute) : login, verify-otp, verify-email,
+            #   activer-compte, 2fa/setup-connexion, 2fa/activer, 2fa/desactiver ;
+            # - envoi d'e-mails ou creation de comptes (abus) : register, resend-otp, resend-verification.
+            # order -1 : choisie avant la route auth-service, qui couvre aussi /api/auth/**
+            - id: auth-connexion
+              uri: lb://auth-service
+              order: -1
+              predicates:
+                - Path=/api/auth/login, /api/auth/verify-otp, /api/auth/verify-email, /api/auth/activer-compte, /api/auth/register, /api/auth/resend-otp, /api/auth/resend-verification, /api/auth/2fa/setup-connexion, /api/auth/2fa/activer, /api/auth/2fa/desactiver
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@limiteurConnexion}"
+                    key-resolver: "#{@cleConnexion}"
+
             # [SCRUM-109] Journal d'audit des acces donneurs : /api/admin/audit/** -> donor-service.
             # Doit rester AVANT la route auth-service (/api/admin/**), sinon elle l'emporterait.
             # Le filtre JWT reserve deja /api/admin/** au role ADMIN.
@@ -76,7 +111,17 @@ eureka:
   instance:
     prefer-ip-address: true
 
+# [SCRUM-104] Limites du rate limiting (requetes par minute), modifiables sans toucher au code
+bloodlink:
+  rate-limit:
+    connexion-par-minute: ${RATE_LIMIT_CONNEXION_PAR_MINUTE:5}
+    utilisateur-par-minute: ${RATE_LIMIT_UTILISATEUR_PAR_MINUTE:100}
+
 management:
+  # [SCRUM-104] Sans Redis, la gateway reste "UP" : le rate limiting laisse alors passer les requetes
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -84,4 +129,4 @@ management:
 
 # Cle partagee avec auth-service pour verifier la signature des tokens [SCRUM-61]
 jwt:
-  secret: ${JWT_SECRET:Ymxvb2RsaW5rLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uIQ==}
+  secret: ${JWT_SECRET}
