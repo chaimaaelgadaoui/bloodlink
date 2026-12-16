@@ -66,6 +66,11 @@ resource "azurerm_linux_virtual_machine" "wazuh" {
   network_interface_ids = [azurerm_network_interface.wazuh[0].id]
   tags                  = local.balises
 
+  # Identite managee sans aucun role : aucun droit sur Azure tant qu'on n'en attribue pas.
+  identity {
+    type = "SystemAssigned"
+  }
+
   disable_password_authentication = true
   admin_ssh_key {
     username   = var.utilisateur_admin

@@ -23,6 +23,11 @@ resource "azurerm_linux_virtual_machine" "application" {
   network_interface_ids = [azurerm_network_interface.application.id]
   tags                  = local.balises
 
+  # Identite managee sans aucun role : aucun droit sur Azure tant qu'on n'en attribue pas.
+  identity {
+    type = "SystemAssigned"
+  }
+
   # Connexion par cle SSH uniquement : aucun mot de passe.
   disable_password_authentication = true
   admin_ssh_key {
