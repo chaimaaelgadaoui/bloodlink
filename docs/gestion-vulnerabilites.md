@@ -62,8 +62,10 @@ Toute exception est inscrite ici. Une exception présente dans un outil mais abs
 | --- | --- | --- | --- | --- | --- |
 | Dependency-Check | CVE d'XStream (CPE `xstream:xstream`) | `mxparser` 1.2.2 (via `eureka-client`) | Faux positif : confusion de version entre `mxparser` 1.2.2 et XStream. Le projet utilise XStream 1.4.21, analysé normalement. | À confirmer | 2027-03-01 |
 | Dependency-Check | CVE-2026-53914 | `kotlin-stdlib` (matching-service) | Non applicable : la faille concerne les outils de build Kotlin, pas la bibliothèque d'exécution. Aucun build Kotlin dans le projet. | À confirmer | 2027-03-01 |
+| Trivy | AZU-0047 | `infra/terraform/reseau.tf` (règle web) | Application web publique : seuls les ports 80 et 443 sont ouverts à Internet. SSH et API K3s jamais ouverts à Internet. | Chaimaa, Sara | 2027-01-15 |
+| SonarQube Cloud | terraform:S6329 (adresse IP publique) | `infra/terraform/vm.tf` (VM BloodLink) | Application web publique : l'adresse est nécessaire, le NSG n'ouvre que 80 et 443. Acceptée dans SonarQube Cloud le 16/12/2026. | Sara, Chaimaa | 2027-01-15 |
 
-Aucune exception à ce jour pour Trivy (`.trivyignore` vide) ni pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
+`.trivyignore` est vide : l'exception Trivy sur Terraform est un commentaire `#trivy:ignore` placé sur la seule règle concernée. Aucune exception à ce jour pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
 
 ## 5. Revue
 
