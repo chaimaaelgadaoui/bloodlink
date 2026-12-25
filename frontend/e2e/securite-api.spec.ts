@@ -579,15 +579,19 @@ test.describe("Routes internes des microservices : injoignables par la passerell
   }
 });
 
-// ---------- 4. Limitation de débit (critère 6, à activer avec SCRUM-104) ----------
+// ---------- 4. Limitation de débit (critère 6, SCRUM-104) ----------
 
 test("6e tentative de connexion rapide depuis la même IP → 429 [SCRUM-104]", async ({
   request,
 }) => {
   test.skip(
     !process.env["RATE_LIMIT_ACTIF"],
-    "SCRUM-104 non fusionné : définir RATE_LIMIT_ACTIF=1 une fois la limitation en place",
+    "Limitation de débit désactivée : définir RATE_LIMIT_ACTIF=1 (pile avec Redis)",
   );
+  // Les connexions des tests précédents viennent de la même IP et ont utilisé le compteur de /api/auth/login
+  // (5 par minute) : on attend qu'il soit de nouveau plein (60 s au plus) pour compter exactement 5 essais.
+  test.setTimeout(150_000);
+  await new Promise((fin) => setTimeout(fin, 61_000));
   const statuts: number[] = [];
   for (let i = 0; i < 6; i++) {
     const r = await api(request, "POST", "/api/auth/login", undefined, {

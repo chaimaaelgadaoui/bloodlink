@@ -1,6 +1,6 @@
 # Tests de sécurité des API [SCRUM-255]
 
-Tests automatiques de la faille n°1 du Top 10 OWASP API (BOLA / IDOR) et des contrôles d'accès, dans la phase « Tests » du cycle DevSecOps. Ils visent la **vraie pile** (passerelle, microservices, PostgreSQL, Kafka), jamais un mock.
+Tests automatiques de la faille n°1 du Top 10 OWASP API (BOLA / IDOR) et des contrôles d'accès, dans la phase « Tests » du cycle DevSecOps. Ils visent la **vraie pile** (passerelle, microservices, PostgreSQL, Kafka, Redis), jamais un mock.
 
 - Fichier : `frontend/e2e/securite-api.spec.ts` (Playwright en mode API, sans navigateur)
 - Configuration : `frontend/playwright.api.config.ts` (le test est exclu de `npm run e2e`, qui tourne en mode mock)
@@ -13,11 +13,11 @@ Tests automatiques de la faille n°1 du Top 10 OWASP API (BOLA / IDOR) et des co
 for s in config-server eureka-server auth-service api-gateway donor-service center-service request-service loyalty-service; do (cd $s && ./mvnw -q -DskipTests package); done
 infra/ci/pile-test.sh start                 # Docker + JDK 21 ; ~1 minute
 source /tmp/bloodlink-pile/env              # JWT_SECRET, ADMIN_*, STACK_LOGS
-cd frontend && npx playwright test -c playwright.api.config.ts
+cd frontend && RATE_LIMIT_ACTIF=1 npx playwright test -c playwright.api.config.ts
 infra/ci/pile-test.sh stop
 ```
 
-Avec la pile Docker Compose complète (`docker compose up`), définir `API_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `OTP_CODE` (pile avec `TOTP_OBLIGATOIRE=false` et `OTP_CODE_FIXE`) ; sans `STACK_LOGS`, le test lit `docker logs auth-service`.
+Avec la pile Docker Compose complète (`docker compose up`), définir `API_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `OTP_CODE` (pile avec `TOTP_OBLIGATOIRE=false`, `OTP_CODE_FIXE` et `OTP_CODE_FIXE_AUTORISE=true`) ; sans `STACK_LOGS`, le test lit `docker logs auth-service`.
 
 ## Comptes de test
 
@@ -58,7 +58,11 @@ Pour chaque ligne : sans jeton, jeton illisible, jeton signé avec une autre cl�
 
 ## Limitation de débit (critère 6)
 
-Test écrit : 6 connexions rapides avec le même e-mail inconnu depuis la même IP, la 6e doit renvoyer **429**. Il est **ignoré** tant que `RATE_LIMIT_ACTIF=1` n'est pas défini : SCRUM-104 n'est pas fusionné (constat du 12/12/2026 : 6 réponses 401, aucune 429). À la fusion de SCRUM-104, définir `RATE_LIMIT_ACTIF: "1"` dans l'étape de tests du workflow.
+La pile de test démarre Redis avec la même ACL que `infra/docker-compose.full.yml` (seul l'utilisateur `gateway` existe, mot de passe généré à chaque lancement). Le workflow définit `RATE_LIMIT_ACTIF: "1"`.
+
+Test : 6 connexions rapides avec le même e-mail inconnu depuis la même IP. Les 5 premières passent, la 6e renvoie **429**. Les connexions des tests précédents partent de la même IP et vident le compteur de `/api/auth/login` (5 par minute) : le test attend d'abord 61 secondes que ce compteur soit plein. Pour la même raison, deux lancements à moins d'une minute d'intervalle sur la même pile peuvent recevoir un 429 dès la préparation ; en CI, la pile est neuve à chaque job.
+
+Résultat du 25/12/2026 sur la pile de test : 63 tests, 63 réussis (dont le 429).
 
 ## Quand un test échoue (critère 8)
 

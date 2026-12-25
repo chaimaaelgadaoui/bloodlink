@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pile BloodLink de TEST pour les tests de sécurité des API [SCRUM-255].
-# Vraie pile : PostgreSQL et Kafka (Docker), config-server, Eureka, auth, donor, request, center, loyalty et passerelle (Java).
+# Vraie pile : PostgreSQL, Kafka et Redis (Docker), config-server, Eureka, auth, donor, request, center, loyalty et passerelle (Java).
 # Aucun secret versionné : les clés sont générées à chaque lancement et écrites dans $STACK_DIR/env (jamais commité).
 # Prérequis : Docker, JDK 21, jars déjà construits (mvn -DskipTests package dans chaque service).
 # Usage : infra/ci/pile-test.sh start | stop      (variable STACK_DIR, défaut /tmp/bloodlink-pile)
@@ -28,11 +28,15 @@ start)
   DONNEES="$(head -c32 /dev/urandom | base64 -w0)"
   PGPASS="$(head -c18 /dev/urandom | base64 | tr -d '+/=')"
   ADMIN_PASS="Adm1n#$(head -c9 /dev/urandom | base64 | tr -d '+/=')"
+  REDIS_PASS="$(head -c18 /dev/urandom | base64 | tr -d '+/=')"
   printf 'export JWT_SECRET=%q\nexport ADMIN_EMAIL=admin@bloodlink.test\nexport ADMIN_MOT_DE_PASSE=%q\nexport STACK_LOGS=%q\nexport OTP_CODE=123456\n' \
     "$JWT_SECRET" "$ADMIN_PASS" "$LOGS" >"$STACK_DIR/env"
   chmod 600 "$STACK_DIR/env"
 
-  docker rm -f bl-postgres bl-kafka >/dev/null 2>&1 || true
+  docker rm -f bl-postgres bl-kafka bl-redis >/dev/null 2>&1 || true
+  # Redis du rate limiting [SCRUM-104] : meme ACL que infra/docker-compose.full.yml (utilisateur gateway seulement)
+  docker run -d --name bl-redis -p 127.0.0.1:6379:6379 -e REDIS_GATEWAY_PASSWORD="$REDIS_PASS" redis:7.4-alpine sh -c \
+    'umask 077; printf "user default off\nuser gateway on >%s ~request_rate_limiter.* resetchannels -@all +@connection +eval +evalsha +get +setex +time\n" "$REDIS_GATEWAY_PASSWORD" > /tmp/users.acl; exec redis-server --aclfile /tmp/users.acl --save "" --appendonly no' >/dev/null
   docker run -d --name bl-postgres -p 5432:5432 -e POSTGRES_USER=bloodlink -e POSTGRES_PASSWORD="$PGPASS" \
     -v "$RACINE/infra/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro" postgres:16 >/dev/null
   docker run -d --name bl-kafka -p 9092:9092 \
@@ -44,6 +48,7 @@ start)
     -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
     -e KAFKA_AUTO_CREATE_TOPICS_ENABLE=false apache/kafka:3.8.0 >/dev/null
   attendre postgres "docker exec bl-postgres pg_isready -U bloodlink"
+  attendre redis "docker exec -e REDISCLI_AUTH=\"\$REDIS_PASS\" bl-redis redis-cli --no-auth-warning --user gateway ping | grep -q PONG"
   attendre kafka "docker exec bl-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"
   for t in demande-creee donneurs-trouves don-valide points-credites; do
     docker exec bl-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists \
@@ -57,13 +62,13 @@ start)
   attendre config-server "curl -fs localhost:8888/actuator/health"
   attendre eureka-server "curl -fs localhost:8761/actuator/health"
   demarrer_java auth-service "${COMMUN[@]}" SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/auth_db \
-    TOTP_CLE_CHIFFREMENT="$TOTP" TOTP_OBLIGATOIRE=false OTP_CODE_FIXE=123456 \
+    TOTP_CLE_CHIFFREMENT="$TOTP" TOTP_OBLIGATOIRE=false OTP_CODE_FIXE=123456 OTP_CODE_FIXE_AUTORISE=true \
     ADMIN_EMAIL=admin@bloodlink.test ADMIN_MOT_DE_PASSE="$ADMIN_PASS"
   demarrer_java donor-service "${COMMUN[@]}" SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/donor_db DONNEES_CLE_CHIFFREMENT="$DONNEES"
   demarrer_java request-service "${COMMUN[@]}"
   demarrer_java center-service "${COMMUN[@]}" DB_URL=jdbc:postgresql://localhost:5432/center_db
   demarrer_java loyalty-service "${COMMUN[@]}" DB_URL=jdbc:postgresql://localhost:5432/loyalty_db
-  demarrer_java api-gateway "${COMMUN[@]}"
+  demarrer_java api-gateway "${COMMUN[@]}" REDIS_HOST=localhost REDIS_PORT=6379 REDIS_GATEWAY_PASSWORD="$REDIS_PASS"
   # Prêt quand les 6 services sont inscrits dans Eureka puis que la passerelle répond
   attendre eureka "[ \$(curl -s localhost:8761/eureka/apps -H 'Accept: application/json' | grep -o '\"app\":\"[A-Z-]*\"' | sort -u | wc -l) -ge 6 ]"
   attendre passerelle "curl -fs localhost:8080/api/public/reserves"
@@ -71,7 +76,7 @@ start)
   ;;
 stop)
   pkill -f -- '-SNAPSHOT.jar' || true
-  docker rm -f bl-postgres bl-kafka >/dev/null 2>&1 || true
+  docker rm -f bl-postgres bl-kafka bl-redis >/dev/null 2>&1 || true
   ;;
 *) echo "Usage : $0 start|stop" >&2; exit 2 ;;
 esac

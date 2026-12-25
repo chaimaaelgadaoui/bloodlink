@@ -55,6 +55,9 @@ jobs:
 
       - name: Lancer les tests de sécurité des API
         working-directory: frontend
+        env:
+          # SCRUM-104 fusionné (#95) : le test 429 (critère 6) est actif
+          RATE_LIMIT_ACTIF: "1"
         run: |
           source /tmp/bloodlink-pile/env
           npx playwright test -c playwright.api.config.ts
