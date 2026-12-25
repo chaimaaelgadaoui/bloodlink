@@ -229,6 +229,10 @@ Chaque entrée porte aussi le **type de donnée** et le **résultat** (`AUTORISE
 
 Le donneur voit qui a consulté ou modifié ses données avec `GET /api/donors/me/audit` (sans les adresses IP).
 
+**Conservation des adresses IP** [SCRUM-109, loi 09-08] : l'adresse IP est une donnée personnelle. Le donor-service l'efface (la ligne d'audit reste) après `bloodlink.audit.conservation-ip-jours` jours, **365 par défaut**, chaque nuit à 3 h 30 (heure du Maroc, `bloodlink.audit.purge-cron`) et au démarrage.
+
+**Ancienne table :** avant le 16/12/2026, le journal s'appelait `audit_acces_donneur`. Elle n'existe que dans les bases de développement locales créées avant cette date (aucune base n'est déployée) et ne contient que des données fictives, qui ne sont pas reprises dans `journal_audit_donneur`. Pour la retirer : `DROP TABLE IF EXISTS audit_acces_donneur;`.
+
 L'administrateur le consulte (lecture seule, la plus récente d'abord, 20 lignes par page, 100 au maximum) :
 
 ```
