@@ -47,7 +47,8 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 ```
 - Publié par auth-service quand l'administrateur désactive (`actif: false`) ou réactive (`actif: true`) le compte d'un centre ; clé du message : `utilisateurId`.
 - `utilisateurId` : id du **compte** du centre (X-User-Id). `dateChangement` : instant UTC du changement.
-- center-service met à jour la fiche (`Centre.actif`) : un centre désactivé n'apparaît plus dans `/api/public/reserves`. Un événement plus ancien que le dernier appliqué est ignoré ; un compte sans fiche centre est ignoré.
+- center-service met à jour la fiche (`Centre.actif`) : un centre désactivé n'apparaît plus dans `/api/public/reserves`. Un événement plus ancien que le dernier appliqué est ignoré.
+- Un événement reçu **avant la création de la fiche centre** est ignoré (avertissement dans le journal) : il n'est pas gardé pour plus tard. La fiche reste alors active jusqu'au changement de statut suivant. En pratique, l'auth-service crée la fiche (`/internal/centres`) en même temps que le compte et annule le compte si la création échoue : la fiche existe donc avant toute désactivation.
 
 ## Règles
 - `eventId` (UUID) pour ne pas traiter deux fois un message.

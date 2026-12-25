@@ -29,6 +29,8 @@ public class CentreStatutService {
         }
         Centre centre = centreRepository.findByUtilisateurId(event.utilisateurId()).orElse(null);
         if (centre == null) {
+            // Evenement recu avant la creation de la fiche : il n'est pas garde pour plus tard (docs/kafka-events.md).
+            // L'auth-service cree la fiche en meme temps que le compte, donc ce cas ne vient que d'une incoherence.
             log.warn("centre-statut ignore : aucune fiche centre pour ce compte (utilisateurId={})", event.utilisateurId());
             return false;
         }
