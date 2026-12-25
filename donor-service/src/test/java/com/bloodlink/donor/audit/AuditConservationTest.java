@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,8 +19,8 @@ import static org.mockito.Mockito.when;
 /** Planification et securites de l'effacement des adresses IP [SCRUM-109]. Sans base de donnees. */
 class AuditConservationTest {
 
-    private static final ZoneId FUSEAU = ZoneId.of("Africa/Casablanca");
-    private static final Clock HORLOGE = Clock.fixed(Instant.parse("2026-12-18T11:00:00Z"), FUSEAU);
+    private static final ZoneId FUSEAU = ZoneOffset.UTC;
+    private static final Clock HORLOGE = Clock.fixed(Instant.parse("2026-12-18T12:00:00Z"), FUSEAU);
     private static final LocalDateTime MAINTENANT = LocalDateTime.of(2026, 12, 18, 12, 0);
 
     @Test
