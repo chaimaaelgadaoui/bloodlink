@@ -107,5 +107,5 @@
 
 | Point | Origine | Action |
 | --- | --- | --- |
-| Le journal d'audit (#145) enregistre l'adresse IP, qui est une donnée personnelle (loi 09-08) | Relecture de Kaoutar, 16/12 | Fixer une durée de conservation, puis une purge automatique des anciennes lignes |
-| Le renommage de la table d'audit (`audit_acces_donneur` → `journal_audit_donneur`) laisse les anciennes lignes dans l'ancienne table | Relectures de Chaimaa et de Kaoutar, 16/12 | Migrer ou supprimer l'ancienne table |
+| Le journal d'audit (#145) enregistre l'adresse IP, qui est une donnée personnelle (loi 09-08) | Relecture de Kaoutar, 16/12 | **Fait** : adresse IP effacée après 365 jours (configurable), ligne d'audit conservée (README, section audit) |
+| Le renommage de la table d'audit (`audit_acces_donneur` → `journal_audit_donneur`) laisse les anciennes lignes dans l'ancienne table | Relectures de Chaimaa et de Kaoutar, 16/12 | **Fait** : l'ancienne table ne contient que des données fictives de développement, non reprises ; suppression documentée (README, section audit) |
