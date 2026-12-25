@@ -41,6 +41,10 @@ Quand un centre manque d'un groupe sanguin, il crée une **demande urgente** : l
 
 ## 🚀 Lancer le projet
 
+> **Pile complète (démo, test de bout en bout) :** suivre [infra/README-docker.md](infra/README-docker.md). La procédure de test d'intégration et ses résultats sont dans [docs/tests/scrum-256-test-integration.md](docs/tests/scrum-256-test-integration.md) [SCRUM-256].
+>
+> Les commandes ci-dessous décrivent le mode **hybride** (développement d'un service sur le PC).
+
 ```bash
 # 1. Cloner
 git clone <URL_DU_DEPOT>

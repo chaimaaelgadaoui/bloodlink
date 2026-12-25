@@ -1,16 +1,23 @@
 package com.bloodlink.request.front;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.entity.DemandeDon;
+import com.bloodlink.request.enums.GroupeSanguin;
+import com.bloodlink.request.enums.NiveauUrgence;
+import com.bloodlink.request.enums.StatutDemande;
 import com.bloodlink.request.repository.DemandeDonRepository;
 import com.bloodlink.request.repository.DonRepository;
 import com.bloodlink.request.repository.ReponseDonneurRepository;
@@ -107,5 +114,51 @@ class FrontApiControllerTest {
         when(demandeRepository.findById(5L)).thenReturn(Optional.of(demandeDUnAutreCentre));
         mvc.perform(get("/api/requests/5/responses").header("Authorization", token("1", "CENTRE")))
                 .andExpect(status().isForbidden());
+    }
+
+    private static DemandeDon demandeOuverte(Long id, Long centreId) {
+        DemandeDon d = mock(DemandeDon.class);
+        when(d.getId()).thenReturn(id);
+        when(d.getCentreId()).thenReturn(centreId);
+        when(d.getGroupeSanguin()).thenReturn(GroupeSanguin.A_POSITIF);
+        when(d.getNiveauUrgence()).thenReturn(NiveauUrgence.CRITIQUE);
+        when(d.getStatut()).thenReturn(StatutDemande.EN_ATTENTE);
+        when(d.getQuantiteRequise()).thenReturn(2);
+        when(d.getDateCreation()).thenReturn(LocalDateTime.now().minusHours(id));
+        return d;
+    }
+
+    /** Constat SCRUM-256 : l'alerte affichait "#4" (id du compte) au lieu du nom et de l'adresse du centre. */
+    @Test
+    void leDonneurVoitLeNomEtLAdresseDuCentreDansSesAlertes() throws Exception {
+        // Demandes preparees AVANT le when(...) : Mockito interdit un when(...) a l'interieur d'un autre
+        List<DemandeDon> demandes = List.of(demandeOuverte(1L, 4L), demandeOuverte(2L, 4L));
+        when(reponseRepository.findByDonneurId(5L)).thenReturn(List.of());
+        when(demandeRepository.findAll()).thenReturn(demandes);
+        when(centreClient.ficheDuCentre(4L)).thenReturn(Optional.of(
+                new CentreClient.Fiche(1L, "Centre Test", "Avenue Fictive 1", 31.6295, -7.9811, null)));
+
+        mvc.perform(get("/api/requests").header("Authorization", token("5", "DONNEUR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].centreId").value(4))
+                .andExpect(jsonPath("$[0].centre.id").value(1))
+                .andExpect(jsonPath("$[0].centre.nom").value("Centre Test"))
+                .andExpect(jsonPath("$[0].centre.adresse").value("Avenue Fictive 1"))
+                .andExpect(jsonPath("$[1].centre.nom").value("Centre Test"));
+        // Deux demandes du meme centre : un seul appel au center-service
+        verify(centreClient, times(1)).ficheDuCentre(4L);
+    }
+
+    @Test
+    void sansCenterServiceLAlerteResteVisibleSansFicheCentre() throws Exception {
+        List<DemandeDon> demandes = List.of(demandeOuverte(1L, 4L));
+        when(reponseRepository.findByDonneurId(5L)).thenReturn(List.of());
+        when(demandeRepository.findAll()).thenReturn(demandes);
+        when(centreClient.ficheDuCentre(4L)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/requests").header("Authorization", token("5", "DONNEUR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].centre").doesNotExist());
     }
 }
