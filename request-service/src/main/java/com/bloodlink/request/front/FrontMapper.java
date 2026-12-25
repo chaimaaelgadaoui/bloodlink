@@ -1,5 +1,6 @@
 package com.bloodlink.request.front;
 
+import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.entity.DemandeDon;
 import com.bloodlink.request.entity.Don;
 import com.bloodlink.request.enums.GroupeSanguin;
@@ -34,7 +35,11 @@ public final class FrontMapper {
 
     public record DemandeFront(Long id, Long centreId, String groupeSanguinDemande, Integer quantiteNecessaire,
                                String urgence, String statut, LocalDateTime dateCreation,
-                               LocalDateTime dateExpiration, String reponse) {}
+                               LocalDateTime dateExpiration, String reponse, CentreFront centre) {}
+
+    /** Fiche du centre (models.ts : Centre). id = id de la fiche, different de DemandeFront.centreId (id du compte). */
+    public record CentreFront(Long id, String nom, String adresse, Double latitude, Double longitude,
+                              String telephone) {}
 
     public record DonFront(Long id, Long donneurId, Long centreId, Long demandeId, Integer quantite,
                            LocalDateTime datePrelevement, String statut) {}
@@ -105,9 +110,16 @@ public final class FrontMapper {
     }
 
     public static DemandeFront demande(DemandeDon d, String reponse) {
+        return demande(d, reponse, null);
+    }
+
+    /** fiche null (center-service indisponible) : centre absent, le frontend affiche seulement le numero. */
+    public static DemandeFront demande(DemandeDon d, String reponse, CentreClient.Fiche fiche) {
+        CentreFront centre = fiche == null ? null : new CentreFront(fiche.id(), fiche.nom(), fiche.adresse(),
+                fiche.latitude(), fiche.longitude(), fiche.telephone());
         return new DemandeFront(d.getId(), d.getCentreId(), groupe(d.getGroupeSanguin()), d.getQuantiteRequise(),
                 urgence(d.getNiveauUrgence()), statut(d.getStatut()), d.getDateCreation(),
-                d.getDateExpiration(), reponse);
+                d.getDateExpiration(), reponse, centre);
     }
 
     public static DonFront don(Don d) {
