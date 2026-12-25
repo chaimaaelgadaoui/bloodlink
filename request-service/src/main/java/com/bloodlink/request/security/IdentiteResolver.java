@@ -1,25 +1,35 @@
 package com.bloodlink.request.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-import javax.crypto.SecretKey;
+import java.security.interfaces.RSAPublicKey;
 
-/** Lit l'utilisateur connecté depuis le header "Authorization: Bearer <JWT>". */
+/**
+ * Lit l'utilisateur connecté depuis le header "Authorization: Bearer <JWT>".
+ * [RS256] Vérification avec la clé PUBLIQUE (JWT_CLE_PUBLIQUE) : algorithme RS256 uniquement,
+ * kid de cette clé, émetteur (iss) et expiration obligatoires. Ce service ne peut pas fabriquer de jeton.
+ */
 @Component
 public class IdentiteResolver {
 
-    private final SecretKey key;
+    static final String ALGORITHME = "RS256";
 
-    public IdentiteResolver(@Value("${jwt.secret}") String secret) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+    private final JwtParser parser;
+    private final String kidAttendu;
+
+    public IdentiteResolver(@Value("${jwt.cle-publique:}") String clePubliqueBase64,
+                            @Value("${jwt.emetteur:bloodlink-auth}") String emetteur) {
+        RSAPublicKey clePublique = ClesRsa.lirePublique(clePubliqueBase64, "JWT_CLE_PUBLIQUE");
+        this.kidAttendu = ClesRsa.kid(clePublique);
+        this.parser = Jwts.parser().verifyWith(clePublique).requireIssuer(emetteur).build();
     }
 
     public Utilisateur depuis(String authorization) {
@@ -27,8 +37,12 @@ public class IdentiteResolver {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token manquant");
         }
         try {
-            Claims claims = Jwts.parser().verifyWith(key).build()
-                    .parseSignedClaims(authorization.substring(7)).getPayload();
+            Jws<Claims> jws = parser.parseSignedClaims(authorization.substring(7).trim());
+            Claims claims = jws.getPayload();
+            if (!ALGORITHME.equals(jws.getHeader().getAlgorithm()) || !kidAttendu.equals(jws.getHeader().getKeyId())
+                    || claims.getExpiration() == null || claims.get("role") == null) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide ou expiré");
+            }
             return new Utilisateur(Long.valueOf(claims.getSubject()),
                     String.valueOf(claims.get("role")), (String) claims.get("email"));
         } catch (JwtException | IllegalArgumentException e) {

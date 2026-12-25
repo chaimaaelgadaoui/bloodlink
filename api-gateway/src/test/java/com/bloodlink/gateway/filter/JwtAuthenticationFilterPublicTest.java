@@ -2,10 +2,8 @@ package com.bloodlink.gateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
+import com.bloodlink.gateway.JetonsDeTest;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpStatus;
@@ -17,8 +15,8 @@ import reactor.core.publisher.Mono;
 /** Les reserves publiques passent sans jeton ; le reste de /api/public/** reste protege. */
 class JwtAuthenticationFilterPublicTest {
 
-    private static final SecretKey CLE = Jwts.SIG.HS256.key().build();
-    private final JwtAuthenticationFilter filtre = new JwtAuthenticationFilter(Encoders.BASE64.encode(CLE.getEncoded()));
+    private final JwtAuthenticationFilter filtre =
+            new JwtAuthenticationFilter(JetonsDeTest.clePubliqueBase64(), JetonsDeTest.EMETTEUR);
     private final AtomicReference<ServerWebExchange> transmis = new AtomicReference<>();
     private final GatewayFilterChain chaine = exchange -> {
         transmis.set(exchange);
@@ -28,6 +26,16 @@ class JwtAuthenticationFilterPublicTest {
     @Test
     void reservesPubliques_passentSansJeton() {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/public/reserves").build());
+        filtre.filter(exchange, chaine).block();
+
+        assertThat(transmis.get()).isNotNull();
+    }
+
+    @Test
+    void jwksPublic_passeSansJeton() {
+        // [RS256] la cle publique des jetons est publiee sans connexion (comme un fournisseur OIDC)
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/auth/.well-known/jwks.json").build());
         filtre.filter(exchange, chaine).block();
 
         assertThat(transmis.get()).isNotNull();

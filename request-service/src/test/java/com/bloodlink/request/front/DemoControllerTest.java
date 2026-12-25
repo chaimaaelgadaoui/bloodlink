@@ -13,15 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-import javax.crypto.SecretKey;
-
 import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.dto.CreerDemandeRequest;
 import com.bloodlink.request.dto.DemandeResponse;
 import com.bloodlink.request.security.IdentiteResolver;
+import com.bloodlink.request.security.JetonsDeTest;
 import com.bloodlink.request.service.DemandeService;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,11 +36,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(IdentiteResolver.class)
 class DemoControllerTest {
 
-    private static final SecretKey CLE = Jwts.SIG.HS256.key().build();
-
     @DynamicPropertySource
     static void cleJwt(DynamicPropertyRegistry registry) {
-        registry.add("jwt.secret", () -> Encoders.BASE64.encode(CLE.getEncoded()));
+        registry.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
     }
 
     @Autowired private MockMvc mvc;
@@ -51,8 +46,7 @@ class DemoControllerTest {
     @MockitoBean private CentreClient centreClient;
 
     private static String token(String id, String role) {
-        return "Bearer " + Jwts.builder().subject(id).claim("role", role).claim("email", "test@bloodlink.local")
-                .signWith(CLE).compact();
+        return "Bearer " + JetonsDeTest.jeton(id, role);
     }
 
     @Test

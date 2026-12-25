@@ -3,44 +3,43 @@ package com.bloodlink.auth.service;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * Chiffrement AES-256-GCM des secrets TOTP en base (jamais stockes en clair).
- * Cle : variable d'environnement TOTP_CLE_CHIFFREMENT (32 octets en Base64).
- * En developpement, si elle est absente, une cle est derivee de jwt.secret (avec un avertissement).
+ * Cle : variable d'environnement TOTP_CLE_CHIFFREMENT (32 octets en Base64), OBLIGATOIRE.
+ * Elle n'est plus derivee de la cle des jetons : une cle = un seul usage (passage a RS256).
  */
 @Service
 public class ChiffrementService {
 
-    private static final Logger log = LoggerFactory.getLogger(ChiffrementService.class);
     private static final int IV_OCTETS = 12;
     private static final int TAG_BITS = 128;
+    private static final int CLE_OCTETS = 32;
 
     private final SecretKey cle;
     private final SecureRandom random = new SecureRandom();
 
-    public ChiffrementService(@Value("${totp.cle-chiffrement:}") String cleBase64,
-                              @Value("${jwt.secret}") String jwtSecret) {
-        byte[] octets;
+    public ChiffrementService(@Value("${totp.cle-chiffrement:}") String cleBase64) {
         if (cleBase64 == null || cleBase64.isBlank()) {
-            log.warn("TOTP_CLE_CHIFFREMENT absente : cle derivee de jwt.secret (acceptable en developpement uniquement)");
-            octets = sha256("bloodlink-totp:" + jwtSecret);
-        } else {
+            throw new IllegalStateException("TOTP_CLE_CHIFFREMENT manquante : 32 octets en Base64 dans infra/.env "
+                    + "(la generer avec 'java infra/GenererClesJwt.java infra/.env')");
+        }
+        byte[] octets;
+        try {
             octets = Base64.getDecoder().decode(cleBase64.trim());
-            if (octets.length != 32) {
-                throw new IllegalStateException("TOTP_CLE_CHIFFREMENT doit faire 32 octets (Base64)");
-            }
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("TOTP_CLE_CHIFFREMENT n'est pas du Base64 valide", e);
+        }
+        if (octets.length != CLE_OCTETS) {
+            throw new IllegalStateException("TOTP_CLE_CHIFFREMENT doit faire 32 octets (Base64)");
         }
         this.cle = new SecretKeySpec(octets, "AES");
     }
@@ -68,14 +67,6 @@ public class ChiffrementService {
             return new String(clair, StandardCharsets.UTF_8);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Dechiffrement impossible (cle changee ?)", e);
-        }
-    }
-
-    private static byte[] sha256(String s) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(e);
         }
     }
 }

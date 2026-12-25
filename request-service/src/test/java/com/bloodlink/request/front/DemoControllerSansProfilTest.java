@@ -3,13 +3,10 @@ package com.bloodlink.request.front;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import javax.crypto.SecretKey;
-
 import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.security.IdentiteResolver;
+import com.bloodlink.request.security.JetonsDeTest;
 import com.bloodlink.request.service.DemandeService;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -24,11 +21,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(IdentiteResolver.class)
 class DemoControllerSansProfilTest {
 
-    private static final SecretKey CLE = Jwts.SIG.HS256.key().build();
-
     @DynamicPropertySource
     static void cleJwt(DynamicPropertyRegistry registry) {
-        registry.add("jwt.secret", () -> Encoders.BASE64.encode(CLE.getEncoded()));
+        registry.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
     }
 
     @Autowired private MockMvc mvc;
@@ -37,7 +32,7 @@ class DemoControllerSansProfilTest {
 
     @Test
     void sansProfilDemoLEndpointNExistePas() throws Exception {
-        String token = "Bearer " + Jwts.builder().subject("1").claim("role", "CENTRE").signWith(CLE).compact();
+        String token = "Bearer " + JetonsDeTest.jeton("1", "CENTRE");
         mvc.perform(post("/api/demo/demande-urgente").header("Authorization", token))
                 .andExpect(status().isNotFound());
     }
