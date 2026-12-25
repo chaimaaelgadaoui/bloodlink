@@ -21,6 +21,9 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 ```json
 {"eventId":"uuid","demandeId":42,"groupeSanguin":"O_NEGATIF","donneurs":[{"donneurId":17,"distanceKm":2.4},{"donneurId":25,"distanceKm":5.1}],"dateMatching":"2026-10-14T10:15:03"}
 ```
+- `donneurId` : id du **compte** du donneur (X-User-Id), le même que dans `don-valide` et dans les réponses des donneurs. Le matching le reçoit de `GET /api/donors` (champ `id` = compte).
+- notification-service : coordonnées du donneur par `GET /internal/donors/by-user/{donneurId}/contact`.
+- Un champ ajouté plus tard est ignoré par les consommateurs (`@JsonIgnoreProperties(ignoreUnknown = true)`).
 
 ## don-valide
 ```json
@@ -38,9 +41,25 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 - `donneurId` : id du profil donneur. `pointsActuels` : solde dépensable ; `pointsCumules` : total gagné (détermine le niveau).
 - `niveau` / `niveauPrecedent` : BRONZE, ARGENT, OR ; `niveauChange` vaut `true` si le niveau vient de changer.
 - notification-service : envoie au donneur un email de confirmation avec les points gagnés. Un seul email par `donId` (publication « au moins une fois »).
+- notification-service : coordonnées du donneur par `GET /internal/donors/{donneurId}/contact` (id du **profil**).
 - Aucune donnée personnelle dans l'événement (ni nom, ni email, ni téléphone).
 
 ## Règles
 - `eventId` (UUID) pour ne pas traiter deux fois un message.
 - Dates ISO-8601.
 - `group-id` du consommateur = nom du service.
+
+## Identifiants d'un donneur
+
+Un donneur a deux numéros : celui de son **compte** (auth-service, en-tête `X-User-Id`) et celui de son **profil** (`Donneur.id` du donor-service). La règle de BloodLink est l'id du **compte**.
+
+| Événement / route | Identifiant |
+|---|---|
+| `donneurs-trouves` (`donneurId`) | compte |
+| `don-valide` (`donneurId`) | compte |
+| `points-credites` (`donneurId`) | profil (le loyalty-service convertit le compte) |
+| `GET /internal/donors/by-user/{utilisateurId}/contact` | compte |
+| `GET /internal/donors/{donneurId}/contact` | profil |
+| `GET /internal/donors/nearby` | `id` = profil, `utilisateurId` = compte |
+
+Les routes `/contact` renvoient seulement `donneurId`, `utilisateurId`, `nom`, `email`, `telephone` et `groupeSanguin` (minimisation des données). Elles ne sont jamais routées par la gateway, refusent un appel qui porte les en-têtes d'un utilisateur (403), et chaque lecture est tracée dans le journal d'audit du donor-service.
