@@ -91,7 +91,7 @@ class IdentiteResolverTest {
         IdentiteResolver avecPem = new IdentiteResolver(pem, FabriqueJetons.EMETTEUR);
         assertThat(avecPem.depuis("Bearer " + FabriqueJetons.jeton("8", "CENTRE")).id()).isEqualTo(8L);
         RSAPublicKey cle = (RSAPublicKey) FabriqueJetons.CLES.getPublic();
-        assertThat(ClesRsa.kid(cle)).isEqualTo(FabriqueJetons.kid(cle));
+        assertThat(IdentiteResolver.kid(cle)).isEqualTo(FabriqueJetons.kid(cle));
     }
 
     @Test

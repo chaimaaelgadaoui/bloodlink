@@ -38,12 +38,16 @@ import java.util.List;
 public final class GenererClesJwt {
 
     static final int TAILLE_RSA = 3072;
+    /** Un seul generateur d'aleas, cree une fois et reutilise (recommandation de securite). */
+    private static final SecureRandom HASARD = new SecureRandom();
     static final String USAGE = "Usage : java " + "auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java"
             + " infra/.env [--remplacer]";
 
     private GenererClesJwt() {
     }
 
+    // Outil en ligne de commande : ecrire dans la console est voulu (pas de logger ici).
+    @SuppressWarnings("java:S106")
     public static void main(String[] args) {
         System.exit(lancer(args, System.out, System.err));
     }
@@ -80,12 +84,11 @@ public final class GenererClesJwt {
             lignes.remove(lignes.size() - 1);
         }
         List<String> faits = new ArrayList<>();
-        SecureRandom hasard = new SecureRandom();
 
         boolean clesPresentes = !valeur(lignes, "JWT_CLE_PRIVEE").isEmpty() && !valeur(lignes, "JWT_CLE_PUBLIQUE").isEmpty();
         if (!clesPresentes || remplacer) {
             KeyPairGenerator generateur = KeyPairGenerator.getInstance("RSA");
-            generateur.initialize(TAILLE_RSA, hasard);
+            generateur.initialize(TAILLE_RSA, HASARD);
             KeyPair paire = generateur.generateKeyPair();
             definir(lignes, "JWT_CLE_PRIVEE", Base64.getEncoder().encodeToString(paire.getPrivate().getEncoded()));
             definir(lignes, "JWT_CLE_PUBLIQUE", Base64.getEncoder().encodeToString(paire.getPublic().getEncoded()));
@@ -97,7 +100,7 @@ public final class GenererClesJwt {
 
         if (valeur(lignes, "TOTP_CLE_CHIFFREMENT").isEmpty()) {
             byte[] cle = new byte[32];
-            hasard.nextBytes(cle);
+            HASARD.nextBytes(cle);
             definir(lignes, "TOTP_CLE_CHIFFREMENT", Base64.getEncoder().encodeToString(cle));
             faits.add("TOTP_CLE_CHIFFREMENT creee (elle etait absente)");
         } else {
