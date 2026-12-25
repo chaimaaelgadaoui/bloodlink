@@ -285,6 +285,8 @@ services:
       # Premier compte administrateur [SCRUM-251] : valeurs lues dans infra/.env (jamais commite). Vides = aucun admin cree
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
+      # Secours : true efface la 2FA de l'admin au demarrage (QR code montre de nouveau), puis remettre a false
+      ADMIN_REINITIALISER_2FA: ${ADMIN_REINITIALISER_2FA:-false}
       # Eureka est lance sur l'hote ; on s'y enregistre avec un hostname joignable depuis l'hote
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${AUTH_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
