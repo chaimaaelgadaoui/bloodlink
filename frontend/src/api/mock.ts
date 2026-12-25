@@ -149,7 +149,7 @@ export const mockDb = {
   exchanges: [] as EchangeRecompense[],
 };
 
-export function requireMockRole(role: "DONNEUR" | "CENTRE") {
+export function requireMockRole(role: "DONNEUR" | "CENTRE" | "ADMIN") {
   const token = readToken();
   const claims = token ? decodeToken(token) : null;
   if (claims?.role !== role) throw new Error("error");

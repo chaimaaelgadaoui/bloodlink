@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.bloodlink.loyalty.client.DonneurIdentiteClient;
 import com.bloodlink.loyalty.entity.EvenementSortant;
 import com.bloodlink.loyalty.event.DonValideEvent;
 import com.bloodlink.loyalty.repository.EvenementSortantRepository;
@@ -16,6 +18,7 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,12 +31,15 @@ import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 
 /**
  * Publication de points-credites [SCRUM-83] : don-valide -> credit -> boite d'envoi -> topic points-credites.
@@ -66,6 +72,15 @@ class PointsCreditesKafkaIntegrationTest {
     private static final AtomicLong DON = new AtomicLong(2000);
     private static final AtomicLong DONNEUR = new AtomicLong(7000);
     private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** donor-service simule : le compte N correspond au profil donneur N. */
+    @MockitoBean
+    private DonneurIdentiteClient identite;
+
+    @BeforeEach
+    void compteEgalProfil() {
+        when(identite.donneurIdPourCompte(anyLong())).thenAnswer(inv -> Optional.of(inv.getArgument(0, Long.class)));
+    }
 
     @Autowired
     private EmbeddedKafkaBroker broker;

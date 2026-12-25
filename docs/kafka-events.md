@@ -28,6 +28,7 @@ Format : JSON - Clé du message : `demandeId` - 3 partitions, réplication 1 (de
 ```
 - center-service : augmente le stock ; loyalty-service : crédite des points au donneur.
 - `centreId` et `donneurId` sont les identifiants des **comptes** (X-User-Id). center-service retrouve la fiche centre par `utilisateurId` ; loyalty-service convertit le compte en profil donneur via le donor-service.
+- Si le donor-service ou la base de loyalty-service ne répond pas, loyalty-service retente le message (1 s, 2 s, 4 s … jusqu'à 60 s, pendant 30 min au plus). Ensuite le message est copié tel quel dans `don-valide.DLT` pour être rejoué : aucun don n'est perdu. Le crédit est idempotent par `donId`.
 
 ## points-credites
 ```json

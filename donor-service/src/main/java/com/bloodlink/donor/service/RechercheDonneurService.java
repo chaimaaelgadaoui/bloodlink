@@ -41,7 +41,7 @@ public class RechercheDonneurService {
 
     /** Accepte O- ou O_NEGATIF (majuscules ou minuscules). Un groupe inconnu ou une liste vide -> 400. */
     @Transactional(readOnly = true)
-    @com.bloodlink.donor.audit.AuditAcces(action = "DONNEURS_RECHERCHES",
+    @com.bloodlink.donor.audit.AuditAcces(action = "DONNEURS_RECHERCHES", type = "MATCHING",
             cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEURS_DU_RESULTAT)
     public List<DonneurRechercheResponse> rechercherParGroupes(List<String> groupes) {
         Set<String> nomsLongs = new LinkedHashSet<>();

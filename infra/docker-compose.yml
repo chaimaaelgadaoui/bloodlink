@@ -44,7 +44,7 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        for topic in demande-creee donneurs-trouves don-valide points-credites; do
+        for topic in demande-creee donneurs-trouves don-valide points-credites centre-statut; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
@@ -272,6 +272,8 @@ services:
       SPRING_CONFIG_IMPORT: ${AUTH_CONFIG_IMPORT:-optional:configserver:http://host.docker.internal:8888}
       # Base auth_db du PostgreSQL partage (creee par init-db.sql)
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      # Desactivation des centres : evenement centre-statut publie sur Kafka
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_DATASOURCE_USERNAME: bloodlink
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquante dans infra/.env}
       # [SCRUM-103] Secrets lus dans infra/.env, jamais dans le code
@@ -283,6 +285,8 @@ services:
       # Premier compte administrateur [SCRUM-251] : valeurs lues dans infra/.env (jamais commite). Vides = aucun admin cree
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
+      # Secours : true efface la 2FA de l'admin au demarrage (QR code montre de nouveau), puis remettre a false
+      ADMIN_REINITIALISER_2FA: ${ADMIN_REINITIALISER_2FA:-false}
       # Eureka est lance sur l'hote ; on s'y enregistre avec un hostname joignable depuis l'hote
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${AUTH_EUREKA_URL:-http://host.docker.internal:8761/eureka/}
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"

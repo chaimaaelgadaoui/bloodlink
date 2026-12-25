@@ -84,7 +84,11 @@ export function clearPendingOtp() {
 
 // Mock only: staff addresses open the center portal; the real role comes from the backend.
 const mockRole = (email: string): Role =>
-  email === "centre@example.ma" || email.endsWith("@sante.gov.ma") ? "CENTRE" : "DONNEUR";
+  email === "admin@example.ma"
+    ? "ADMIN"
+    : email === "centre@example.ma" || email.endsWith("@sante.gov.ma")
+      ? "CENTRE"
+      : "DONNEUR";
 
 export const authApi = {
   /** Étape 1 : POST /api/auth/login -> { otpRequis, defiId, email, expiresIn }. Le code part par e-mail. */
@@ -106,7 +110,8 @@ export const authApi = {
   verifyOtp: async (defiId: string, code: string) => {
     if (useMock) {
       if (code !== MOCK_OTP) throw new ApiError(401, "Code incorrect");
-      const role = defiId === "mock-CENTRE" ? "CENTRE" : "DONNEUR";
+      const role: Role =
+        defiId === "mock-ADMIN" ? "ADMIN" : defiId === "mock-CENTRE" ? "CENTRE" : "DONNEUR";
       return mockResult(() => ({
         token: mockToken(role),
         codesSecours: undefined as string[] | undefined,
@@ -148,6 +153,18 @@ export const authApi = {
     // le profil est garde et sera enregistre apres la premiere connexion.
     savePendingProfile(data.email, profile);
     return { email: data.email };
+  },
+  /** [SCRUM-251] POST /api/auth/activer-compte : le centre choisit son mot de passe avec le lien reçu. */
+  activerCompte: async (token: string, password: string) => {
+    if (useMock) {
+      if (token === "expire")
+        throw new ApiError(
+          400,
+          "Lien d'activation expiré : demandez un nouveau lien à l'administrateur",
+        );
+      return mockResult(() => ({ message: "ok" }));
+    }
+    return http<{ message: string }>("/api/auth/activer-compte", "POST", { token, password });
   },
   /** [SCRUM-249] POST /api/auth/verify-email : active le compte avec le code a 6 chiffres. */
   verifyEmail: async (email: string, code: string) => {

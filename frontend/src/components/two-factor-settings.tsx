@@ -8,16 +8,6 @@ import { twoFactorApi, type TwoFactorSetup, type TwoFactorStatus } from "@/api/t
 import { errorMessage } from "@/lib/errors";
 import { PageError, PageLoading } from "@/components/app-shell";
 
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-  display: "grid",
-  gap: 16,
-  maxWidth: 560,
-};
-
 /** Code de l'appli (6 chiffres) ou code de secours (XXXXX-XXXXX). */
 export const TOTP_OR_BACKUP = /^(\d{6}|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/;
 
@@ -61,7 +51,7 @@ export function BackupCodesPanel({
 }) {
   const { t } = useTranslation();
   return (
-    <section style={card} aria-labelledby="backup-title">
+    <section className="surface security-panel" aria-labelledby="backup-title">
       <h2 id="backup-title" style={{ margin: 0, fontSize: 18 }}>
         {t("twoFactorBackupTitle")}
       </h2>
@@ -202,7 +192,7 @@ export function TwoFactorSettings() {
 
   if (status.active) {
     return (
-      <section style={card}>
+      <section className="surface security-panel">
         <p style={{ margin: 0, display: "flex", gap: 8, alignItems: "center", fontWeight: 700 }}>
           <ShieldCheck size={22} aria-hidden style={{ color: "var(--primary)" }} />{" "}
           {t("twoFactorOn")}
@@ -210,20 +200,22 @@ export function TwoFactorSettings() {
         <p style={{ margin: 0, color: "var(--muted-foreground)" }}>
           {t("twoFactorBackupLeft")} : <strong>{status.codesSecoursRestants}</strong>
         </p>
-        <form onSubmit={deactivate} noValidate style={{ display: "grid", gap: 12 }}>
-          <p style={{ margin: 0 }}>{t("twoFactorDisableHelp")}</p>
-          <CodeInput id="code-off" value={code} onChange={setCode} />
-          <button type="submit" className="btn btn-outline" disabled={busy}>
-            {t("twoFactorDisable")}
-          </button>
-        </form>
+        <details className="security-disclosure" open>
+          <summary>{t("twoFactorDisableHelp")}</summary>
+          <form onSubmit={deactivate} noValidate style={{ display: "grid", gap: 12 }}>
+            <CodeInput id="code-off" value={code} onChange={setCode} />
+            <button type="submit" className="btn btn-outline" disabled={busy}>
+              {t("twoFactorDisable")}
+            </button>
+          </form>
+        </details>
       </section>
     );
   }
 
   if (setup) {
     return (
-      <section style={card}>
+      <section className="surface security-panel">
         <QrSetup setup={setup} />
         <form onSubmit={activate} noValidate style={{ display: "grid", gap: 12 }}>
           <CodeInput
@@ -240,7 +232,7 @@ export function TwoFactorSettings() {
   }
 
   return (
-    <section style={card}>
+    <section className="surface security-panel">
       <p style={{ margin: 0, display: "flex", gap: 8, alignItems: "center", fontWeight: 700 }}>
         <ShieldOff size={22} aria-hidden /> {t("twoFactorOff")}
       </p>
