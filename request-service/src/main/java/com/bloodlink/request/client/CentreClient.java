@@ -9,7 +9,10 @@ import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Position du centre aupres du center-service [SCRUM-245]. Vide si le service ne repond pas. */
+/**
+ * Fiche du centre aupres du center-service [SCRUM-245]. Vide si le service ne repond pas.
+ * L'identifiant recu est celui du COMPTE du centre (auth-service), comme DemandeDon.centreId.
+ */
 @Component
 public class CentreClient {
 
@@ -21,26 +24,31 @@ public class CentreClient {
         this.restClient = builder.baseUrl("http://center-service").build();
     }
 
-    public Optional<Position> positionDuCentre(Long utilisateurId) {
+    /** Nom, adresse, position et telephone du centre ; vide si le center-service ne repond pas. */
+    public Optional<Fiche> ficheDuCentre(Long utilisateurId) {
         try {
-            CentreDto centre = restClient.get().uri("/api/centers/me")
+            Fiche fiche = restClient.get().uri("/api/centers/me")
                     .header("X-User-Id", String.valueOf(utilisateurId))
                     .header("X-User-Role", "CENTRE")
-                    .retrieve().body(CentreDto.class);
-            if (centre == null || centre.latitude() == null || centre.longitude() == null) {
-                return Optional.empty();
-            }
-            return Optional.of(new Position(centre.latitude(), centre.longitude()));
+                    .retrieve().body(Fiche.class);
+            return Optional.ofNullable(fiche);
         } catch (RuntimeException e) {
-            log.warn("Position du centre {} indisponible : {}", utilisateurId, e.getMessage());
+            log.warn("Fiche du centre {} indisponible : {}", utilisateurId, e.getMessage());
             return Optional.empty();
         }
+    }
+
+    public Optional<Position> positionDuCentre(Long utilisateurId) {
+        return ficheDuCentre(utilisateurId)
+                .filter(f -> f.latitude() != null && f.longitude() != null)
+                .map(f -> new Position(f.latitude(), f.longitude()));
     }
 
     public record Position(Double latitude, Double longitude) {
     }
 
+    /** id = id de la fiche (center-service), jamais l'id du compte. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record CentreDto(Long id, String nom, Double latitude, Double longitude) {
+    public record Fiche(Long id, String nom, String adresse, Double latitude, Double longitude, String telephone) {
     }
 }
