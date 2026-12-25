@@ -34,7 +34,7 @@ class AdminCentreServiceTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final CentreClient centreClient = mock(CentreClient.class);
     private final ActivationCompteService activation = mock(ActivationCompteService.class);
-    private final AdminCentreService service = new AdminCentreService(utilisateurs, encoder, centreClient, activation);
+    private final AdminCentreService service = new AdminCentreService(utilisateurs, encoder, centreClient, activation, evenement -> { });
 
     private static Utilisateur compte(String nom, Role role) {
         Utilisateur u = new Utilisateur();

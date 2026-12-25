@@ -5,7 +5,7 @@ test.skip(!!process.env["E2E_REEL"], "tests en mode mock");
 test("activation de l'application d'authentification depuis la page Sécurité", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill("salma.bennani@exemple.ma");
-  await page.getByLabel("Mot de passe").fill("Motdepasse2026!");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("Motdepasse2026!");
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   await page.getByLabel("Code de vérification").fill("123456");
   await page.getByRole("button", { name: "Vérifier" }).click();
