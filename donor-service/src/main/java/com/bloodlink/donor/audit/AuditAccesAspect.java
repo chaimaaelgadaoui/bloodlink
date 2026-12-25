@@ -32,8 +32,11 @@ public class AuditAccesAspect {
 
     private final AuditService auditService;
     private final DonneurRepository donneurRepository;
+    private final AdresseClient adresseClient;
 
-    public AuditAccesAspect(AuditService auditService, DonneurRepository donneurRepository) {
+    public AuditAccesAspect(AuditService auditService, DonneurRepository donneurRepository,
+                            AdresseClient adresseClient) {
+        this.adresseClient = adresseClient;
         this.auditService = auditService;
         this.donneurRepository = donneurRepository;
     }
@@ -54,7 +57,7 @@ public class AuditAccesAspect {
                 acteurId = versLong(requete.getHeader(HEADER_USER_ID));
             }
         }
-        auditService.tracer(acteurId, role, audit.action(), donneurs);
+        auditService.tracer(acteurId, role, audit.action(), audit.type(), donneurs, adresseClient.lire(requete));
     }
 
     private List<Long> donneursConcernes(AuditAcces.Cible cible, Object[] arguments, Object resultat) {

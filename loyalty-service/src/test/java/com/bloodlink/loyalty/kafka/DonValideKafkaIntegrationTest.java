@@ -3,6 +3,8 @@ package com.bloodlink.loyalty.kafka;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -10,12 +12,19 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.bloodlink.loyalty.client.DonneurIdentiteClient;
+import com.bloodlink.loyalty.client.DonneurServiceIndisponibleException;
+import com.bloodlink.loyalty.config.KafkaConsumerConfig;
 import com.bloodlink.loyalty.entity.NiveauFidelite;
 import com.bloodlink.loyalty.entity.PointsDonneur;
 import com.bloodlink.loyalty.event.DonValideEvent;
 import com.bloodlink.loyalty.repository.DonCrediteRepository;
 import com.bloodlink.loyalty.repository.PointsDonneurRepository;
 import com.bloodlink.loyalty.service.PointsService;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,26 +32,36 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 
 /**
  * Bout en bout [SCRUM-81] : Kafka embarque -> consommateur -> service -> vrai PostgreSQL (Testcontainers, Docker requis).
  * Valeurs par defaut : 100 points par don, ARGENT a 500, OR a 1500.
  * Pas de @Transactional : le consommateur tourne dans un autre thread et doit voir les donnees validees.
+ * Le donor-service est simule : par defaut le compte N correspond au profil donneur N.
  */
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "eureka.client.enabled=false",
         "spring.kafka.listener.auto-startup=true",
-        "spring.kafka.consumer.auto-offset-reset=earliest"
+        "spring.kafka.consumer.auto-offset-reset=earliest",
+        "loyalty.kafka.reprise.intervalle-initial-ms=200",
+        "loyalty.kafka.reprise.intervalle-max-ms=500",
+        "loyalty.kafka.reprise.duree-max-ms=3000"
 })
-@EmbeddedKafka(partitions = 1, topics = "don-valide", bootstrapServersProperty = "spring.kafka.bootstrap-servers")
+@EmbeddedKafka(partitions = 1, topics = {"don-valide", KafkaConsumerConfig.TOPIC_DLT}, bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 @Import(DonValideKafkaIntegrationTest.ContainerConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DonValideKafkaIntegrationTest {
@@ -71,6 +90,17 @@ class DonValideKafkaIntegrationTest {
 
     @Autowired
     private PointsService pointsService;
+
+    @Autowired
+    private EmbeddedKafkaBroker broker;
+
+    @MockitoBean
+    private DonneurIdentiteClient identite;
+
+    @BeforeEach
+    void compteEgalProfil() {
+        when(identite.donneurIdPourCompte(anyLong())).thenAnswer(inv -> Optional.of(inv.getArgument(0, Long.class)));
+    }
 
     private static String json(String eventId, long donId, long donneurId) {
         return "{\"eventId\":\"" + eventId + "\",\"donId\":" + donId + ",\"demandeId\":42,\"donneurId\":" + donneurId
@@ -274,5 +304,45 @@ class DonValideKafkaIntegrationTest {
             assertThat(p.getPointsCumules()).isEqualTo(500);
             assertThat(p.getNiveau()).isEqualTo(NiveauFidelite.ARGENT);
         }
+    }
+
+    @Test
+    void donorServiceIndisponiblePuisRevenu_lesPointsSontCreditesQuandMeme() {
+        long donneur = DONNEUR.incrementAndGet();
+        when(identite.donneurIdPourCompte(donneur))
+                .thenThrow(new DonneurServiceIndisponibleException("donor-service indisponible", null))
+                .thenThrow(new DonneurServiceIndisponibleException("donor-service indisponible", null))
+                .thenReturn(Optional.of(donneur));
+
+        donnerEtAttendre(donneur);
+
+        assertThat(lire(donneur).getPointsCumules()).isEqualTo(100);
+    }
+
+    @Test
+    void donorServiceIndisponibleTropLongtemps_leMessagePartDansLaDlt() {
+        long donneur = DONNEUR.incrementAndGet();
+        long donId = DON.incrementAndGet();
+        when(identite.donneurIdPourCompte(donneur))
+                .thenThrow(new DonneurServiceIndisponibleException("donor-service indisponible", null));
+
+        Map<String, Object> config = KafkaTestUtils.consumerProps(broker, "test-dlt-" + donId, false);
+        config.put("auto.offset.reset", "earliest");
+        try (Consumer<String, String> dlt = new DefaultKafkaConsumerFactory<>(config,
+                new StringDeserializer(), new StringDeserializer()).createConsumer()) {
+            broker.consumeFromAnEmbeddedTopic(dlt, KafkaConsumerConfig.TOPIC_DLT);
+            kafkaTemplate.send("don-valide", "42", json("evt-" + donId, donId, donneur));
+
+            await().atMost(Duration.ofSeconds(30)).until(() -> {
+                for (ConsumerRecord<String, String> r : KafkaTestUtils.getRecords(dlt, Duration.ofSeconds(1))) {
+                    if (r.value().contains("\"donId\":" + donId + ",")) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+        assertThat(donRepository.existsByDonId(donId)).isFalse();
+        assertThat(pointsRepository.findByDonneurId(donneur)).isEmpty();
     }
 }

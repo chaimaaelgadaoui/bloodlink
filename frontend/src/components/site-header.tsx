@@ -19,6 +19,8 @@ export function SiteHeader() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
   const location = useRouterState({ select: (state) => state.location.href });
+  const spaceLabel = (role: string) =>
+    role === "CENTRE" ? t("centerSpace") : role === "ADMIN" ? t("adminSpace") : t("donorSpace");
 
   useEffect(() => {
     function syncScroll() {
@@ -130,7 +132,7 @@ export function SiteHeader() {
                 className="nav-link"
                 style={{ fontWeight: 700 }}
               >
-                {session.role === "CENTRE" ? t("centerSpace") : t("donorSpace")}
+                {spaceLabel(session.role)}
               </Link>
               <button type="button" className="nav-link" onClick={logout}>
                 {t("logout")}
@@ -179,7 +181,7 @@ export function SiteHeader() {
           {session ? (
             <>
               <Link to={roleHome(session.role) as "/"} onClick={() => setOpen(false)}>
-                {session.role === "CENTRE" ? t("centerSpace") : t("donorSpace")}
+                {spaceLabel(session.role)}
               </Link>
               <button type="button" onClick={logout}>
                 {t("logout")}

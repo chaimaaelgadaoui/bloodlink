@@ -5,7 +5,8 @@ import java.time.LocalDateTime;
 /**
  * Evenement du topic don-valide (docs/kafka-events.md), publie par le request-service.
  * Copie locale : les services ne partagent pas de module.
- * donneurId = id du PROFIL donneur (Donneur.id du donor-service), pas l'id du compte d'authentification.
+ * Dans le message recu, donneurId = id du COMPTE d'authentification ; DonValideConsumer le convertit en id du PROFIL
+ * donneur (Donneur.id du donor-service) avant de crediter les points.
  */
 public record DonValideEvent(
         String eventId,

@@ -4,7 +4,27 @@ import { expect, type Page } from "@playwright/test";
 export const LOGS = process.env["STACK_LOGS"] ?? "";
 export const GATEWAY = "http://localhost:8080";
 export const OTP = "123456";
-export const ADMIN = { email: "admin@bloodlink.test", password: "Admin#Secure2026!" };
+/**
+ * Compte administrateur de la pile locale : lu dans l'environnement, jamais écrit dans le code
+ * (dépôt public). Mêmes valeurs que ADMIN_EMAIL et ADMIN_MOT_DE_PASSE dans infra/.env.
+ */
+function variable(nom: string): string {
+  const valeur = process.env[nom];
+  if (!valeur) {
+    throw new Error(
+      `Définir ${nom} (compte administrateur de la pile locale) avant les tests réels`,
+    );
+  }
+  return valeur;
+}
+export const ADMIN = {
+  get email() {
+    return variable("E2E_ADMIN_EMAIL");
+  },
+  get password() {
+    return variable("E2E_ADMIN_PASSWORD");
+  },
+};
 
 /** Dernière correspondance d'une expression dans le journal d'un service (code ou lien « envoyé par e-mail »). */
 export async function dansJournal(service: string, re: RegExp): Promise<string> {

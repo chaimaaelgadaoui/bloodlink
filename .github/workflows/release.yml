@@ -1,0 +1,192 @@
+# Release de BloodLink [SCRUM-259 (N-7) + SCRUM-260 (N-8)]
+# Declenchee par un tag vX.Y.Z. Pour chacune des 11 images :
+#   1. construction (sans publication) ;
+#   2. controle avec les regles de N-6 (images.yml) : utilisateur non-root, pas de JDK/Maven/source,
+#      aucune CVE CRITICAL hors .trivyignore. Si le controle echoue, l'image n'est PAS publiee ;
+#   3. publication sur GHCR de l'image controlee, puis designation par son DIGEST (sha256) ;
+#   4. SBOM CycloneDX avec Trivy (meme outil que N-6, aucun nouvel outil) ;
+#   5. [N-8] signature Cosign, attestations SBOM et provenance, verification immediate.
+# Puis un dernier job cree la release GitHub : notes de version (PR et tickets inclus),
+# les 11 SBOM et digests.txt (les references par digest a utiliser pour le deploiement, N-10).
+# Secrets requis : COSIGN_PRIVATE_KEY, COSIGN_PASSWORD (voir docs/supply-chain.md).
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Trivy : meme version que images.yml (N-6), epinglee aussi par son empreinte SHA-256
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  COSIGN_VERSION: v2.4.1
+  COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+
+jobs:
+  images:
+    name: Image ${{ matrix.service }}
+    # Lancement manuel accepte seulement sur un tag vX.Y.Z (jamais une image taguee "main")
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - center-service
+          - config-server
+          - donor-service
+          - eureka-server
+          - frontend
+          - loyalty-service
+          - matching-service
+          - notification-service
+          - request-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Nom de l'image (en minuscules)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bloodlink-${{ matrix.service }}" >> "$GITHUB_ENV"
+
+      - name: Construire l'image (sans la publier)
+        run: docker build -t "${IMAGE}:${GITHUB_REF_NAME}" "${{ matrix.service }}"
+
+      # ---- Controle N-6 : memes regles que images.yml, AVANT toute publication ----
+      - name: Utilisateur non-root et image sans outils de compilation
+        run: |
+          img="${IMAGE}:${GITHUB_REF_NAME}"
+          utilisateur=$(docker image inspect -f '{{.Config.User}}' "$img")
+          echo "Utilisateur : ${utilisateur:-root}"
+          case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; *) echo "OK : utilisateur non-root" ;; esac
+          # Lecture de la liste des fichiers de l'image : marche aussi pour une image sans shell
+          cid=$(docker create "$img")
+          trouves=$(docker export "$cid" | tar -t | grep -E '(^|/)bin/(javac|mvn)$|^(build|workspace|app)/src/' || true)
+          docker rm "$cid" > /dev/null
+          if [ -n "$trouves" ]; then
+            echo "$trouves" | head -n 5
+            echo "::error::l'image finale contient un JDK, Maven ou le code source"; exit 1
+          fi
+
+      - name: Bloquer sur une CVE CRITICAL (image non publiee si rouge)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$TRIVY_IMAGE" image --scanners vuln --severity CRITICAL \
+            --ignorefile /src/.trivyignore --exit-code 1 "${IMAGE}:${GITHUB_REF_NAME}"
+
+      # ---- Publication de l'image controlee ----
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier l'image et relever son digest
+        id: publication
+        run: |
+          docker push "${IMAGE}:${GITHUB_REF_NAME}"
+          DIGEST=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "${IMAGE}:${GITHUB_REF_NAME}" | grep "^${IMAGE}@" | head -n1 | cut -d@ -f2)
+          if [ -z "$DIGEST" ]; then echo "::error::digest introuvable apres publication"; exit 1; fi
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "${{ matrix.service }} ${IMAGE}@${DIGEST}" > "digest-${{ matrix.service }}.txt"
+          echo "Publiee : ${IMAGE}:${GITHUB_REF_NAME} = ${IMAGE}@${DIGEST}"
+
+      - name: SBOM CycloneDX avec Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$TRIVY_IMAGE" image --format cyclonedx --output /src/sbom.cdx.json "${IMAGE}:${GITHUB_REF_NAME}"
+          cp sbom.cdx.json "sbom-${{ matrix.service }}.cdx.json"
+
+      # ---- [N-8] Signature, attestations et verification (SCRUM-260) ----
+      - name: Installer Cosign (version et empreinte fixees)
+        run: |
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign
+
+      - name: Produire la provenance
+        run: |
+          jq -n \
+            --arg repo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --arg commit "${GITHUB_SHA}" \
+            --arg ref "${GITHUB_REF}" \
+            --arg wf "${GITHUB_WORKFLOW_REF}" \
+            --arg run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{builder:{id:$wf},
+              buildType:"https://github.com/bloodlink/release@v1",
+              invocation:{configSource:{uri:("git+"+$repo+"@"+$ref),digest:{sha1:$commit},entryPoint:".github/workflows/release.yml"},
+                          parameters:{run:$run}},
+              metadata:{buildStartedOn:$date,completeness:{parameters:true,environment:false,materials:false},reproducible:false}}' \
+            > provenance.json
+
+      - name: Signer et attester (par digest, jamais par tag)
+        env:
+          DIGEST: ${{ steps.publication.outputs.digest }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          # Pas de journal public Rekor : la verification se fait uniquement avec cosign.pub.
+          if [ -z "${COSIGN_PRIVATE_KEY}" ]; then echo "Secret COSIGN_PRIVATE_KEY absent"; exit 1; fi
+          REF="${IMAGE}@${DIGEST}"
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "${REF}"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --type cyclonedx --predicate sbom.cdx.json "${REF}"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --type slsaprovenance --predicate provenance.json "${REF}"
+
+      - name: Verifier la signature et les attestations
+        env:
+          DIGEST: ${{ steps.publication.outputs.digest }}
+        run: |
+          REF="${IMAGE}@${DIGEST}"
+          cosign verify --key cosign.pub --private-infrastructure "${REF}"
+          cosign verify-attestation --key cosign.pub --private-infrastructure --type cyclonedx "${REF}" > /dev/null
+          cosign verify-attestation --key cosign.pub --private-infrastructure --type slsaprovenance "${REF}" > /dev/null
+          echo "OK ${REF}"
+
+      # ---- Fichiers pour la release GitHub ----
+      - name: Garder le SBOM et le digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.service }}
+          path: |
+            sbom-${{ matrix.service }}.cdx.json
+            digest-${{ matrix.service }}.txt
+          if-no-files-found: error
+
+  publication:
+    name: Release GitHub
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Seul job qui ecrit dans le depot : creer la release et y joindre les fichiers
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Recuperer les SBOM et les digests des 11 images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${GITHUB_RUN_ID}" --repo "${GITHUB_REPOSITORY}" --dir artefacts
+
+      - name: Liste des digests (a utiliser pour le deploiement, N-10)
+        run: |
+          cat artefacts/*/digest-*.txt | sort > digests.txt
+          cat digests.txt
+          test "$(wc -l < digests.txt)" -eq 11 || { echo "::error::11 images attendues"; exit 1; }
+
+      - name: Creer la release (notes de version + SBOM + digests)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag \
+            --title "BloodLink ${GITHUB_REF_NAME}" --generate-notes \
+            digests.txt artefacts/*/sbom-*.cdx.json

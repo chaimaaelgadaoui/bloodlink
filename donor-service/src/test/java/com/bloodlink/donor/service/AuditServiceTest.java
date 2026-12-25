@@ -37,7 +37,7 @@ class AuditServiceTest {
     @DisplayName("tracer : une ligne par donneur, avec acteur, role, action et date")
     @SuppressWarnings("unchecked")
     void tracerUneLigneParDonneur() {
-        service.tracer(42L, "CENTRE", "PROFIL_CONSULTE", List.of(1L, 2L));
+        service.tracer(42L, "CENTRE", "PROFIL_CONSULTE", "PROFIL", List.of(1L, 2L), null);
 
         ArgumentCaptor<List<AuditAccesDonneur>> captor = ArgumentCaptor.forClass(List.class);
         verify(repository).saveAll(captor.capture());
@@ -55,8 +55,8 @@ class AuditServiceTest {
     @DisplayName("tracer : un donneur en double ou nul n'est note qu'une fois / pas du tout")
     @SuppressWarnings("unchecked")
     void tracerSansDoublonsNiNull() {
-        service.tracer(null, AuditService.ROLE_SERVICE, "DONNEURS_PROCHES_CONSULTES",
-                Arrays.asList(5L, 5L, null, 6L));
+        service.tracer(null, AuditService.ROLE_SERVICE, "DONNEURS_PROCHES_CONSULTES", "PROFIL",
+                Arrays.asList(5L, 5L, null, 6L), null);
 
         ArgumentCaptor<List<AuditAccesDonneur>> captor = ArgumentCaptor.forClass(List.class);
         verify(repository).saveAll(captor.capture());
@@ -66,7 +66,7 @@ class AuditServiceTest {
     @Test
     @DisplayName("tracer : aucun donneur, rien n'est ecrit")
     void tracerRienAEcrire() {
-        service.tracer(1L, "ADMIN", "X", List.of());
+        service.tracer(1L, "ADMIN", "X", "PROFIL", List.of(), null);
 
         verify(repository, never()).saveAll(anyList());
     }
@@ -105,8 +105,8 @@ class AuditServiceTest {
     @DisplayName("consulter : les lignes sont renvoyees sans aucune donnee du donneur")
     @SuppressWarnings("unchecked")
     void consulterContenu() {
-        AuditAccesDonneur ligne = new AuditAccesDonneur(42L, "CENTRE", "PROFIL_CONSULTE", 17L,
-                LocalDateTime.of(2026, 12, 2, 10, 0));
+        AuditAccesDonneur ligne = new AuditAccesDonneur(42L, "CENTRE", "PROFIL_CONSULTE", "PROFIL", 17L,
+                null, "AUTORISE", LocalDateTime.of(2026, 12, 2, 10, 0));
         when(repository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(ligne)));
 
