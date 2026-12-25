@@ -1,7 +1,7 @@
 import { http, useMock, mockResult } from "./client";
 import { mockAlerts, mockDb, nextEligibleDate, requireMockRole } from "./mock";
 import { profileSchema } from "./validation";
-import type { Donneur, Don, DemandeDon, Eligibility, Centre } from "./models";
+import type { Donneur, Don, DemandeDon, Eligibility } from "./models";
 export const donorApi = {
   me: () =>
     useMock
@@ -36,15 +36,8 @@ export const donorApi = {
   alerts: () =>
     useMock
       ? mockResult(() => mockAlerts())
-      : Promise.all([
-          http<DemandeDon[]>("/api/requests"),
-          // Nom et adresse des centres : center-service (si indisponible, on affiche seulement le numero)
-          http<Centre[]>("/api/centers").catch(() => [] as Centre[]),
-        ]).then(([demandes, centres]) =>
-          demandes.map((d): DemandeDon => {
-            // Centre absent de la liste : on garde la demande sans fiche centre
-            const centre = d.centre ?? centres.find((c) => c.id === d.centreId);
-            return centre ? { ...d, centre } : d;
-          }),
-        ),
+      : // Le request-service joint la fiche du centre (d.centre) a chaque demande.
+        // Ne jamais comparer d.centreId (id du compte) a Centre.id (id de la fiche) : ce ne sont pas les memes ids.
+        // Center-service indisponible : d.centre absent, l'alerte affiche seulement le numero.
+        http<DemandeDon[]>("/api/requests"),
 };
