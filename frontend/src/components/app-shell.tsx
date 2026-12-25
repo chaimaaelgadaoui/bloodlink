@@ -4,12 +4,14 @@ import { useTranslation } from "react-i18next";
 import {
   Activity,
   BarChart3,
+  Building2,
   Bell,
   Droplets,
   FolderOpen,
   Gift,
   LayoutDashboard,
   MapPinned,
+  ScrollText,
   ShieldCheck,
   Siren,
   UserRound,
@@ -19,7 +21,7 @@ import {
 
 import { SiteHeader } from "./site-header";
 
-type Space = "center" | "donor";
+type Space = "center" | "donor" | "admin";
 type NavItem = { to: string; key: string; icon: LucideIcon };
 
 const navItems: Record<Space, NavItem[]> = {
@@ -32,6 +34,10 @@ const navItems: Record<Space, NavItem[]> = {
     { to: "/center/stats", key: "stats", icon: BarChart3 },
     { to: "/center/security", key: "security", icon: ShieldCheck },
   ],
+  admin: [
+    { to: "/admin/centres", key: "adminCentres", icon: Building2 },
+    { to: "/admin/audit", key: "adminAudit", icon: ScrollText },
+  ],
   donor: [
     { to: "/donor/profile", key: "profile", icon: UserRound },
     { to: "/donor/alerts", key: "alerts", icon: Bell },
@@ -41,45 +47,55 @@ const navItems: Record<Space, NavItem[]> = {
   ],
 };
 
-/** Page frame shared by the center portal and the donor space: header, sidebar, page title. */
+/** Page frame shared by the center portal and the donor space: header, navigation, page title. */
 export function AppShell({
   space,
   title,
   intro,
   actions,
+  featured = false,
+  summary,
   children,
 }: {
   space: Space;
   title: ReactNode;
   intro?: ReactNode;
   actions?: ReactNode;
+  featured?: boolean;
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const spaceName =
+    space === "center" ? t("centerSpace") : space === "admin" ? t("adminSpace") : t("donorSpace");
   return (
     <>
       <SiteHeader />
-      <div className="workspace">
-        <aside className="sidebar">
-          <p className="sidebar-title">{space === "center" ? t("centerSpace") : t("donorSpace")}</p>
-          <nav aria-label={space === "center" ? t("centerSpace") : t("donorSpace")}>
-            {navItems[space].map(({ to, key, icon: Icon }) => (
-              // Cast: route paths are checked by the generated route tree at build time.
-              <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>
-                <Icon size={18} aria-hidden />
-                <span>{t(key)}</span>
-              </Link>
-            ))}
-          </nav>
-        </aside>
-        <main className="workspace-main">
-          <div className="page-head">
-            <div>
-              <h1 className="page-title">{title}</h1>
-              {intro && <p className="page-intro">{intro}</p>}
-            </div>
-            {actions && <div className="page-actions">{actions}</div>}
+      <div className="workspace public-pattern" data-space={space}>
+        <div className="portal-navigation">
+          <div className="portal-navigation-inner container-id">
+            <p className="portal-space-label">{spaceName}</p>
+            <nav aria-label={spaceName}>
+              {navItems[space].map(({ to, key, icon: Icon }) => (
+                // Cast: route paths are checked by the generated route tree at build time.
+                <Link key={to} to={to as "/"} activeProps={{ "data-status": "active" }}>
+                  <Icon size={18} aria-hidden />
+                  <span>{t(key)}</span>
+                </Link>
+              ))}
+            </nav>
           </div>
+        </div>
+        <main className="workspace-main container-id">
+          <header className={featured ? "portal-feature" : "page-head"}>
+            <div className={featured ? "portal-title hero-copy" : "portal-title"}>
+              <h1 className={featured ? "editorial-title" : "page-title"}>{title}</h1>
+              {intro && <p className={featured ? "hero-description" : "page-intro"}>{intro}</p>}
+              {featured && actions && <div className="hero-actions">{actions}</div>}
+            </div>
+            {summary}
+            {!featured && actions && <div className="page-actions">{actions}</div>}
+          </header>
           <div className="stack">{children}</div>
         </main>
       </div>

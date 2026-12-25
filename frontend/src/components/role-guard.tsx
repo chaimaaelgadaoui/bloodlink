@@ -10,14 +10,10 @@ export function RoleGuard({ role, children }: { role: Role; children: ReactNode 
   useEffect(() => {
     const check = () => {
       const token = readToken();
-      if (!token) {
+      if (!token || isTokenExpired(token)) {
         setAllowed(false);
-        void navigate({ to: "/login" as "/", replace: true });
-        return;
-      }
-      if (isTokenExpired(token)) {
-        setAllowed(false);
-        clearSession(); // déclenche à nouveau check(), qui redirigera vers /login
+        if (token) clearSession();
+        void navigate({ to: "/login", replace: true });
         return;
       }
       const claims = decodeToken(token);
