@@ -39,7 +39,7 @@ class AuthServiceCompteDesactiveTest {
     private AuthService service() {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(mock(JavaMailSender.class));
-        OtpService otp = new OtpService(300, 5, 30, "", "noreply@bloodlink.ma", provider);
+        OtpService otp = new OtpService(300, 5, 30, "", false, "noreply@bloodlink.ma", provider);
         return new AuthService(utilisateurs, encoder, mock(JwtService.class), otp,
                 mock(VerificationEmailService.class), mock(DeuxFacteursService.class), true);
     }
