@@ -52,6 +52,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/public/reserves", // reserves de sang visibles sans connexion (page d'accueil)
             "/actuator/health");
 
+    private static final String TOKEN_INVALIDE = "Token invalide ou expire";
+
     /** Seul algorithme accepte : celui de l'auth-service. */
     static final String ALGORITHME = "RS256";
 
@@ -95,18 +97,18 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         try {
             Jws<Claims> jws = parser.parseSignedClaims(token);
             if (!ALGORITHME.equals(jws.getHeader().getAlgorithm()) || !kidAttendu.equals(jws.getHeader().getKeyId())) {
-                return refuser(echange, "Token invalide ou expire");
+                return refuser(echange, TOKEN_INVALIDE);
             }
             claims = jws.getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            return refuser(echange, "Token invalide ou expire");
+            return refuser(echange, TOKEN_INVALIDE);
         }
 
         String userId = claims.getSubject();
         String role = claims.get("role", String.class);
         String email = claims.get("email", String.class);
         if (userId == null || role == null || claims.getExpiration() == null) {
-            return refuser(echange, "Token invalide ou expire");
+            return refuser(echange, TOKEN_INVALIDE);
         }
 
         // [SCRUM-251] Espace administrateur : seul le role ADMIN passe (403 sinon).

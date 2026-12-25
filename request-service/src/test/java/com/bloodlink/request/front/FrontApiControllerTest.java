@@ -15,7 +15,7 @@ import com.bloodlink.request.repository.DemandeDonRepository;
 import com.bloodlink.request.repository.DonRepository;
 import com.bloodlink.request.repository.ReponseDonneurRepository;
 import com.bloodlink.request.security.IdentiteResolver;
-import com.bloodlink.request.security.JetonsDeTest;
+import com.bloodlink.request.security.FabriqueJetons;
 import com.bloodlink.request.service.DemandeService;
 import com.bloodlink.request.service.DonService;
 import com.bloodlink.request.service.ReponseService;
@@ -38,7 +38,7 @@ class FrontApiControllerTest {
     /** Cles generees pour le test (RS256) : aucun secret ecrit dans le code. */
     @DynamicPropertySource
     static void cleJwt(DynamicPropertyRegistry registry) {
-        registry.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
+        registry.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
     }
 
     @Autowired
@@ -54,7 +54,7 @@ class FrontApiControllerTest {
     @MockitoBean private CentreClient centreClient;
 
     private static String token(String id, String role) {
-        return "Bearer " + JetonsDeTest.jeton(id, role);
+        return "Bearer " + FabriqueJetons.jeton(id, role);
     }
 
     @Test
@@ -65,8 +65,8 @@ class FrontApiControllerTest {
     @Test
     void tokenFalsifieRenvoie401() throws Exception {
         // Signe par une autre cle privee que celle de l'auth-service
-        String falsifie = JetonsDeTest.base("1", "CENTRE")
-                .signWith(JetonsDeTest.nouvellesCles().getPrivate(), Jwts.SIG.RS256).compact();
+        String falsifie = FabriqueJetons.base("1", "CENTRE")
+                .signWith(FabriqueJetons.nouvellesCles().getPrivate(), Jwts.SIG.RS256).compact();
         mvc.perform(get("/api/requests").header("Authorization", "Bearer " + falsifie))
                 .andExpect(status().isUnauthorized());
     }
@@ -74,14 +74,14 @@ class FrontApiControllerTest {
     @Test
     void ancienJetonHmacRenvoie401() throws Exception {
         // [RS256] ancien format a cle partagee : refuse
-        String ancien = JetonsDeTest.base("1", "CENTRE").signWith(Jwts.SIG.HS256.key().build()).compact();
+        String ancien = FabriqueJetons.base("1", "CENTRE").signWith(Jwts.SIG.HS256.key().build()).compact();
         mvc.perform(get("/api/requests").header("Authorization", "Bearer " + ancien))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void jetonSansSignatureRenvoie401() throws Exception {
-        mvc.perform(get("/api/requests").header("Authorization", "Bearer " + JetonsDeTest.base("1", "CENTRE").compact()))
+        mvc.perform(get("/api/requests").header("Authorization", "Bearer " + FabriqueJetons.base("1", "CENTRE").compact()))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -90,7 +90,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
       SPRING_DATASOURCE_USERNAME: bloodlink
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
-      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:?JWT_CLE_PRIVEE manquante dans infra/.env - java infra/GenererClesJwt.java infra/.env}
+      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:?JWT_CLE_PRIVEE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
       # E-mails : Mailpit par defaut ; MAIL_HOST=smtp.gmail.com et MAIL_PORT=587 dans infra/.env pour de vrais envois
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
@@ -137,7 +137,7 @@ services:
       <<: *reseau-interne
       EUREKA_INSTANCE_HOSTNAME: request-service
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
-      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:?JWT_CLE_PUBLIQUE manquante dans infra/.env - java infra/GenererClesJwt.java infra/.env}
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:?JWT_CLE_PUBLIQUE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
       # "demo" active le bouton de demo (SCRUM-93) ; vide en production
       SPRING_PROFILES_ACTIVE: ${REQUEST_SPRING_PROFILES:-}
     ports: !reset
@@ -232,7 +232,7 @@ services:
     environment:
       <<: *reseau-interne
       EUREKA_INSTANCE_HOSTNAME: api-gateway
-      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:?JWT_CLE_PUBLIQUE manquante dans infra/.env - java infra/GenererClesJwt.java infra/.env}
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:?JWT_CLE_PUBLIQUE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
       REDIS_HOST: redis
       REDIS_GATEWAY_PASSWORD: ${REDIS_GATEWAY_PASSWORD:?definir REDIS_GATEWAY_PASSWORD dans infra/.env}
     ports:

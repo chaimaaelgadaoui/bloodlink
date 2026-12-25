@@ -30,7 +30,7 @@ public class ChiffrementService {
     public ChiffrementService(@Value("${totp.cle-chiffrement:}") String cleBase64) {
         if (cleBase64 == null || cleBase64.isBlank()) {
             throw new IllegalStateException("TOTP_CLE_CHIFFREMENT manquante : 32 octets en Base64 dans infra/.env "
-                    + "(la generer avec 'java infra/GenererClesJwt.java infra/.env')");
+                    + "(la generer avec 'java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env')");
         }
         byte[] octets;
         try {

@@ -21,6 +21,7 @@ import java.security.interfaces.RSAPublicKey;
 public class IdentiteResolver {
 
     static final String ALGORITHME = "RS256";
+    private static final String TOKEN_INVALIDE = "Token invalide ou expiré";
 
     private final JwtParser parser;
     private final String kidAttendu;
@@ -41,12 +42,12 @@ public class IdentiteResolver {
             Claims claims = jws.getPayload();
             if (!ALGORITHME.equals(jws.getHeader().getAlgorithm()) || !kidAttendu.equals(jws.getHeader().getKeyId())
                     || claims.getExpiration() == null || claims.get("role") == null) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide ou expiré");
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, TOKEN_INVALIDE);
             }
             return new Utilisateur(Long.valueOf(claims.getSubject()),
                     String.valueOf(claims.get("role")), (String) claims.get("email"));
         } catch (JwtException | IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide ou expiré");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, TOKEN_INVALIDE);
         }
     }
 

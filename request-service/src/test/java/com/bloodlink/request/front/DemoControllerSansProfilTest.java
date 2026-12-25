@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.security.IdentiteResolver;
-import com.bloodlink.request.security.JetonsDeTest;
+import com.bloodlink.request.security.FabriqueJetons;
 import com.bloodlink.request.service.DemandeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ class DemoControllerSansProfilTest {
 
     @DynamicPropertySource
     static void cleJwt(DynamicPropertyRegistry registry) {
-        registry.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
+        registry.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
     }
 
     @Autowired private MockMvc mvc;
@@ -32,7 +32,7 @@ class DemoControllerSansProfilTest {
 
     @Test
     void sansProfilDemoLEndpointNExistePas() throws Exception {
-        String token = "Bearer " + JetonsDeTest.jeton("1", "CENTRE");
+        String token = "Bearer " + FabriqueJetons.jeton("1", "CENTRE");
         mvc.perform(post("/api/demo/demande-urgente").header("Authorization", token))
                 .andExpect(status().isNotFound());
     }

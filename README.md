@@ -125,7 +125,7 @@ Si une variable obligatoire manque, Docker refuse de démarrer et affiche
 | Secret | Utilisé par | Stocké dans | Changer (rotation) |
 |---|---|---|---|
 | `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | `infra/.env` | nouvelle valeur + `\password` dans la base (voir plus bas) |
-| `JWT_CLE_PRIVEE` + `JWT_CLE_PUBLIQUE` | auth-service (privée) ; api-gateway, request-service (publique) | `infra/.env` | `java infra/GenererClesJwt.java infra/.env --remplacer`, puis redémarrer les 3 services (tout le monde est déconnecté) |
+| `JWT_CLE_PRIVEE` + `JWT_CLE_PUBLIQUE` | auth-service (privée) ; api-gateway, request-service (publique) | `infra/.env` | `java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env --remplacer`, puis redémarrer les 3 services (tout le monde est déconnecté) |
 | `TOTP_CLE_CHIFFREMENT` | auth-service (secrets de la double authentification) | `infra/.env` | à éviter : chaque compte doit refaire sa 2FA |
 | `DONNEES_CLE_CHIFFREMENT` | donor-service (données des donneurs, SCRUM-102) | `infra/.env` | **ne jamais changer** une fois des données chiffrées (elles deviendraient illisibles) |
 | `NOTIFICATION_DB_PASSWORD`, `LOYALTY_DB_PASSWORD`, `CENTER_DB_PASSWORD` | bases de la stack complète | `infra/.env` | nouvelle valeur + `\password` dans la base concernée |
@@ -177,7 +177,7 @@ Les jetons de connexion sont signés en **RS256** (clé asymétrique) :
 Générer les clés (JDK 21) : elles sont écrites dans `infra/.env` **sans être affichées**.
 
 ```powershell
-java infra/GenererClesJwt.java infra/.env
+java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env
 ```
 
 Le script ne remplace jamais des clés existantes (sauf avec `--remplacer`), ne touche jamais à une `TOTP_CLE_CHIFFREMENT` déjà présente (il la crée seulement si elle manque). L'ancienne ligne `JWT_SECRET` n'est plus utilisée : on peut la retirer de `infra/.env`.

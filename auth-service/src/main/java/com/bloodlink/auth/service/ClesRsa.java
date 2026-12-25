@@ -1,10 +1,9 @@
 package com.bloodlink.auth.service;
 
+import io.jsonwebtoken.security.Jwks;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
-import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.interfaces.RSAPublicKey;
@@ -55,16 +54,9 @@ public final class ClesRsa {
         }
     }
 
-    /** kid = empreinte JWK RFC 7638 (SHA-256, Base64url sans padding). */
+    /** kid = empreinte JWK RFC 7638 de la cle publique, calculee par JJWT. */
     public static String kid(RSAPublicKey cle) {
-        String json = "{\"e\":\"" + base64Url(cle.getPublicExponent()) + "\",\"kty\":\"RSA\",\"n\":\""
-                + base64Url(cle.getModulus()) + "\"}";
-        try {
-            byte[] empreinte = MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(empreinte);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(e);
-        }
+        return Jwks.builder().key(cle).idFromThumbprint().build().getId();
     }
 
     /** Entier non signe, big-endian, en Base64url sans padding (format JWK, RFC 7518). */
@@ -79,7 +71,7 @@ public final class ClesRsa {
     static byte[] decoder(String base64, String nomVariable) {
         if (base64 == null || base64.isBlank()) {
             throw new IllegalStateException(nomVariable + " manquante : la generer avec "
-                    + "'java infra/GenererClesJwt.java infra/.env' (voir README)");
+                    + "'java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env' (voir README)");
         }
         String nettoye = base64.replaceAll("-----(BEGIN|END)[A-Z ]+-----", "").replaceAll("\\s", "");
         try {

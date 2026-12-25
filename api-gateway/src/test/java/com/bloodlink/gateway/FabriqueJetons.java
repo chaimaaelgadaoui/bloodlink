@@ -1,4 +1,4 @@
-package com.bloodlink.request.security;
+package com.bloodlink.gateway;
 
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
@@ -18,12 +18,12 @@ import java.util.Date;
  * [RS256] Cles et jetons de test, generes a chaque lancement : aucun secret ecrit dans le code.
  * Les jetons ont la meme forme que ceux de l'auth-service (RS256, kid, iss, exp).
  */
-public final class JetonsDeTest {
+public final class FabriqueJetons {
 
     public static final String EMETTEUR = "bloodlink-auth";
     public static final KeyPair CLES = nouvellesCles();
 
-    private JetonsDeTest() {
+    private FabriqueJetons() {
     }
 
     public static KeyPair nouvellesCles() {

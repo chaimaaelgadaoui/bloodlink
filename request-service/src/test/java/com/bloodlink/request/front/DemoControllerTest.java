@@ -17,7 +17,7 @@ import com.bloodlink.request.client.CentreClient;
 import com.bloodlink.request.dto.CreerDemandeRequest;
 import com.bloodlink.request.dto.DemandeResponse;
 import com.bloodlink.request.security.IdentiteResolver;
-import com.bloodlink.request.security.JetonsDeTest;
+import com.bloodlink.request.security.FabriqueJetons;
 import com.bloodlink.request.service.DemandeService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -38,7 +38,7 @@ class DemoControllerTest {
 
     @DynamicPropertySource
     static void cleJwt(DynamicPropertyRegistry registry) {
-        registry.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
+        registry.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
     }
 
     @Autowired private MockMvc mvc;
@@ -46,7 +46,7 @@ class DemoControllerTest {
     @MockitoBean private CentreClient centreClient;
 
     private static String token(String id, String role) {
-        return "Bearer " + JetonsDeTest.jeton(id, role);
+        return "Bearer " + FabriqueJetons.jeton(id, role);
     }
 
     @Test

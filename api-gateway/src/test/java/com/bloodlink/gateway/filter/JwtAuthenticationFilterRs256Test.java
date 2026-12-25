@@ -3,7 +3,7 @@ package com.bloodlink.gateway.filter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.bloodlink.gateway.JetonsDeTest;
+import com.bloodlink.gateway.FabriqueJetons;
 import io.jsonwebtoken.Jwts;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -29,7 +29,7 @@ import reactor.core.publisher.Mono;
 class JwtAuthenticationFilterRs256Test {
 
     private final JwtAuthenticationFilter filtre =
-            new JwtAuthenticationFilter(JetonsDeTest.clePubliqueBase64(), JetonsDeTest.EMETTEUR);
+            new JwtAuthenticationFilter(FabriqueJetons.clePubliqueBase64(), FabriqueJetons.EMETTEUR);
     private final AtomicReference<ServerWebExchange> transmis = new AtomicReference<>();
     private final GatewayFilterChain chaine = exchange -> {
         transmis.set(exchange);
@@ -51,7 +51,7 @@ class JwtAuthenticationFilterRs256Test {
 
     @Test
     void jetonRs256ValideTransmetLIdentite() {
-        appeler(JetonsDeTest.jeton("42", "DONNEUR"));
+        appeler(FabriqueJetons.jeton("42", "DONNEUR"));
 
         assertThat(transmis.get()).isNotNull();
         assertThat(transmis.get().getRequest().getHeaders().getFirst(JwtAuthenticationFilter.HEADER_USER_ID)).isEqualTo("42");
@@ -64,7 +64,7 @@ class JwtAuthenticationFilterRs256Test {
     void ancienJetonHs256Refuse() {
         // Ancien format (cle partagee) : refuse, meme s'il est bien forme
         SecretKey ancienneCle = Jwts.SIG.HS256.key().build();
-        assertRefuse(Jwts.builder().subject("42").claim("role", "ADMIN").issuer(JetonsDeTest.EMETTEUR)
+        assertRefuse(Jwts.builder().subject("42").claim("role", "ADMIN").issuer(FabriqueJetons.EMETTEUR)
                 .expiration(Date.from(Instant.now().plusSeconds(300))).signWith(ancienneCle).compact());
     }
 
@@ -72,21 +72,21 @@ class JwtAuthenticationFilterRs256Test {
     void attaqueConfusionAlgorithmeRefusee() {
         // Attaque classique : signer en HS256 avec la cle PUBLIQUE (connue de tous) comme secret HMAC
         SecretKey clePubliqueCommeSecret = io.jsonwebtoken.security.Keys.hmacShaKeyFor(
-                JetonsDeTest.CLES.getPublic().getEncoded());
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").signWith(clePubliqueCommeSecret, Jwts.SIG.HS256).compact());
+                FabriqueJetons.CLES.getPublic().getEncoded());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").signWith(clePubliqueCommeSecret, Jwts.SIG.HS256).compact());
     }
 
     @Test
     void jetonNonSigneRefuse() {
         // alg "none" : aucune signature
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").compact());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").compact());
     }
 
     @Test
     void jetonSigneParUneAutreCleRefuse() {
-        KeyPair autre = JetonsDeTest.nouvellesCles();
-        assertRefuse(Jwts.builder().header().keyId(JetonsDeTest.kid((RSAPublicKey) JetonsDeTest.CLES.getPublic())).and()
-                .issuer(JetonsDeTest.EMETTEUR).subject("1").claim("role", "ADMIN")
+        KeyPair autre = FabriqueJetons.nouvellesCles();
+        assertRefuse(Jwts.builder().header().keyId(FabriqueJetons.kid((RSAPublicKey) FabriqueJetons.CLES.getPublic())).and()
+                .issuer(FabriqueJetons.EMETTEUR).subject("1").claim("role", "ADMIN")
                 .expiration(Date.from(Instant.now().plusSeconds(300)))
                 .signWith(autre.getPrivate(), Jwts.SIG.RS256).compact());
     }
@@ -94,52 +94,52 @@ class JwtAuthenticationFilterRs256Test {
     @Test
     void autreAlgorithmeRsaRefuse() {
         // Meme cle, mais RS512 : seul RS256 est accepte
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").signWith(JetonsDeTest.CLES.getPrivate(), Jwts.SIG.RS512).compact());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").signWith(FabriqueJetons.CLES.getPrivate(), Jwts.SIG.RS512).compact());
     }
 
     @Test
     void mauvaisKidRefuse() {
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").header().keyId("ancienne-cle").and()
-                .signWith(JetonsDeTest.CLES.getPrivate(), Jwts.SIG.RS256).compact());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").header().keyId("ancienne-cle").and()
+                .signWith(FabriqueJetons.CLES.getPrivate(), Jwts.SIG.RS256).compact());
     }
 
     @Test
     void sansKidRefuse() {
-        assertRefuse(Jwts.builder().issuer(JetonsDeTest.EMETTEUR).subject("1").claim("role", "ADMIN")
+        assertRefuse(Jwts.builder().issuer(FabriqueJetons.EMETTEUR).subject("1").claim("role", "ADMIN")
                 .expiration(Date.from(Instant.now().plusSeconds(300)))
-                .signWith(JetonsDeTest.CLES.getPrivate(), Jwts.SIG.RS256).compact());
+                .signWith(FabriqueJetons.CLES.getPrivate(), Jwts.SIG.RS256).compact());
     }
 
     @Test
     void mauvaisEmetteurRefuse() {
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").issuer("pirate")
-                .signWith(JetonsDeTest.CLES.getPrivate(), Jwts.SIG.RS256).compact());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").issuer("pirate")
+                .signWith(FabriqueJetons.CLES.getPrivate(), Jwts.SIG.RS256).compact());
     }
 
     @Test
     void sansExpirationRefuse() {
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").expiration(null)
-                .signWith(JetonsDeTest.CLES.getPrivate(), Jwts.SIG.RS256).compact());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").expiration(null)
+                .signWith(FabriqueJetons.CLES.getPrivate(), Jwts.SIG.RS256).compact());
     }
 
     @Test
     void jetonExpireRefuse() {
-        assertRefuse(JetonsDeTest.base("1", "ADMIN").expiration(Date.from(Instant.now().minusSeconds(60)))
-                .signWith(JetonsDeTest.CLES.getPrivate(), Jwts.SIG.RS256).compact());
+        assertRefuse(FabriqueJetons.base("1", "ADMIN").expiration(Date.from(Instant.now().minusSeconds(60)))
+                .signWith(FabriqueJetons.CLES.getPrivate(), Jwts.SIG.RS256).compact());
     }
 
     @Test
     void signatureModifieeRefusee() {
-        String jeton = JetonsDeTest.jeton("1", "DONNEUR");
+        String jeton = FabriqueJetons.jeton("1", "DONNEUR");
         char dernier = jeton.charAt(jeton.length() - 2);
         assertRefuse(jeton.substring(0, jeton.length() - 2) + (dernier == 'A' ? 'B' : 'A') + jeton.charAt(jeton.length() - 1));
     }
 
     @Test
     void cleManquanteOuInvalideEmpecheLeDemarrage() {
-        assertThatThrownBy(() -> new JwtAuthenticationFilter("", JetonsDeTest.EMETTEUR))
+        assertThatThrownBy(() -> new JwtAuthenticationFilter("", FabriqueJetons.EMETTEUR))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("JWT_CLE_PUBLIQUE");
-        assertThatThrownBy(() -> new JwtAuthenticationFilter("pas-une-cle!", JetonsDeTest.EMETTEUR))
+        assertThatThrownBy(() -> new JwtAuthenticationFilter("pas-une-cle!", FabriqueJetons.EMETTEUR))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -148,24 +148,24 @@ class JwtAuthenticationFilterRs256Test {
         KeyPairGenerator generateur = KeyPairGenerator.getInstance("RSA");
         generateur.initialize(1024);
         String courte = Base64.getEncoder().encodeToString(generateur.generateKeyPair().getPublic().getEncoded());
-        assertThatThrownBy(() -> new JwtAuthenticationFilter(courte, JetonsDeTest.EMETTEUR))
+        assertThatThrownBy(() -> new JwtAuthenticationFilter(courte, FabriqueJetons.EMETTEUR))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("trop courte");
     }
 
     @Test
     void formatPemAccepte() {
-        String pem = "-----BEGIN PUBLIC KEY-----\n" + JetonsDeTest.clePubliqueBase64().replaceAll("(.{64})", "$1\n")
+        String pem = "-----BEGIN PUBLIC KEY-----\n" + FabriqueJetons.clePubliqueBase64().replaceAll("(.{64})", "$1\n")
                 + "\n-----END PUBLIC KEY-----\n";
-        JwtAuthenticationFilter avecPem = new JwtAuthenticationFilter(pem, JetonsDeTest.EMETTEUR);
+        JwtAuthenticationFilter avecPem = new JwtAuthenticationFilter(pem, FabriqueJetons.EMETTEUR);
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/donors/moi")
-                .header("Authorization", "Bearer " + JetonsDeTest.jeton("7", "DONNEUR")).build());
+                .header("Authorization", "Bearer " + FabriqueJetons.jeton("7", "DONNEUR")).build());
         avecPem.filter(exchange, chaine).block();
         assertThat(transmis.get()).isNotNull();
     }
 
     @Test
     void kidCalculeCommeRfc7638() {
-        RSAPublicKey cle = (RSAPublicKey) JetonsDeTest.CLES.getPublic();
-        assertThat(ClesRsa.kid(cle)).isEqualTo(JetonsDeTest.kid(cle)).hasSize(43);
+        RSAPublicKey cle = (RSAPublicKey) FabriqueJetons.CLES.getPublic();
+        assertThat(ClesRsa.kid(cle)).isEqualTo(FabriqueJetons.kid(cle)).hasSize(43);
     }
 }

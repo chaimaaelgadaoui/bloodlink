@@ -2,7 +2,7 @@ package com.bloodlink.gateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bloodlink.gateway.JetonsDeTest;
+import com.bloodlink.gateway.FabriqueJetons;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -16,7 +16,7 @@ import reactor.core.publisher.Mono;
 class JwtAuthenticationFilterPublicTest {
 
     private final JwtAuthenticationFilter filtre =
-            new JwtAuthenticationFilter(JetonsDeTest.clePubliqueBase64(), JetonsDeTest.EMETTEUR);
+            new JwtAuthenticationFilter(FabriqueJetons.clePubliqueBase64(), FabriqueJetons.EMETTEUR);
     private final AtomicReference<ServerWebExchange> transmis = new AtomicReference<>();
     private final GatewayFilterChain chaine = exchange -> {
         transmis.set(exchange);

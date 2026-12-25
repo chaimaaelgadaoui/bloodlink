@@ -30,7 +30,7 @@ spring:
 jwt:
   # [RS256] Cle PRIVEE RSA qui signe les jetons : uniquement la variable JWT_CLE_PRIVEE (infra/.env),
   # sans valeur par defaut [SCRUM-103]. Seul l'auth-service la possede ; la gateway et le request-service
-  # ont la cle PUBLIQUE (JWT_CLE_PUBLIQUE). Generation : java infra/GenererClesJwt.java infra/.env
+  # ont la cle PUBLIQUE (JWT_CLE_PUBLIQUE). Generation : java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env
   cle-privee: ${JWT_CLE_PRIVEE}
   # Emetteur (iss) ecrit dans chaque jeton et verifie par la gateway et le request-service
   emetteur: bloodlink-auth

@@ -1,6 +1,6 @@
 package com.bloodlink.gateway.ratelimit;
 
-import com.bloodlink.gateway.JetonsDeTest;
+import com.bloodlink.gateway.FabriqueJetons;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -53,7 +53,7 @@ class RateLimitingTest {
         registry.add("spring.data.redis.username", () -> "gateway");
         registry.add("spring.data.redis.password", () -> MOT_DE_PASSE_REDIS);
         // [RS256] cle publique aleatoire, propre au test (aucun secret dans le code)
-        registry.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
+        registry.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
     }
 
     @Value("${local.server.port}")
@@ -84,7 +84,7 @@ class RateLimitingTest {
     }
 
     private static String jeton(String userId) {
-        return JetonsDeTest.jeton(userId, "DONNEUR");
+        return FabriqueJetons.jeton(userId, "DONNEUR");
     }
 
     @Test

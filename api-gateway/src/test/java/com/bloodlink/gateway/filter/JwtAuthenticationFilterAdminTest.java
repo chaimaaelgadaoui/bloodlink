@@ -2,7 +2,7 @@ package com.bloodlink.gateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bloodlink.gateway.JetonsDeTest;
+import com.bloodlink.gateway.FabriqueJetons;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -17,7 +17,7 @@ class JwtAuthenticationFilterAdminTest {
 
     /** Cles generees pour le test (RS256) : aucun secret ecrit dans le code. */
     private final JwtAuthenticationFilter filtre =
-            new JwtAuthenticationFilter(JetonsDeTest.clePubliqueBase64(), JetonsDeTest.EMETTEUR);
+            new JwtAuthenticationFilter(FabriqueJetons.clePubliqueBase64(), FabriqueJetons.EMETTEUR);
 
     /** Chaine factice : retient la requete transmise au service (null = bloquee par la gateway). */
     private final AtomicReference<ServerWebExchange> transmis = new AtomicReference<>();
@@ -27,7 +27,7 @@ class JwtAuthenticationFilterAdminTest {
     };
 
     private static String jeton(String role) {
-        return "Bearer " + JetonsDeTest.jeton("17", role);
+        return "Bearer " + FabriqueJetons.jeton("17", role);
     }
 
     private MockServerWebExchange appeler(MockServerHttpRequest requete) {

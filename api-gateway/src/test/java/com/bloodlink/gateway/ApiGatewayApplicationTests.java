@@ -14,7 +14,7 @@ class ApiGatewayApplicationTests {
 	 */
 	@DynamicPropertySource
 	static void cleJwtDeTest(DynamicPropertyRegistry registre) {
-		registre.add("jwt.cle-publique", JetonsDeTest::clePubliqueBase64);
+		registre.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
 	}
 
 	@Test
