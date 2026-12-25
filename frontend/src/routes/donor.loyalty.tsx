@@ -19,13 +19,6 @@ export const Route = createFileRoute("/donor/loyalty")({
   ),
 });
 
-const card: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  padding: 20,
-};
-
 function DonorLoyaltyPage() {
   const { t } = useTranslation();
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
@@ -87,7 +80,7 @@ function DonorLoyaltyPage() {
         <>
           <p style={{ color: "var(--muted-foreground)", margin: 0 }}>{t("loyaltyIntro")}</p>
 
-          <section style={{ ...card, display: "grid", gap: 14 }}>
+          <section className="surface" style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
               <div>
                 <div style={{ fontSize: 34, fontWeight: 900, color: "var(--primary)" }}>
@@ -139,8 +132,10 @@ function DonorLoyaltyPage() {
             )}
           </section>
 
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>{t("rewards")}</h2>
+          <section className="surface">
+            <h2 className="surface-title" style={{ marginBottom: 14 }}>
+              {t("rewards")}
+            </h2>
             <div
               style={{
                 display: "grid",
@@ -152,16 +147,7 @@ function DonorLoyaltyPage() {
                 const cannot = (points?.pointsActuels ?? 0) < r.coutPoints;
                 const none = r.stockDisponible < 1;
                 return (
-                  <article
-                    key={r.id}
-                    style={{
-                      border: "1px solid var(--border, #e5e0df)",
-                      borderRadius: 10,
-                      padding: 16,
-                      display: "grid",
-                      gap: 10,
-                    }}
-                  >
+                  <article key={r.id} className="reward-tile">
                     <strong style={{ fontSize: 16 }}>
                       {r.translationKey
                         ? t(`${r.translationKey}Desc`, r.description)
@@ -177,15 +163,7 @@ function DonorLoyaltyPage() {
                       type="button"
                       disabled={busyId === r.id || cannot || none}
                       onClick={() => void exchange(r)}
-                      style={{
-                        background: cannot || none ? "var(--muted)" : "#2e7d5b",
-                        color: cannot || none ? "var(--muted-foreground)" : "#fff",
-                        border: 0,
-                        borderRadius: 6,
-                        padding: "10px 14px",
-                        fontWeight: 700,
-                        cursor: cannot || none ? "not-allowed" : "pointer",
-                      }}
+                      className="btn btn-primary"
                     >
                       {none ? t("outOfStock") : t("exchange")}
                     </button>
@@ -196,8 +174,10 @@ function DonorLoyaltyPage() {
           </section>
 
           {exchanges.length > 0 && (
-            <section style={card}>
-              <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 14 }}>{t("rewardCode")}</h2>
+            <section className="surface">
+              <h2 className="surface-title" style={{ marginBottom: 14 }}>
+                {t("rewardCode")}
+              </h2>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                 <tbody>
                   {exchanges.map((x) => (
