@@ -53,6 +53,7 @@ Un faux positif est une alerte qui ne correspond à aucune faille réelle. Ce n'
 | **Trivy** | Ajouter l'identifiant CVE dans `.trivyignore`, avec au-dessus un commentaire : justification et date de révision. |
 | **OWASP Dependency-Check** | Ajouter un bloc `<suppress>` **limité à un composant précis** dans `.dependency-check-suppressions.xml`, avec une note. |
 | **Gitleaks** | Ajouter l'empreinte (*fingerprint*) de l'alerte dans un fichier `.gitleaksignore`, avec un commentaire. Uniquement pour une valeur qui n'est **pas** un secret (exemple, donnée de test). |
+| **Falco** (exécution) | Ajouter une condition à la macro d'exception de la règle (`bl_shell_exceptions`, `bl_sensitive_read_exceptions`, `bl_egress_exceptions`) dans `infra/falco/bloodlink-rules.yaml`, avec au-dessus un commentaire : justification et date de révision. Ne jamais désactiver la règle. Voir [falco.md](falco.md). |
 
 ## 4. Registre unique des exceptions
 

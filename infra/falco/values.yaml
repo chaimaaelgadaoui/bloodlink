@@ -1,0 +1,43 @@
+# Valeurs Helm de Falco pour BloodLink [SCRUM-269]
+# Chart falcosecurity/falco 9.2.2 (Falco 0.45.2), namespace "security".
+# Installation : voir docs/falco.md.
+
+# Sonde eBPF moderne : noyau Linux standard de la VM Azure (pas de module noyau a compiler).
+driver:
+  kind: modern_ebpf
+
+# DaemonSet : un pod Falco par noeud (comportement par defaut du chart).
+controller:
+  kind: daemonset
+
+# Metadonnees Kubernetes (k8s.ns.name, k8s.pod.name) ajoutees aux alertes.
+collectors:
+  kubernetes:
+    enabled: true
+
+# Limites de ressources : a verifier avec `kubectl top` (critere 7).
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+falco:
+  json_output: true
+  json_include_output_property: true
+  json_include_tags_property: true
+  # Les regles par defaut (falco_rules.yaml) restent actives : ne pas les desactiver (critere 2).
+
+# Regles BloodLink : infra/falco/bloodlink-rules.yaml, passe a l'installation avec
+# --set-file (voir docs/falco.md) et monte dans /etc/falco/rules.d.
+
+# Falcosidekick : relaie les alertes de Falco vers Loki (critere 4).
+falcosidekick:
+  enabled: true
+  config:
+    loki:
+      # Service Loki de la pile d'observabilite (N-13) : a aligner sur son nom reel.
+      hostport: http://loki.monitoring.svc.cluster.local:3100
+      minimumpriority: notice
