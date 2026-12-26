@@ -141,6 +141,10 @@ services:
     eureka: true
     kafka: true
     waitFor: [kafka:29092]
+    env:
+      # Delai de lecture vers donor-service : 3 s par defaut dans le code, trop court juste apres
+      # un deploiement (JVM froide, test kind du 26/12). Configuration seulement, code inchange.
+      SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_READTIMEOUT: "10000"
 
   center-service:
     enabled: true
@@ -191,6 +195,13 @@ frontend:
   resources:
     requests: { cpu: 10m, memory: 16Mi }
     limits: { cpu: 200m, memory: 64Mi }
+
+# Acces depuis Internet (Traefik, integre a K3s) : un seul nom d'hote pour le frontend et l'API.
+# HTTP seulement : HTTPS et NetworkPolicy relevent de N-9.
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
 
 mailpit:
   enabled: true

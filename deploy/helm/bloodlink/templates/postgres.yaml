@@ -5,14 +5,18 @@ Chaque service ne peut ouvrir que sa propre base (moindre privilege).
 {{- with .Values.postgres }}{{- if .enabled }}
 {{ include "bloodlink.serviceAccount" (list $ "postgres") }}
 ---
+# Script d'initialisation range dans un Secret, pas dans un ConfigMap : il cree les comptes de
+# connexion des services (les mots de passe eux-memes arrivent par des variables du Secret
+# bloodlink-secrets). Un Secret est chiffre au repos dans K3s et lisible par moins de monde.
 apiVersion: v1
-kind: ConfigMap
+kind: Secret
 metadata:
   name: postgres-init
   labels:
     {{- include "bloodlink.labels" $ | nindent 4 }}
     app.kubernetes.io/name: postgres
-data:
+type: Opaque
+stringData:
   # Execute UNE seule fois, a la creation du volume de donnees (script lu par l'entrypoint de l'image)
   01-bases-par-service.sh: |
     creer() {
@@ -95,7 +99,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
       volumes:
         - name: init
-          configMap: { name: postgres-init }
+          secret: { secretName: postgres-init }
         - name: socket
           emptyDir: {}
         - name: tmp
