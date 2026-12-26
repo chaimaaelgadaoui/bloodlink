@@ -131,7 +131,9 @@ class RateLimitingTest {
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
                 // 10 par minute : un nouvel essai toutes les 60 / 10 = 6 secondes
-                .expectHeader().valueEquals(HttpHeaders.RETRY_AFTER, "6");
+                .expectHeader().valueEquals(HttpHeaders.RETRY_AFTER, "6")
+                // [SCRUM-263] l'en-tete nosniff est aussi present sur une reponse 429
+                .expectHeader().valueEquals("X-Content-Type-Options", "nosniff");
 
         // Un autre utilisateur n'est pas penalise
         assertNotEquals(429, statutAvecJeton(client, jeton("43")), "un autre utilisateur ne doit pas etre bloque");

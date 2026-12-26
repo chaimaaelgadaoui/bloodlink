@@ -117,6 +117,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        response.getHeaders().set("X-Content-Type-Options", "nosniff");
         String corps = "{\"timestamp\":\"" + Instant.now()
                 + "\",\"status\":401,\"erreur\":\"Unauthorized\",\"message\":\"" + message
                 + "\",\"chemin\":\"" + exchange.getRequest().getPath().value() + "\"}";
@@ -134,6 +135,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(HttpStatus.FORBIDDEN);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        response.getHeaders().set("X-Content-Type-Options", "nosniff");
         String corps = "{\"timestamp\":\"" + Instant.now()
                 + "\",\"status\":403,\"erreur\":\"Forbidden\",\"message\":\"" + message
                 + "\",\"chemin\":\"" + exchange.getRequest().getPath().value() + "\"}";
