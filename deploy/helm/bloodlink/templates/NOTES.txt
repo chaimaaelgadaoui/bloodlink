@@ -1,0 +1,4 @@
+BloodLink est deploye dans le namespace {{ .Release.Namespace }}.
+
+Suivre le demarrage :
+  kubectl get pods -n {{ .Release.Namespace }} -w

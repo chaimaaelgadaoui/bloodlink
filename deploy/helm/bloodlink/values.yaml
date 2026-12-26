@@ -1,0 +1,105 @@
+# =====================================================================
+# Valeurs par defaut du chart BloodLink [SCRUM-107]
+# Les environnements (staging, demo) surchargent ce fichier.
+# AUCUN secret ici : ils sont fournis au deploiement (voir templates/secret.yaml).
+# =====================================================================
+
+# Image d'un service = <image.prefix><nom-du-service>:<image.tag>
+#   local (kind)  : bloodlink/config-server:dev
+#   cloud (GHCR)  : ghcr.io/chaimaaelgadaoui/bloodlink-config-server:v1.0.0
+image:
+  prefix: "bloodlink/"
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Securite commune a tous les pods de l'application (Pod Security Standards "restricted")
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop: ["ALL"]
+
+# Valeurs communes aux services Java (surchargeables service par service)
+java:
+  timezone: Africa/Casablanca
+  # Plafond de la memoire Java : 70 % de la limite memoire du conteneur
+  javaToolOptions: "-XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError"
+  # Mesures N-21 (docker stats, au repos) : 245 a 470 Mo par service Java
+  resources:
+    requests: { cpu: 50m, memory: 384Mi }
+    limits: { cpu: "1", memory: 640Mi }
+  # Demarrage lent sur 2 vCPU : jusqu'a 5 minutes avant la premiere reponse
+  startupProbe: { periodSeconds: 10, failureThreshold: 30, timeoutSeconds: 3 }
+  livenessProbe: { periodSeconds: 20, failureThreshold: 3, timeoutSeconds: 3 }
+  readinessProbe: { periodSeconds: 10, failureThreshold: 3, timeoutSeconds: 3 }
+  eurekaUrl: http://eureka-server:8761/eureka/
+  configServerUrl: http://config-server:8888
+
+# Services Java : nom = nom du Service Kubernetes = nom DNS = nom Eureka
+services:
+  config-server:
+    enabled: true
+    port: 8888
+    eureka: false
+    resources:
+      requests: { cpu: 50m, memory: 256Mi }
+      limits: { cpu: "1", memory: 448Mi }
+  eureka-server:
+    enabled: false
+    port: 8761
+    eureka: false
+    resources:
+      requests: { cpu: 50m, memory: 320Mi }
+      limits: { cpu: "1", memory: 512Mi }
+
+# ---------- Infrastructure ----------
+postgres:
+  enabled: true
+  image: postgres:16
+  storage: 2Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+  # Une base et un utilisateur par service (le mot de passe vient du Secret : db-password-<user>)
+  databases:
+    - { name: auth_db, user: auth }
+    - { name: donor_db, user: donor }
+    - { name: request_db, user: request }
+    - { name: center_db, user: center }
+    - { name: loyalty_db, user: loyalty }
+    - { name: notification_db, user: notification }
+
+kafka:
+  enabled: true
+  image: apache/kafka:3.8.0
+  storage: 2Gi
+  heapOpts: "-Xmx384m -Xms384m"
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  topics: [demande-creee, donneurs-trouves, don-valide, points-credites, centre-statut]
+
+redis:
+  enabled: true
+  image: redis:7.4-alpine
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 64Mi }
+
+# ---------- Secrets ----------
+# Fournis AU DEPLOIEMENT uniquement : jamais dans un fichier commite.
+#   - en local : deploy/helm/values-secrets.local.yaml (cree par creer-secrets-local.ps1, ignore par Git)
+#   - sur Azure : workflow manuel GitHub, a partir des secrets d'environnement
+# Cles attendues : postgres-admin-password, db-password-<user> (une par base), redis-gateway-password,
+#   jwt-secret, totp-cle-chiffrement, donnees-cle-chiffrement, notification-mail-password,
+#   gmail-adresse, gmail-mot-de-passe-app, admin-email, admin-mot-de-passe
+secrets: {}

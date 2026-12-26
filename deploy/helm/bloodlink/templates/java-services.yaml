@@ -1,0 +1,127 @@
+{{- /*
+Un modele unique pour les services Java Spring Boot [SCRUM-107].
+Pour chaque service active : un ServiceAccount sans jeton, un Deployment durci, un Service interne.
+*/ -}}
+{{- range $nom, $svc := .Values.services }}
+{{- if $svc.enabled }}
+{{- $res := default $.Values.java.resources $svc.resources }}
+---
+# Compte de service dedie : aucun droit sur l'API Kubernetes, jeton jamais monte
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $nom }}
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $nom }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $nom }}
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $nom }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ default 1 $svc.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $nom }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "bloodlink.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: {{ $nom }}
+        app.kubernetes.io/component: backend
+      annotations:
+        # Redemarre le pod si les secrets changent
+        checksum/secrets: {{ toJson $.Values.secrets | sha256sum | quote }}
+    spec:
+      serviceAccountName: {{ $nom }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ $nom }}
+          image: {{ include "bloodlink.image" (list $ $nom $svc) }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+          env:
+            - name: TZ
+              value: {{ $.Values.java.timezone | quote }}
+            - name: JAVA_TOOL_OPTIONS
+              value: {{ $.Values.java.javaToolOptions | quote }}
+            # Groupes de sante liveness / readiness de Spring Boot
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            {{- if $svc.eureka }}
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              value: {{ $.Values.java.eurekaUrl | quote }}
+            - name: EUREKA_INSTANCE_HOSTNAME
+              value: {{ $nom | quote }}
+            - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+              value: "false"
+            {{- end }}
+            {{- range $cle, $valeur := $svc.env }}
+            - name: {{ $cle }}
+              value: {{ tpl (toString $valeur) $ | quote }}
+            {{- end }}
+            {{- range $cle, $secret := $svc.secretEnv }}
+            - name: {{ $cle }}
+              valueFrom:
+                secretKeyRef:
+                  name: bloodlink-secrets
+                  key: {{ $secret }}
+            {{- end }}
+          resources:
+            {{- toYaml $res | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            {{- toYaml $.Values.java.startupProbe | nindent 12 }}
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            {{- toYaml $.Values.java.livenessProbe | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            {{- toYaml $.Values.java.readinessProbe | nindent 12 }}
+          volumeMounts:
+            # Systeme de fichiers en lecture seule : seul /tmp est inscriptible (Tomcat, Spring)
+            - name: tmp
+              mountPath: /tmp
+            {{- with $svc.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+        {{- with $svc.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $nom }}
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $nom }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ $nom }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - name: http
+      port: {{ $svc.port }}
+      targetPort: http
+{{- end }}
+{{- end }}
