@@ -143,7 +143,7 @@ jobs:
           img="bloodlink-${{ matrix.service }}:scan"
           utilisateur=$(docker image inspect -f '{{.Config.User}}' "$img")
           echo "Utilisateur : ${utilisateur:-root}"
-          case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; esac
+          case "$utilisateur" in ""|root|0|0:*) echo "::error::l'image tourne en root"; exit 1 ;; *) echo "OK : utilisateur non-root" ;; esac
           # Lecture de la liste des fichiers de l'image : marche aussi pour une image sans shell
           cid=$(docker create "$img")
           trouves=$(docker export "$cid" | tar -t | grep -E '(^|/)bin/(javac|mvn)$|^(build|workspace|app)/src/' || true)
@@ -154,7 +154,7 @@ jobs:
           fi
 
       - name: Garder la base de failles de Trivy en cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/trivy
           key: trivy-db-${{ github.run_id }}-${{ matrix.service }}
