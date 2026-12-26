@@ -1,7 +1,9 @@
 import { clearSession, isTokenExpired, readToken } from "./session";
 
 export const useMock = import.meta.env["VITE_USE_MOCK"] !== "false";
-const baseUrl = import.meta.env["VITE_API_URL"] || "http://localhost:8080";
+// VITE_API_URL vide ("") = meme origine que la page : l'API est appelee sur /api (Ingress Kubernetes) [SCRUM-107].
+// Absente = gateway locale (npm run dev). Docker Compose et Playwright donnent http://localhost:8080.
+const baseUrl = import.meta.env["VITE_API_URL"] ?? "http://localhost:8080";
 
 /** Erreur renvoyée par le backend, au format { status, message, details } des GlobalExceptionHandler. */
 export class ApiError extends Error {
