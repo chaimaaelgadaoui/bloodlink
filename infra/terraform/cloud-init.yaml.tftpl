@@ -1,0 +1,31 @@
+#cloud-config
+# Configuration de la VM au premier demarrage [SCRUM-258]. Aucun secret ici : ce fichier est lisible
+# par quiconque a acces a la VM (custom_data).
+
+# Mises a jour de securite des le premier demarrage, puis automatiques.
+package_update: true
+package_upgrade: true
+packages:
+  - unattended-upgrades
+  - curl
+
+write_files:
+  # Mises a jour de securite automatiques chaque jour.
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  # SSH : cle uniquement, jamais de mot de passe ni de connexion root.
+  - path: /etc/ssh/sshd_config.d/10-bloodlink.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+
+runcmd:
+  - systemctl restart ssh
+  # K3s en version fixee, avec le chiffrement des Secrets Kubernetes au repos.
+  # L'API Kubernetes (6443) n'est pas ouverte dans le NSG : administration par SSH temporaire.
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${version_k3s}" sh -s - server --secrets-encryption --write-kubeconfig-mode 600

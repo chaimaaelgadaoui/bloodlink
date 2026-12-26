@@ -32,8 +32,11 @@ public class ProfilController {
 
     private final ProfilService profilService;
     private final HistoriqueService historiqueService;
+    private final com.bloodlink.donor.service.AuditService auditService;
 
-    public ProfilController(ProfilService profilService, HistoriqueService historiqueService) {
+    public ProfilController(ProfilService profilService, HistoriqueService historiqueService,
+                            com.bloodlink.donor.service.AuditService auditService) {
+        this.auditService = auditService;
         this.profilService = profilService;
         this.historiqueService = historiqueService;
     }
@@ -57,6 +60,17 @@ public class ProfilController {
         ProfilService.Resultat resultat = profilService.enregistrer(utilisateurId, request);
         HttpStatus status = resultat.cree() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status).body(resultat.profil());
+    }
+
+    /** Qui a consulte ou modifie mes donnees, le plus recent d'abord : 200, ou 401 / 403 / 404 [SCRUM-109]. */
+    @GetMapping("/audit")
+    public com.bloodlink.donor.dto.AuditPageResponse monAudit(
+            @RequestHeader(value = HEADER_USER_ID, required = false) String userId,
+            @RequestHeader(value = HEADER_USER_ROLE, required = false) String role,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int taille) {
+        Long utilisateurId = profilService.verifierDonneur(userId, role);
+        return auditService.consulterPourDonneur(profilService.identifierProfil(utilisateurId), page, taille);
     }
 
     /** Mon eligibilite, calculee a la date du jour : 200, ou 401 / 403 / 404 [SCRUM-72]. */

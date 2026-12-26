@@ -37,27 +37,27 @@ class AuditAccesAspectTest {
 
     /** Faux service : une methode par facon de designer le donneur concerne. */
     public static class Cible {
-        @AuditAcces(action = "TEST_DONNEUR", cible = AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
+        @AuditAcces(action = "TEST_DONNEUR", type = "PROFIL", cible = AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
         public String parDonneur(Long donneurId) {
             return "ok";
         }
 
-        @AuditAcces(action = "TEST_COMPTE", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
+        @AuditAcces(action = "TEST_COMPTE", type = "PROFIL", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
         public String parCompte(Long compteId) {
             return "ok";
         }
 
-        @AuditAcces(action = "TEST_PROCHES", cible = AuditAcces.Cible.DONNEURS_DU_RESULTAT)
+        @AuditAcces(action = "TEST_PROCHES", type = "PROFIL", cible = AuditAcces.Cible.DONNEURS_DU_RESULTAT)
         public List<DonneurProcheResponse> proches(List<DonneurProcheResponse> reponse) {
             return reponse;
         }
 
-        @AuditAcces(action = "TEST_RECHERCHE", cible = AuditAcces.Cible.DONNEURS_DU_RESULTAT)
+        @AuditAcces(action = "TEST_RECHERCHE", type = "PROFIL", cible = AuditAcces.Cible.DONNEURS_DU_RESULTAT)
         public List<DonneurRechercheResponse> recherche(List<DonneurRechercheResponse> reponse) {
             return reponse;
         }
 
-        @AuditAcces(action = "TEST_ECHEC", cible = AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
+        @AuditAcces(action = "TEST_ECHEC", type = "PROFIL", cible = AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
         public String echoue(Long donneurId) {
             throw new IllegalStateException("profil introuvable");
         }
@@ -70,7 +70,7 @@ class AuditAccesAspectTest {
     @BeforeEach
     void preparer() {
         AspectJProxyFactory fabrique = new AspectJProxyFactory(new Cible());
-        fabrique.addAspect(new AuditAccesAspect(auditService, donneurRepository));
+        fabrique.addAspect(new AuditAccesAspect(auditService, donneurRepository, new AdresseClient("")));
         cible = fabrique.getProxy();
     }
 
@@ -87,7 +87,7 @@ class AuditAccesAspectTest {
     }
 
     private static DonneurProcheResponse proche(Long id) {
-        return new DonneurProcheResponse(id, "N", "0600", "O+", 33.5, -7.6, "ELIGIBLE", 1.0);
+        return new DonneurProcheResponse(id, 100 + id, "N", "0600", "O+", 33.5, -7.6, "ELIGIBLE", 1.0);
     }
 
     private static DonneurRechercheResponse recherche(Long compteId) {
@@ -102,7 +102,7 @@ class AuditAccesAspectTest {
 
         cible.parDonneur(17L);
 
-        verify(auditService).tracer(eq(42L), eq("CENTRE"), eq("TEST_DONNEUR"), eq(List.of(17L)));
+        verify(auditService).tracer(eq(42L), eq("CENTRE"), eq("TEST_DONNEUR"), eq("PROFIL"), eq(List.of(17L)), eq(null));
     }
 
     @Test
@@ -112,7 +112,7 @@ class AuditAccesAspectTest {
 
         cible.parDonneur(17L);
 
-        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_DONNEUR"), eq(List.of(17L)));
+        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_DONNEUR"), eq("PROFIL"), eq(List.of(17L)), eq(null));
     }
 
     @Test
@@ -120,7 +120,7 @@ class AuditAccesAspectTest {
     void horsRequete() {
         cible.parDonneur(17L);
 
-        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_DONNEUR"), eq(List.of(17L)));
+        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_DONNEUR"), eq("PROFIL"), eq(List.of(17L)), eq(null));
     }
 
     @Test
@@ -130,7 +130,7 @@ class AuditAccesAspectTest {
 
         cible.parDonneur(17L);
 
-        verify(auditService).tracer(eq(null), eq("ADMIN"), eq("TEST_DONNEUR"), eq(List.of(17L)));
+        verify(auditService).tracer(eq(null), eq("ADMIN"), eq("TEST_DONNEUR"), eq("PROFIL"), eq(List.of(17L)), eq(null));
     }
 
     @Test
@@ -143,7 +143,7 @@ class AuditAccesAspectTest {
 
         cible.parCompte(5L);
 
-        verify(auditService).tracer(eq(5L), eq("DONNEUR"), eq("TEST_COMPTE"), eq(List.of(17L)));
+        verify(auditService).tracer(eq(5L), eq("DONNEUR"), eq("TEST_COMPTE"), eq("PROFIL"), eq(List.of(17L)), eq(null));
     }
 
     @Test
@@ -153,7 +153,7 @@ class AuditAccesAspectTest {
 
         cible.parCompte(99L);
 
-        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyCollection());
+        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyString(), anyCollection(), any());
     }
 
     @Test
@@ -161,8 +161,8 @@ class AuditAccesAspectTest {
     void donneursProches() {
         cible.proches(List.of(proche(1L), proche(2L), proche(3L)));
 
-        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_PROCHES"),
-                eq(List.of(1L, 2L, 3L)));
+        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_PROCHES"), eq("PROFIL"),
+                eq(List.of(1L, 2L, 3L)), eq(null));
     }
 
     @Test
@@ -176,8 +176,8 @@ class AuditAccesAspectTest {
 
         cible.recherche(List.of(recherche(7L), recherche(8L)));
 
-        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_RECHERCHE"),
-                eq(List.of(11L, 12L)));
+        verify(auditService).tracer(eq(null), eq(AuditService.ROLE_SERVICE), eq("TEST_RECHERCHE"), eq("PROFIL"),
+                eq(List.of(11L, 12L)), eq(null));
     }
 
     @Test
@@ -185,7 +185,7 @@ class AuditAccesAspectTest {
     void listeVide() {
         cible.proches(List.of());
 
-        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyCollection());
+        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyString(), anyCollection(), any());
     }
 
     @Test
@@ -195,7 +195,7 @@ class AuditAccesAspectTest {
 
         assertThrows(IllegalStateException.class, () -> cible.echoue(17L));
 
-        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyCollection());
+        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyString(), anyCollection(), any());
     }
 
     @Test
@@ -203,6 +203,6 @@ class AuditAccesAspectTest {
     void sansAnnotation() {
         cible.sansAudit(17L);
 
-        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyCollection());
+        verify(auditService, never()).tracer(any(), anyString(), anyString(), anyString(), anyCollection(), any());
     }
 }

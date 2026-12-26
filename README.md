@@ -41,6 +41,10 @@ Quand un centre manque d'un groupe sanguin, il crée une **demande urgente** : l
 
 ## 🚀 Lancer le projet
 
+> **Pile complète (démo, test de bout en bout) :** suivre [infra/README-docker.md](infra/README-docker.md). La procédure de test d'intégration et ses résultats sont dans [docs/tests/scrum-256-test-integration.md](docs/tests/scrum-256-test-integration.md) [SCRUM-256].
+>
+> Les commandes ci-dessous décrivent le mode **hybride** (développement d'un service sur le PC).
+
 ```bash
 # 1. Cloner
 git clone <URL_DU_DEPOT>
@@ -56,6 +60,33 @@ cd config-server && ./mvnw spring-boot:run
 # 4. Frontend
 cd frontend && npm install && npm start
 ```
+
+### 🚦 Limitation du nombre de requêtes (rate limiting)
+
+La gateway limite le nombre de requêtes pour bloquer la force brute et les abus (SCRUM-104).
+Au-delà de la limite, elle répond **`429 Too Many Requests`** avec l'en-tête **`Retry-After`**
+(nombre de secondes à attendre), **sans appeler le service**.
+
+| Routes | Limite par défaut | Compteur | Variable |
+|---|---|---|---|
+| Routes sensibles : `login`, `verify-otp`, `verify-email`, `activer-compte`, `register`, `resend-otp`, `resend-verification`, `2fa/setup-connexion`, `2fa/activer`, `2fa/desactiver` | **5 / minute** | par adresse IP **et** par route | `RATE_LIMIT_CONNEXION_PAR_MINUTE` |
+| Toutes les autres routes | **100 / minute** | par utilisateur connecté (par IP sans jeton) | `RATE_LIMIT_UTILISATEUR_PAR_MINUTE` |
+
+- L'adresse IP utilisée est celle de la connexion. L'en-tête `X-Forwarded-For` est ignoré, car le client peut l'écrire lui-même.
+- Le frontend peut lire `Retry-After` (exposé par CORS) pour afficher « réessayez dans X secondes ».
+
+**Redis (service `redis` de `infra/docker-compose.full.yml`)** garde les compteurs. Il est sécurisé :
+
+- **aucun port publié** : il n'est joignable que par la gateway, sur le réseau Docker ;
+- utilisateur `default` **désactivé** ; la gateway utilise l'utilisateur ACL **`gateway`**, limité aux commandes du rate limiting (`EVAL`, `EVALSHA`, `GET`, `SETEX`, `TIME`) et aux clés `request_rate_limiter.*` ;
+- mot de passe **`REDIS_GATEWAY_PASSWORD`** dans `infra/.env` (Docker refuse de démarrer s'il manque) ;
+- **sans persistance** : pas de volume, ni sauvegarde RDB ni AOF (les compteurs sont temporaires).
+
+Côté gateway : `REDIS_HOST` (défaut `localhost`), `REDIS_PORT` (défaut `6379`), `REDIS_GATEWAY_USER` (défaut `gateway`), `REDIS_GATEWAY_PASSWORD`, avec un délai court (0,5 s) pour ne jamais bloquer une requête.
+
+**Si Redis est indisponible**, la gateway **laisse passer les requêtes** (pas de limitation pendant la panne) : pas d'erreur 500, pas d'attente longue. Ce choix privilégie la **disponibilité** de BloodLink ; la double authentification protège toujours la connexion pendant la panne. Ce comportement est vérifié par le test `RateLimitingSansRedisTest`. En lançant la gateway avec `mvnw` (hors Docker), Redis n'est pas joignable : la limitation est donc désactivée en local.
+
+**Tests** (api-gateway, Docker nécessaire) : `RateLimitingTest` (6 connexions rapides depuis la même IP → la 6e reçoit 429 avec `Retry-After: 12`, avec un Redis qui a les mêmes règles ACL que le Compose) et `RateLimitingSansRedisTest`.
 
 ### 📊 Monitoring (Prometheus + Grafana)
 
@@ -196,7 +227,15 @@ Copier le résultat après `DONNEES_CLE_CHIFFREMENT=` dans `infra/.env`.
 
 ### 🧾 Audit trail : qui a consulté quelles données donneur
 
-Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `audit_acces_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
+Chaque lecture de données d'un donneur par le donor-service est tracée dans la table `journal_audit_donneur` [SCRUM-109] : **qui** (id et rôle de l'utilisateur, ou `SERVICE` pour un appel de service à service), **quoi** (`PROFIL_CONSULTE`, `ELIGIBILITE_CONSULTEE`, `HISTORIQUE_CONSULTE`, `DOCUMENTS_LISTES`, `DOCUMENT_TELECHARGE`, `DONNEURS_PROCHES_CONSULTES`, `DONNEURS_RECHERCHES`), **quel donneur** (id du profil) et **quand**. Le journal ne contient jamais de donnée du donneur (nom, e-mail, téléphone, groupe sanguin, position), seulement des identifiants.
+
+Chaque entrée porte aussi le **type de donnée** et le **résultat** (`AUTORISE` ou `REFUSE`) : les modifications (`PROFIL_MODIFIE`, `DOCUMENT_DEPOSE`) et les accès refusés par le donor-service (`ACCES_REFUSE`, 401 et 403) sont tracés. L'adresse IP reste vide tant que `bloodlink.audit.entete-ip` ne désigne pas un en-tête fiable posé par la gateway (`X-Forwarded-For` peut être falsifié).
+
+Le donneur voit qui a consulté ou modifié ses données avec `GET /api/donors/me/audit` (sans les adresses IP).
+
+**Conservation des adresses IP** [SCRUM-109, loi 09-08] : l'adresse IP est une donnée personnelle. Le donor-service l'efface (la ligne d'audit reste) après `bloodlink.audit.conservation-ip-jours` jours, **365 par défaut**, chaque nuit à 3 h 30 (heure du Maroc, `bloodlink.audit.purge-cron`) et au démarrage.
+
+**Ancienne table :** avant le 16/12/2026, le journal s'appelait `audit_acces_donneur`. Elle n'existe que dans les bases de développement locales créées avant cette date (aucune base n'est déployée) et ne contient que des données fictives, qui ne sont pas reprises dans `journal_audit_donneur`. Pour la retirer : `DROP TABLE IF EXISTS audit_acces_donneur;`.
 
 L'administrateur le consulte (lecture seule, la plus récente d'abord, 20 lignes par page, 100 au maximum) :
 

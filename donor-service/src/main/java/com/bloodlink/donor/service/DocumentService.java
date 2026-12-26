@@ -60,6 +60,8 @@ public class DocumentService {
 
     private record TypeDetecte(String mime, String extension) {}
 
+    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENT_DEPOSE", type = "DOCUMENT",
+            cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
     public DocumentResponse deposer(Long donneurId, MultipartFile fichier) {
         if (fichier == null || fichier.isEmpty()) {
             throw new FichierInvalideException("Le fichier est vide");
@@ -99,7 +101,7 @@ public class DocumentService {
         }
     }
 
-    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENTS_LISTES",
+    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENTS_LISTES", type = "DOCUMENT",
             cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
     public List<DocumentResponse> lister(Long donneurId) {
         return repository.findByDonneurIdOrderByDateDepotDesc(donneurId).stream()
@@ -107,7 +109,7 @@ public class DocumentService {
                 .toList();
     }
 
-    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENT_TELECHARGE",
+    @com.bloodlink.donor.audit.AuditAcces(action = "DOCUMENT_TELECHARGE", type = "DOCUMENT",
             cible = com.bloodlink.donor.audit.AuditAcces.Cible.DONNEUR_EN_ARGUMENT)
     public Telechargement telecharger(Long donneurId, Long documentId) {
         DocumentDonneur doc = repository.findByIdAndDonneurId(documentId, donneurId)

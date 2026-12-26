@@ -30,6 +30,7 @@ class DonneursProchesServiceTest {
     private static Donneur donneur(long id, String nom, double latitude, double longitude) {
         Donneur d = new Donneur();
         d.setId(id);
+        d.setUtilisateurId(100 + id);
         d.setNom(nom);
         d.setTelephone("+212 600 00 00 0" + id);
         d.setGroupeSanguin("O_POSITIF");
@@ -93,6 +94,7 @@ class DonneursProchesServiceTest {
         DonneurProcheResponse r = service.trouver(CASA_LAT, CASA_LON, 15, null, false).get(0);
 
         assertEquals(7L, r.id());
+        assertEquals(107L, r.utilisateurId()); // id du COMPTE, distinct de l'id du profil
         assertEquals("O_POSITIF", r.groupeSanguin());
         assertEquals("ELIGIBLE", r.statutEligibilite());
         assertEquals(2.5, r.distanceKm(), 0.1);

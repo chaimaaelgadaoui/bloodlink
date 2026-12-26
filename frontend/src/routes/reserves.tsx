@@ -1,5 +1,8 @@
+import { useState } from "react";
+import dropArtwork from "@/assets/idammen-orbit-drop.webp";
+import { DonationVerse } from "@/components/donation-verse";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   AlertTriangle,
   CalendarClock,
@@ -14,7 +17,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { MapView } from "@/components/map/map-view";
 import { PageError, PageLoading } from "@/components/app-shell";
-import { ReserveDrop } from "@/components/reserves/reserve-drop";
+import { ReserveCard } from "@/components/reserves/reserve-card";
 import { useReserves } from "@/hooks/use-reserves";
 import { formatDateTime, ltr } from "@/lib/format";
 import { nationalReserves, worstLevel } from "@/lib/reserves";
@@ -30,46 +33,83 @@ const dotColor = { critical: "var(--primary)", low: "var(--ochre)", ok: "var(--s
 function ReservesPage() {
   const { t } = useTranslation();
   const { state, reserves, loadedAt, reload } = useReserves();
+  const [focusedGroup, setFocusedGroup] = useState<string | null>(null);
   const national = nationalReserves(reserves);
   const tension = national.filter((r) => stockLevel(r) !== "ok");
 
   return (
-    <>
+    <div className="reserves-frame">
       <SiteHeader />
-      <main>
+      <main className="public-main reserves-main public-pattern">
         <section className="page-band">
-          <div className="container-id">
-            <span className="eyebrow">
-              <CalendarClock size={14} aria-hidden />
-              {loadedAt
-                ? t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })
-                : t("loading")}
-            </span>
-            <h1 className="section-title" style={{ fontSize: 36 }}>
-              {t("reservesTitle")}
-            </h1>
-            <p className="section-description" style={{ maxWidth: 680 }}>
-              {t("reservesIntro")}
-            </p>
+          <div className="container-id reserves-hero">
+            <div>
+              <nav aria-label={t("mainNav")} className="public-crumbs">
+                <Link to="/">{t("home")}</Link>
+                <span aria-hidden>/</span>
+                <span aria-current="page">{t("reserves")}</span>
+              </nav>
+              <nav className="reserves-nav" aria-label={t("mainNav")}>
+                <Link to="/" hash="how">
+                  {t("how")}
+                </Link>
+                <Link to="/reserves" aria-current="page">
+                  {t("reserves")}
+                </Link>
+                <Link to="/" hash="centers">
+                  {t("centers")}
+                </Link>
+                <Link to="/" hash="compat">
+                  {t("compatibility")}
+                </Link>
+              </nav>
+              <h1 className="editorial-title">
+                <Trans i18nKey="reservesTitle" components={{ accent: <span /> }} />
+              </h1>
+              <p className="section-description" style={{ maxWidth: 680 }}>
+                {t("reservesIntro")}
+              </p>
+              {state === "ready" && tension.length > 0 && (
+                <p className="reserves-alert">
+                  <AlertTriangle size={13} aria-hidden />
+                  {t("tensionTitle", {
+                    groups: ltr(tension.map((r) => r.groupeSanguin).join(", ")),
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="reserves-illustration">
+              <img src={dropArtwork} alt="" width={507} height={740} />
+              <DonationVerse />
+            </div>
           </div>
         </section>
 
-        <div className="container-id" style={{ paddingBlock: 36, display: "grid", gap: 24 }}>
+        <div className="container-id reserves-content">
           {state === "loading" && <PageLoading />}
           {state === "error" && <PageError message={t("error")} onRetry={() => void reload()} />}
 
           {state === "ready" && (
             <>
-              <section className="surface">
+              <section className="reserves-overview">
                 <div className="surface-head">
                   <h2 className="surface-title">{t("nationalReserves")}</h2>
-                  <span style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
-                    {t("centersCount", { count: reserves.length })}
+                  <span className="reserves-update">
+                    <CalendarClock size={13} aria-hidden />
+                    {loadedAt && t("updatedAt", { date: formatDateTime(loadedAt.toISOString()) })}
+                    <span>{t("centersCount", { count: reserves.length })}</span>
                   </span>
                 </div>
                 <div className="drop-grid">
                   {national.map((r) => (
-                    <ReserveDrop key={r.groupeSanguin} reserve={r} />
+                    <ReserveCard
+                      key={r.groupeSanguin}
+                      reserve={r}
+                      focused={focusedGroup === r.groupeSanguin}
+                      onFocusGroup={() =>
+                        setFocusedGroup(focusedGroup === r.groupeSanguin ? null : r.groupeSanguin)
+                      }
+                    />
                   ))}
                 </div>
               </section>
@@ -91,10 +131,7 @@ function ReservesPage() {
                 </section>
               )}
 
-              <div
-                className="dash-grid"
-                style={{ gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)" }}
-              >
+              <div className="dash-grid reserves-detail">
                 <section className="surface">
                   <div className="surface-head">
                     <h2 className="surface-title">{t("centersMap")}</h2>
@@ -115,7 +152,15 @@ function ReservesPage() {
 
                 <section className="surface">
                   <div className="surface-head">
-                    <h2 className="surface-title">{t("reservesByCity")}</h2>
+                    <h2 className="surface-title">
+                      {t("reservesByCity")}
+                      {focusedGroup && (
+                        <>
+                          {" "}
+                          · <bdi>{focusedGroup}</bdi>
+                        </>
+                      )}
+                    </h2>
                   </div>
                   <div className="row-list">
                     {reserves.map((r) => (
@@ -130,15 +175,17 @@ function ReservesPage() {
                           </small>
                         </div>
                         <ul className="group-dots" aria-label={t("stockLevels")}>
-                          {r.stock.map((s) => (
-                            <li
-                              key={s.groupeSanguin}
-                              title={`${s.groupeSanguin} : ${t(levelKey(stockLevel(s)))}`}
-                            >
-                              <i style={{ background: dotColor[stockLevel(s)] }} />
-                              {s.groupeSanguin}
-                            </li>
-                          ))}
+                          {r.stock
+                            .filter((s) => !focusedGroup || s.groupeSanguin === focusedGroup)
+                            .map((s) => (
+                              <li
+                                key={s.groupeSanguin}
+                                title={`${s.groupeSanguin} : ${t(levelKey(stockLevel(s)))}`}
+                              >
+                                <i style={{ background: dotColor[stockLevel(s)] }} />
+                                {s.groupeSanguin}
+                              </li>
+                            ))}
                         </ul>
                       </article>
                     ))}
@@ -176,7 +223,7 @@ function ReservesPage() {
         </div>
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }
 

@@ -47,6 +47,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/auth/resend-verification",
             "/api/auth/2fa/setup-connexion",
             "/api/auth/activer-compte", // [SCRUM-251] le centre choisit son mot de passe (pas encore de jeton)
+            "/api/public/reserves", // reserves de sang visibles sans connexion (page d'accueil)
             "/actuator/health");
 
     private final SecretKey key;

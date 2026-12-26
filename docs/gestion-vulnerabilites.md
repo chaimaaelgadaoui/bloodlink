@@ -67,8 +67,10 @@ Toute exception est inscrite ici. Une exception présente dans un outil mais abs
 | OWASP ZAP | 10055 CSP `style-src 'unsafe-inline'` (MEDIUM) | frontend | Risque accepté : styles en ligne des graphiques et de Leaflet ; `script-src 'self'` sans script en ligne. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
 | OWASP ZAP | 90003 Sub Resource Integrity absente (MEDIUM) | frontend, feuille Google Fonts | Risque accepté : CSS généré par Google selon le navigateur, empreinte variable ; CSP limitée à `fonts.googleapis.com` et `fonts.gstatic.com`. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
 | OWASP ZAP | 10021 X-Content-Type-Options absent (LOW) | ports internes des services | Faux positif pour un navigateur : la gateway ajoute `nosniff` à toutes ses réponses ; les services ne sont joignables que sur le réseau interne. | Soukaina BACHIR, relecture de la PR | 2027-06-01 |
+| Trivy | AZU-0047 | `infra/terraform/reseau.tf` (règle web) | Application web publique : seuls les ports 80 et 443 sont ouverts à Internet. SSH et API K3s jamais ouverts à Internet. | Chaimaa, Sara | 2027-01-15 |
+| SonarQube Cloud | terraform:S6329 (adresse IP publique) | `infra/terraform/vm.tf` (VM BloodLink) | Application web publique : l'adresse est nécessaire, le NSG n'ouvre que 80 et 443. Acceptée dans SonarQube Cloud le 16/12/2026. | Sara, Chaimaa | 2027-01-15 |
 
-Aucune exception à ce jour pour Trivy (`.trivyignore` vide) ni pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
+`.trivyignore` est vide : l'exception Trivy sur Terraform est un commentaire `#trivy:ignore` placé sur la seule règle concernée. Aucune exception à ce jour pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
 
 ## 5. Revue
 
