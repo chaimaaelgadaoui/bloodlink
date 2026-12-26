@@ -1,0 +1,73 @@
+# Tests de sécurité des API [SCRUM-255] : IDOR, jetons, rôles, limitation de débit.
+# A chaque pull request vers main : la vraie pile (PostgreSQL, Kafka, microservices, passerelle) est démarrée
+# par infra/ci/pile-test.sh, puis Playwright (mode API, sans navigateur) lance frontend/e2e/securite-api.spec.ts.
+# Un seul test en échec rend le contrôle rouge. Aucun secret : toutes les clés sont générées pendant le job.
+name: Tests de sécurité des API
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: securite-api-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  securite-api:
+    name: Tests de sécurité des API
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installer Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Compiler les services
+        run: |
+          for s in config-server eureka-server auth-service api-gateway donor-service center-service request-service loyalty-service; do
+            (cd "$s" && sh ./mvnw -q -B -DskipTests package) || exit 1
+          done
+
+      - name: Démarrer la pile de test
+        run: infra/ci/pile-test.sh start
+
+      - name: Installer Node 22 (avec cache npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dépendances du frontend
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
+      - name: Lancer les tests de sécurité des API
+        working-directory: frontend
+        run: |
+          source /tmp/bloodlink-pile/env
+          # --no-install : uniquement le Playwright installé par npm ci (version du package-lock), jamais un paquet téléchargé à la volée
+          npx --no-install playwright test -c playwright.api.config.ts
+
+      - name: Journaux de la pile (en cas d'échec)
+        if: failure()
+        run: tail -n 80 /tmp/bloodlink-pile/logs/*.log || echo "Aucun journal, la pile n'a pas démarré (voir l'étape de construction)"
+
+      - name: Conserver le rapport
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: securite-api
+          path: frontend/test-results/securite-api.json
+          if-no-files-found: ignore
