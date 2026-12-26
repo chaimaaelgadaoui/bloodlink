@@ -1,0 +1,78 @@
+{{- /* Frontend React servi par Nginx non-root (image nginx-unprivileged, UID 101) [SCRUM-107] */ -}}
+{{- with .Values.frontend }}{{- if .enabled }}
+{{ include "bloodlink.serviceAccount" (list $ "frontend") }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "bloodlink.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: frontend
+        app.kubernetes.io/component: frontend
+    spec:
+      serviceAccountName: frontend
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "bloodlink.podSecurityInfra" (dict "uid" 101 "gid" 101) | nindent 8 }}
+      containers:
+        - name: frontend
+          image: {{ include "bloodlink.image" (list $ "frontend" .) }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Origine de l'API autorisee par la Content-Security-Policy
+            - name: API_ORIGIN
+              value: {{ .apiOrigin | quote }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          volumeMounts:
+            # Lecture seule : configuration generee au demarrage (envsubst) et fichiers temporaires
+            - { name: conf, mountPath: /etc/nginx/conf.d }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: conf
+          emptyDir: { sizeLimit: 1Mi }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: frontend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- end }}{{- end }}

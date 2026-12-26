@@ -31,8 +31,8 @@ containerSecurityContext:
 # Valeurs communes aux services Java (surchargeables service par service)
 java:
   timezone: Africa/Casablanca
-  # Plafond de la memoire Java : 70 % de la limite memoire du conteneur
-  javaToolOptions: "-XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError"
+  # Plafond du tas Java : 60 % de la limite memoire (le reste : metaspace, threads, tampons)
+  javaToolOptions: "-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError"
   # Mesures N-21 (docker stats, au repos) : 245 a 470 Mo par service Java
   resources:
     requests: { cpu: 50m, memory: 384Mi }
@@ -43,23 +43,161 @@ java:
   readinessProbe: { periodSeconds: 10, failureThreshold: 3, timeoutSeconds: 3 }
   eurekaUrl: http://eureka-server:8761/eureka/
   configServerUrl: http://config-server:8888
+  kafkaBootstrap: kafka:29092
 
 # Services Java : nom = nom du Service Kubernetes = nom DNS = nom Eureka
+# env : variables simples ; secretEnv : VARIABLE: cle-du-secret ("cle?" = facultative)
+# waitFor : dependances a attendre avant le demarrage (hote:port)
 services:
   config-server:
     enabled: true
     port: 8888
-    eureka: false
     resources:
       requests: { cpu: 50m, memory: 256Mi }
       limits: { cpu: "1", memory: 448Mi }
+
   eureka-server:
-    enabled: false
+    enabled: true
     port: 8761
-    eureka: false
     resources:
       requests: { cpu: 50m, memory: 320Mi }
       limits: { cpu: "1", memory: 512Mi }
+
+  api-gateway:
+    enabled: true
+    port: 8080
+    eureka: true
+    waitFor: [eureka-server:8761, redis:6379]
+    env:
+      REDIS_HOST: redis
+    secretEnv:
+      JWT_SECRET: jwt-secret
+      REDIS_GATEWAY_PASSWORD: redis-gateway-password
+
+  auth-service:
+    enabled: true
+    port: 8087
+    eureka: true
+    kafka: true
+    waitFor: [config-server:8888, postgres:5432, kafka:29092]
+    env:
+      SPRING_CONFIG_IMPORT: "optional:configserver:{{ .Values.java.configServerUrl }}"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: auth
+      TOTP_OBLIGATOIRE: "true"
+      ADMIN_REINITIALISER_2FA: "false"
+      # Staging : e-mails captures par Mailpit (values-demo.yaml passe a Gmail)
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      GMAIL_ADRESSE: no-reply@bloodlink.local
+      GMAIL_MOT_DE_PASSE_APP: mailpit
+    secretEnv:
+      SPRING_DATASOURCE_PASSWORD: db-password-auth
+      # Lu par auth-service.yml (config-server) : meme valeur que ci-dessus
+      POSTGRES_PASSWORD: db-password-auth
+      JWT_SECRET: jwt-secret
+      TOTP_CLE_CHIFFREMENT: totp-cle-chiffrement
+      ADMIN_EMAIL: admin-email?
+      ADMIN_MOT_DE_PASSE: admin-mot-de-passe?
+
+  donor-service:
+    enabled: true
+    port: 8081
+    eureka: true
+    kafka: true
+    waitFor: [config-server:8888, postgres:5432, kafka:29092]
+    env:
+      SPRING_CONFIG_IMPORT: "optional:configserver:{{ .Values.java.configServerUrl }}"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/donor_db
+      SPRING_DATASOURCE_USERNAME: donor
+    secretEnv:
+      SPRING_DATASOURCE_PASSWORD: db-password-donor
+      POSTGRES_PASSWORD: db-password-donor
+      DONNEES_CLE_CHIFFREMENT: donnees-cle-chiffrement
+    # Documents des donneurs (equivalent du volume donor-documents de Compose)
+    persistence:
+      mountPath: /app/uploads/documents
+      size: 1Gi
+
+  request-service:
+    enabled: true
+    port: 8082
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/request_db
+      SPRING_DATASOURCE_USERNAME: request
+      # "demo" active le bouton de demonstration (SCRUM-93) ; vide = desactive
+      SPRING_PROFILES_ACTIVE: ""
+    secretEnv:
+      SPRING_DATASOURCE_PASSWORD: db-password-request
+      POSTGRES_PASSWORD: db-password-request
+      JWT_SECRET: jwt-secret
+
+  matching-service:
+    enabled: true
+    port: 8083
+    eureka: true
+    kafka: true
+    waitFor: [kafka:29092]
+
+  center-service:
+    enabled: true
+    port: 8084
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      DB_URL: jdbc:postgresql://postgres:5432/center_db
+      DB_USERNAME: center
+    secretEnv:
+      DB_PASSWORD: db-password-center
+
+  notification-service:
+    enabled: true
+    port: 8085
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      DB_USERNAME: notification
+      # Staging : Mailpit (values-demo.yaml passe a Gmail)
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: bloodlink
+      MAIL_MIN_INTERVAL_MS: "0"
+    secretEnv:
+      DB_PASSWORD: db-password-notification
+      MAIL_PASSWORD: notification-mail-password
+
+  loyalty-service:
+    enabled: true
+    port: 8086
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      DB_URL: jdbc:postgresql://postgres:5432/loyalty_db
+      DB_USERNAME: loyalty
+    secretEnv:
+      DB_PASSWORD: db-password-loyalty
+
+frontend:
+  enabled: true
+  # Le frontend est construit avec VITE_API_URL=http://localhost:8080 (redirection de port en local)
+  apiOrigin: http://localhost:8080
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { cpu: 200m, memory: 64Mi }
+
+mailpit:
+  enabled: true
+  image: axllent/mailpit:v1.21
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
 
 # ---------- Infrastructure ----------
 postgres:

@@ -26,6 +26,11 @@ metadata:
     app.kubernetes.io/component: backend
 spec:
   replicas: {{ default 1 $svc.replicas }}
+  {{- if $svc.persistence }}
+  # Volume ReadWriteOnce : l'ancien pod doit s'arreter avant que le nouveau demarre
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ $nom }}
@@ -45,6 +50,28 @@ spec:
       enableServiceLinks: false
       securityContext:
         {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      {{- with $svc.waitFor }}
+      # Attend ses dependances (equivalent de depends_on de Compose), avec bash de l'image du service
+      initContainers:
+        - name: attendre-dependances
+          image: {{ include "bloodlink.image" (list $ $nom $svc) }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          command: ["bash", "-c"]
+          args:
+            - |
+              for cible in {{ join " " . }}; do
+                hote="${cible%:*}"; port="${cible#*:}"
+                until (exec 3<>"/dev/tcp/$hote/$port") 2>/dev/null; do
+                  echo "En attente de $cible ..."; sleep 3
+                done
+                echo "$cible joignable"
+              done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 32Mi }
+      {{- end }}
       containers:
         - name: {{ $nom }}
           image: {{ include "bloodlink.image" (list $ $nom $svc) }}
@@ -70,16 +97,24 @@ spec:
             - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
               value: "false"
             {{- end }}
+            {{- if $svc.kafka }}
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: {{ $.Values.java.kafkaBootstrap | quote }}
+            {{- end }}
             {{- range $cle, $valeur := $svc.env }}
             - name: {{ $cle }}
               value: {{ tpl (toString $valeur) $ | quote }}
             {{- end }}
             {{- range $cle, $secret := $svc.secretEnv }}
+            {{- /* "cle?" = secret facultatif : le pod demarre meme si la cle est absente */}}
             - name: {{ $cle }}
               valueFrom:
                 secretKeyRef:
                   name: bloodlink-secrets
-                  key: {{ $secret }}
+                  key: {{ trimSuffix "?" $secret }}
+                  {{- if hasSuffix "?" $secret }}
+                  optional: true
+                  {{- end }}
             {{- end }}
           resources:
             {{- toYaml $res | nindent 12 }}
@@ -96,6 +131,10 @@ spec:
             # Systeme de fichiers en lecture seule : seul /tmp est inscriptible (Tomcat, Spring)
             - name: tmp
               mountPath: /tmp
+            {{- with $svc.persistence }}
+            - name: donnees
+              mountPath: {{ .mountPath }}
+            {{- end }}
             {{- with $svc.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -103,9 +142,32 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi
+        {{- if $svc.persistence }}
+        - name: donnees
+          persistentVolumeClaim:
+            claimName: {{ $nom }}-donnees
+        {{- end }}
         {{- with $svc.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+{{- with $svc.persistence }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $nom }}-donnees
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $nom }}
+  annotations:
+    # Les documents des donneurs ne sont pas effaces par "helm uninstall"
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .size }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

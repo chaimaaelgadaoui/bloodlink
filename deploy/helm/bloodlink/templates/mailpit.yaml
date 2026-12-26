@@ -1,0 +1,73 @@
+{{- /* Mailpit : faux serveur SMTP pour staging (aucun e-mail reel ne sort) [SCRUM-107] */ -}}
+{{- with .Values.mailpit }}{{- if .enabled }}
+{{ include "bloodlink.serviceAccount" (list $ "mailpit") }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: mailpit
+    app.kubernetes.io/component: test-tool
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mailpit
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "bloodlink.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: mailpit
+        app.kubernetes.io/component: test-tool
+    spec:
+      serviceAccountName: mailpit
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: mailpit
+          image: {{ .image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - { name: smtp, containerPort: 1025 }
+            - { name: http, containerPort: 8025 }
+          env:
+            - { name: MP_SMTP_AUTH_ACCEPT_ANY, value: "1" }
+            - { name: MP_SMTP_AUTH_ALLOW_INSECURE, value: "1" }
+            - { name: TZ, value: {{ $.Values.java.timezone | quote }} }
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          readinessProbe:
+            tcpSocket: { port: smtp }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 20
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: mailpit
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mailpit
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - { name: smtp, port: 1025, targetPort: smtp }
+    - { name: http, port: 8025, targetPort: http }
+{{- end }}{{- end }}
