@@ -1,7 +1,6 @@
 package com.bloodlink.gateway.ratelimit;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
+import com.bloodlink.gateway.FabriqueJetons;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,7 +9,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.time.Duration;
@@ -32,8 +30,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class RateLimitingSansRedisTest {
 
-    static final SecretKey CLE = Jwts.SIG.HS512.key().build();
-
     @DynamicPropertySource
     static void proprietes(DynamicPropertyRegistry registry) throws IOException {
         // Un port libre ou personne n'ecoute : Redis est "en panne"
@@ -43,7 +39,7 @@ class RateLimitingSansRedisTest {
         }
         int port = portSansRedis;
         registry.add("spring.data.redis.port", () -> port);
-        registry.add("jwt.secret", () -> Encoders.BASE64.encode(CLE.getEncoded()));
+        registry.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
     }
 
     @Value("${local.server.port}")

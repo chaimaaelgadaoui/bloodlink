@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").permitAll()
                         // [SCRUM-251] Publique : le centre active son compte avec le lien recu par e-mail (pas encore connecte)
                         .requestMatchers("/api/auth/activer-compte").permitAll()
+                        // [RS256] cle publique des jetons (JWKS, RFC 7517) : publique, aucun secret
+                        .requestMatchers("/api/auth/.well-known/jwks.json").permitAll()
                         // Supervision (healthchecks Docker et Prometheus) : sans token [SCRUM-95]
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/actuator/info", "/actuator/prometheus").permitAll()
