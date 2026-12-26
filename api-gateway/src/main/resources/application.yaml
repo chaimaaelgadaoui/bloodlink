@@ -34,11 +34,10 @@ spring:
                 # [SCRUM-104] Le front peut lire Retry-After pour afficher "reessayez dans X secondes"
                 exposed-headers: Retry-After
                 max-age: 3600
+          # X-Content-Type-Options: nosniff est pose par NoSniffFilter sur toutes les reponses [SCRUM-263]
           # Evite les en-tetes CORS en double si un service ajoute aussi les siens
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
-            # Le navigateur ne devine jamais le type d'une reponse de l'API (alerte du scan DAST OWASP ZAP) [SCRUM-263]
-            - SetResponseHeader=X-Content-Type-Options, nosniff
             # [SCRUM-104] Toutes les routes : limite par utilisateur connecte (par IP sans jeton)
             - name: RequestRateLimiter
               args:

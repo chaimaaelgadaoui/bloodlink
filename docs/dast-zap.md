@@ -54,7 +54,7 @@ Rapports HTML : [premier scan baseline](dast/premier-scan-baseline.html), [premi
 | --- | --- | --- | --- |
 | Buffer Overflow (30001) | MEDIUM | donor-service, `/api/donors/me/documents/{id}` | **Corrigé** : un identifiant non numérique provoquait une erreur 500. `MethodArgumentTypeMismatchException` renvoie maintenant 400 (`ParametreInvalideTest`). |
 | Application Error Disclosure (90022), Debug Error Messages (10023) | LOW | donor-service, `/api/admin/audit/donneurs?depuis=...` | **Corrigé** par le même changement : une date illisible renvoie 400, plus 500. Le message d'erreur restait générique (aucune trace envoyée). |
-| X-Content-Type-Options absent (10021) | LOW | gateway | **Corrigé** : `nosniff` sur toutes les réponses de la gateway (filtre par défaut et refus 401/403 du filtre JWT). |
+| X-Content-Type-Options absent (10021) | LOW | gateway | **Corrigé** : `nosniff` sur toutes les réponses de la gateway (`NoSniffFilter`), y compris les réponses qu'elle produit elle-même : 401/403, 404 et 429 du rate limiting. |
 | X-Content-Type-Options absent (10021) | LOW | ports internes des services | Faux positif, inscrit au registre (non exposés, la gateway ajoute l'en-tête). |
 | SQL Injection (40018) | HIGH | request-service, `POST /requests` | Faux positif vérifié à la main (réponses identiques 400 aux deux charges), inscrit au registre. |
 | CSP `style-src 'unsafe-inline'` (10055) | MEDIUM | frontend | Risque accepté, inscrit au registre. |
