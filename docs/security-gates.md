@@ -15,6 +15,7 @@ Les délais et les exceptions suivent la [politique de gestion des vulnérabilit
 | `Analyse des dépendances` | Trivy, `sca.yml` | Dépendance Maven ou npm avec une faille connue | CRITICAL (variable `SCA_SEUIL_BLOQUANT`) | `.trivyignore` avec justification et date de révision |
 | `Tests de sécurité des API` | Playwright (mode API), `securite-api.yml` [SCRUM-255], voir [tests-securite-api.md](tests-securite-api.md) | IDOR, jetons, rôles, limitation de débit | 1 test en échec | Aucune : on corrige |
 | Relecture | GitHub, `CODEOWNERS` | Fusion sans approbation d'un propriétaire du code | 1 approbation | Aucune |
+| `Sécurité des images` | Trivy, `images.yml` [SCRUM-274], voir [images-docker.md](images-docker.md) | Dockerfile ou infrastructure mal configurés (HIGH/CRITICAL), image en root ou avec JDK/Maven/code source, CVE CRITICAL dans une image | 1 alerte | `.trivyignore` avec justification et date de révision |
 
 Toute exception est aussi inscrite au registre de la politique. Désactiver un check pour faire passer une PR n'est jamais une exception acceptable.
 
@@ -22,7 +23,6 @@ Toute exception est aussi inscrite au registre de la politique. Désactiver un c
 
 | Contrôle | Quand | Pourquoi il n'est pas obligatoire |
 | --- | --- | --- |
-| `Sécurité des images` (Trivy) | `main`, chaque lundi, PR qui modifient un Dockerfile ou des dépendances | Ne tourne pas sur toutes les PR : obligatoire, il bloquerait les autres |
 | OWASP Dependency-Check | Chaque lundi ou à la demande | Second avis |
 | Dependabot | Chaque lundi et dès qu'une faille est publiée | Propose des PR, ne bloque pas |
 
@@ -44,6 +44,7 @@ Dans GitHub : **Settings → Branches** (ou **Rules → Rulesets**).
 - [ ] Ajouter `Tests de sécurité des API` aux checks obligatoires (SCRUM-255 fusionné).
 - [ ] **Aucun contournement**, administratrices comprises (*Do not allow bypassing the above settings*).
 - [ ] Force push et suppression de `main` interdits.
+- [ ] Ajouter `Sécurité des images` aux checks obligatoires (SCRUM-274 fusionné).
 
 Un job ignoré par une condition (par exemple `frontend` quand le frontend n'a pas changé) compte comme réussi.
 
