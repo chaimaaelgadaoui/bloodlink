@@ -40,7 +40,9 @@ $secrets = [ordered]@{
     "redis-gateway-password"   = Aleatoire
 }
 $depuisEnv = [ordered]@{
-    "jwt-secret"                 = "JWT_SECRET"
+    # [RS256] cles generees par GenererClesJwt dans infra/.env
+    "jwt-cle-privee"             = "JWT_CLE_PRIVEE"
+    "jwt-cle-publique"           = "JWT_CLE_PUBLIQUE"
     "totp-cle-chiffrement"       = "TOTP_CLE_CHIFFREMENT"
     "donnees-cle-chiffrement"    = "DONNEES_CLE_CHIFFREMENT"
     "notification-mail-password" = "NOTIFICATION_MAIL_PASSWORD"

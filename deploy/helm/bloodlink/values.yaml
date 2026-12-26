@@ -73,7 +73,8 @@ services:
     env:
       REDIS_HOST: redis
     secretEnv:
-      JWT_SECRET: jwt-secret
+      # [RS256] cle PUBLIQUE seulement : la gateway verifie les jetons, elle ne peut pas en fabriquer
+      JWT_CLE_PUBLIQUE: jwt-cle-publique
       REDIS_GATEWAY_PASSWORD: redis-gateway-password
 
   auth-service:
@@ -97,7 +98,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: db-password-auth
       # Lu par auth-service.yml (config-server) : meme valeur que ci-dessus
       POSTGRES_PASSWORD: db-password-auth
-      JWT_SECRET: jwt-secret
+      # [RS256] cle PRIVEE : uniquement l'auth-service (seul service qui signe les jetons)
+      JWT_CLE_PRIVEE: jwt-cle-privee
       TOTP_CLE_CHIFFREMENT: totp-cle-chiffrement
       ADMIN_EMAIL: admin-email?
       ADMIN_MOT_DE_PASSE: admin-mot-de-passe?
@@ -135,7 +137,8 @@ services:
     secretEnv:
       SPRING_DATASOURCE_PASSWORD: db-password-request
       POSTGRES_PASSWORD: db-password-request
-      JWT_SECRET: jwt-secret
+      # [RS256] cle PUBLIQUE seulement
+      JWT_CLE_PUBLIQUE: jwt-cle-publique
 
   matching-service:
     enabled: true
@@ -251,6 +254,6 @@ redis:
 #   - en local : deploy/helm/values-secrets.local.yaml (cree par creer-secrets-local.ps1, ignore par Git)
 #   - sur Azure : workflow manuel GitHub, a partir des secrets d'environnement
 # Cles attendues : postgres-admin-password, db-password-<user> (une par base), redis-gateway-password,
-#   jwt-secret, totp-cle-chiffrement, donnees-cle-chiffrement, notification-mail-password,
+#   jwt-cle-privee, jwt-cle-publique, totp-cle-chiffrement, donnees-cle-chiffrement, notification-mail-password,
 #   gmail-adresse, gmail-mot-de-passe-app, admin-email, admin-mot-de-passe
 secrets: {}
