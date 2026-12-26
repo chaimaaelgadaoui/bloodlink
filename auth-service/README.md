@@ -32,5 +32,5 @@ Pour recevoir les codes dans la boîte mail, une fois par machine :
 
 ## Tests e2e sur le vrai backend
 
-Le test `frontend/e2e/parcours-reel.spec.ts` a besoin d'un code connu : mettre `OTP_CODE_FIXE=424242` dans
-`infra/.env` (à retirer ensuite), puis lancer `E2E_REEL=1 npx playwright test e2e/parcours-reel.spec.ts`.
+Le test `frontend/e2e/parcours-reel.spec.ts` a besoin d'un code connu : mettre `OTP_CODE_FIXE=424242` et `OTP_CODE_FIXE_AUTORISE=true` dans
+`infra/.env` (à retirer ensuite : sans la seconde variable, l'auth-service refuse de démarrer), puis lancer `E2E_REEL=1 npx playwright test e2e/parcours-reel.spec.ts`.

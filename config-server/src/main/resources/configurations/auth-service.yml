@@ -40,6 +40,8 @@ otp:
   expediteur: ${GMAIL_ADRESSE:${MAIL_USERNAME:}}
   # Tests e2e seulement : code toujours identique. Vide = code aleatoire.
   code-fixe: ${OTP_CODE_FIXE:}
+  # [SCRUM-108] Sans OTP_CODE_FIXE_AUTORISE=true, un code fixe fait refuser le demarrage (garde-fou contre un oubli en production).
+  code-fixe-autorise: ${OTP_CODE_FIXE_AUTORISE:false}
 
 # Double authentification par application (Google / Microsoft Authenticator, TOTP RFC 6238)
 totp:

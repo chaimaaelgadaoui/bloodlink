@@ -10,8 +10,23 @@ import org.springframework.mail.javamail.JavaMailSender;
 
 class OtpServiceTotpTest {
 
+    @Test
+    void unCodeFixeSansAutorisationEmpecheLeDemarrage() {
+        assertThatThrownBy(() -> new OtpService(300, 5, 30, "654321", false, "", emptyProvider()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("OTP_CODE_FIXE_AUTORISE");
+    }
+
+    @Test
+    void sansCodeFixeLAutorisationNeChangeRien() {
+        OtpService aleatoire = new OtpService(300, 5, 30, "  ", true, "", emptyProvider());
+        String defi = aleatoire.creer(7L, "a@b.ma").defiId();
+        assertThatThrownBy(() -> aleatoire.verifier(defi, "654321", (id, code) -> false))
+                .isInstanceOf(OtpInvalideException.class);
+    }
+
     @SuppressWarnings("unchecked")
-    private final OtpService service = new OtpService(300, 5, 30, "", "",
+    private final OtpService service = new OtpService(300, 5, 30, "", false, "",
             org.mockito.Mockito.mock(ObjectProvider.class));
 
     @Test
@@ -42,7 +57,7 @@ class OtpServiceTotpTest {
 
     @Test
     void unDefiEmailNAcceptePasLeVerificateurTotp() {
-        OtpService fixe = new OtpService(300, 5, 30, "654321", "", emptyProvider());
+        OtpService fixe = new OtpService(300, 5, 30, "654321", true, "", emptyProvider());
         String defi = fixe.creer(7L, "a@b.ma").defiId();
         assertThatThrownBy(() -> fixe.verifier(defi, "111111", (id, code) -> true))
                 .isInstanceOf(OtpInvalideException.class);
@@ -61,7 +76,7 @@ class OtpServiceTotpTest {
         // lecture sans consommer le defi
         assertThat(service.utilisateurDuDefiTotp(defi)).isEqualTo(7L);
         assertThatThrownBy(() -> service.utilisateurDuDefiTotp("inconnu")).isInstanceOf(OtpInvalideException.class);
-        OtpService fixe = new OtpService(300, 5, 30, "654321", "", emptyProvider());
+        OtpService fixe = new OtpService(300, 5, 30, "654321", true, "", emptyProvider());
         String defiEmail = fixe.creer(7L, "a@b.ma").defiId();
         assertThatThrownBy(() -> fixe.utilisateurDuDefiTotp(defiEmail)).isInstanceOf(OtpInvalideException.class);
     }
