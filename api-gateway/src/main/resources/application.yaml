@@ -135,4 +135,7 @@ management:
 
 # Cle partagee avec auth-service pour verifier la signature des tokens [SCRUM-61]
 jwt:
-  secret: ${JWT_SECRET}
+  # [RS256] Cle PUBLIQUE qui verifie les jetons : la gateway ne peut pas en fabriquer
+  cle-publique: ${JWT_CLE_PUBLIQUE}
+  # Emetteur attendu (iss), le meme que celui de l'auth-service
+  emetteur: bloodlink-auth

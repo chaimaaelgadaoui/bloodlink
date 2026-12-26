@@ -277,7 +277,7 @@ services:
       SPRING_DATASOURCE_USERNAME: bloodlink
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquante dans infra/.env}
       # [SCRUM-103] Secrets lus dans infra/.env, jamais dans le code
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquante dans infra/.env}
+      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:?JWT_CLE_PRIVEE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
       TOTP_CLE_CHIFFREMENT: ${TOTP_CLE_CHIFFREMENT:?TOTP_CLE_CHIFFREMENT manquante dans infra/.env}
       # Envoi des codes par Gmail : valeurs lues dans infra/.env (jamais commite). Vides = codes affiches dans les logs
       GMAIL_ADRESSE: ${GMAIL_ADRESSE:-}
