@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Étape 1 : build (Maven + JDK 21, aligné sur java.version=21 du pom) ----
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.9.16-eclipse-temurin-21-noble AS build
 WORKDIR /workspace
 
 # Dépendances d'abord : cache Docker conservé tant que le pom ne change pas
@@ -13,7 +13,7 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 # ---- Étape 2 : runtime (JRE 21 seul, utilisateur non-root) ----
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21.0.13_9-jre-noble
 WORKDIR /app
 
 RUN groupadd --system app && useradd --system --gid app app

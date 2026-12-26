@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: postgres:16.16
     container_name: bloodlink-postgres
     environment:
       POSTGRES_USER: bloodlink
@@ -50,7 +50,7 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
 
   kafka-ui:
-    image: provectuslabs/kafka-ui:latest
+    image: provectuslabs/kafka-ui:v0.7.2
     container_name: bloodlink-kafka-ui
     ports:
       - "8090:8080"
@@ -63,7 +63,7 @@ services:
 
   # ---- notification-service (SCRUM-55) : démarré uniquement avec --profile notification ----
   notification-postgres:
-    image: postgres:16
+    image: postgres:16.16
     container_name: notification-postgres
     profiles: ["notification"]
     environment:
@@ -122,7 +122,7 @@ services:
 
   # ---- loyalty-service (SCRUM-56) : démarré uniquement avec --profile loyalty ----
   loyalty-postgres:
-    image: postgres:16
+    image: postgres:16.16
     container_name: loyalty-postgres
     profiles: ["loyalty"]
     environment:
@@ -178,7 +178,7 @@ services:
 
   # ---- center-service (SCRUM-94) : démarré uniquement avec --profile center ----
   center-postgres:
-    image: postgres:16
+    image: postgres:16.16
     container_name: center-postgres
     profiles: ["center"]
     environment:
