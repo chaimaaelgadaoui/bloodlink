@@ -40,7 +40,7 @@ class AuthServiceLoginTest {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(mail);
         // expediteur renseigne : si un e-mail partait, le mock le verrait
-        OtpService otp = new OtpService(300, 5, 30, "", "noreply@bloodlink.ma", provider);
+        OtpService otp = new OtpService(300, 5, 30, "", false, "noreply@bloodlink.ma", provider);
         return new AuthService(utilisateurs, encoder, mock(JwtService.class), otp,
                 mock(VerificationEmailService.class), deuxFacteurs, obligatoire);
     }
