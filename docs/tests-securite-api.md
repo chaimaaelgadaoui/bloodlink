@@ -4,7 +4,7 @@ Tests automatiques de la faille n°1 du Top 10 OWASP API (BOLA / IDOR) et des co
 
 - Fichier : `frontend/e2e/securite-api.spec.ts` (Playwright en mode API, sans navigateur)
 - Configuration : `frontend/playwright.api.config.ts` (le test est exclu de `npm run e2e`, qui tourne en mode mock)
-- Pile de test : `infra/ci/pile-test.sh start|stop` (clés générées à chaque lancement, rien de versionné)
+- Pile de test : `infra/ci/pile-test.sh start|stop` (clés générées à chaque lancement, dont la paire RSA des jetons RS256 ; rien de versionné)
 - CI : `.github/workflows/securite-api.yml`, à chaque pull request vers `main` (check **Tests de sécurité des API**)
 
 ## Lancer en local
@@ -12,12 +12,12 @@ Tests automatiques de la faille n°1 du Top 10 OWASP API (BOLA / IDOR) et des co
 ```bash
 for s in config-server eureka-server auth-service api-gateway donor-service center-service request-service loyalty-service; do (cd $s && ./mvnw -q -DskipTests package); done
 infra/ci/pile-test.sh start                 # Docker + JDK 21 ; ~1 minute
-source /tmp/bloodlink-pile/env              # JWT_SECRET, ADMIN_*, STACK_LOGS
+source /tmp/bloodlink-pile/env              # JWT_CLE_PRIVEE, JWT_CLE_PUBLIQUE, ADMIN_*, STACK_LOGS
 cd frontend && RATE_LIMIT_ACTIF=1 npx playwright test -c playwright.api.config.ts
 infra/ci/pile-test.sh stop
 ```
 
-Avec la pile Docker Compose complète (`docker compose up`), définir `API_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `OTP_CODE` (pile avec `TOTP_OBLIGATOIRE=false`, `OTP_CODE_FIXE` et `OTP_CODE_FIXE_AUTORISE=true`) ; sans `STACK_LOGS`, le test lit `docker logs auth-service`.
+Avec la pile Docker Compose complète (`docker compose up`), définir `API_URL`, `JWT_CLE_PRIVEE` et `JWT_CLE_PUBLIQUE` (celles de `infra/.env`), `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `OTP_CODE` (pile avec `TOTP_OBLIGATOIRE=false`, `OTP_CODE_FIXE` et `OTP_CODE_FIXE_AUTORISE=true`) ; sans `STACK_LOGS`, le test lit `docker logs auth-service`.
 
 ## Comptes de test
 
@@ -25,7 +25,7 @@ Créés par l'API réelle au début de chaque exécution, avec un identifiant d'
 
 ## Routes testées (critères 1, 3, 4, 5)
 
-Pour chaque ligne : sans jeton, jeton illisible, jeton signé avec une autre clé, `alg: none`, rôle modifié avec la signature conservée, jeton expiré signé avec la vraie clé → **401** ; chaque rôle non listé → **403** ; le rôle légitime n'est refusé ni en 401 ni en 403.
+Pour chaque ligne : sans jeton, jeton illisible, jeton RS256 signé avec une autre clé privée, `alg: none`, confusion d'algorithme (HS256 signé avec la clé publique), rôle modifié avec la signature conservée, jeton expiré signé avec la vraie clé privée → **401** ; chaque rôle non listé → **403** ; le rôle légitime n'est refusé ni en 401 ni en 403.
 
 | Route (via la passerelle) | Rôle autorisé | Autres rôles |
 | --- | --- | --- |

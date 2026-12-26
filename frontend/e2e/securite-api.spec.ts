@@ -1,4 +1,10 @@
-import { createHmac, randomBytes } from "node:crypto";
+import {
+  createHmac,
+  createPrivateKey,
+  createSign,
+  generateKeyPairSync,
+  type KeyObject,
+} from "node:crypto";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type APIRequestContext } from "@playwright/test";
@@ -10,7 +16,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
  *
  * Comptes de test (deux donneurs, deux centres, un administrateur) créés par l'API réelle au démarrage
  * du test : inscription + code lu dans le journal de l'auth-service, administrateur = ADMIN_EMAIL de la pile.
- * Variables : API_URL, JWT_SECRET (jeton expiré signé), OTP_CODE (défaut 123456), STACK_LOGS ou conteneur auth-service,
+ * Variables : API_URL, JWT_CLE_PRIVEE et JWT_CLE_PUBLIQUE de la pile de test (jetons RS256 forgés), OTP_CODE (défaut 123456), STACK_LOGS ou conteneur auth-service,
  * ADMIN_EMAIL / ADMIN_MOT_DE_PASSE, RATE_LIMIT_ACTIF=1 (une fois SCRUM-104 fusionné).
  */
 
@@ -19,7 +25,9 @@ const ADMIN = {
   email: process.env["ADMIN_EMAIL"] ?? "admin@bloodlink.test",
   password: process.env["ADMIN_MOT_DE_PASSE"] ?? "Admin#Secure2026!",
 };
-const JWT_SECRET = process.env["JWT_SECRET"] ?? "";
+// [RS256] Paire de clés de la pile de TEST (générée par infra/ci/pile-test.sh, jamais celle d'un vrai déploiement)
+const JWT_CLE_PRIVEE = process.env["JWT_CLE_PRIVEE"] ?? "";
+const JWT_CLE_PUBLIQUE = process.env["JWT_CLE_PUBLIQUE"] ?? "";
 const run = process.env["RUN_ID"] ?? Date.now().toString(36);
 const MDP = "Securite#Test2026";
 const PNG = Buffer.from(
@@ -56,13 +64,27 @@ async function dernierDansJournal(re: RegExp): Promise<string> {
 const b64 = (o: object | Buffer) =>
   Buffer.from(o instanceof Buffer ? o : JSON.stringify(o)).toString("base64url");
 
-function signer(claims: object, cle: Buffer, alg = "HS256"): string {
-  const corps = `${b64({ alg, typ: "JWT" })}.${b64(claims)}`;
+function signerHs256(claims: object, cle: Buffer): string {
+  const corps = `${b64({ alg: "HS256", typ: "JWT" })}.${b64(claims)}`;
   return `${corps}.${createHmac("sha256", cle).update(corps).digest("base64url")}`;
 }
 
+/** Signature RS256 avec l'en-tête d'un vrai jeton (alg RS256 + kid). */
+function signerRs256(entete: string, claims: object, cle: KeyObject): string {
+  const corps = `${entete}.${b64(claims)}`;
+  return `${corps}.${createSign("RSA-SHA256").update(corps).sign(cle).toString("base64url")}`;
+}
+
+const lireClaims = (jeton: string) =>
+  JSON.parse(Buffer.from(jeton.split(".")[1] ?? "", "base64url").toString()) as Record<
+    string,
+    unknown
+  >;
+const autreClePrivee = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+
 const maintenant = () => Math.floor(Date.now() / 1000);
 const claims = (c: Compte, exp = maintenant() + 3600) => ({
+  ...lireClaims(c.jeton), // garde l'émetteur (iss) du vrai jeton
   sub: String(c.id),
   role: c.role,
   email: c.email,
@@ -70,8 +92,12 @@ const claims = (c: Compte, exp = maintenant() + 3600) => ({
   exp,
 });
 
-/** Jeton signé avec une AUTRE clé que celle de la pile. */
-const jetonFalsifie = (c: Compte) => signer(claims(c), randomBytes(48));
+/** Jeton RS256 au bon kid, mais signé avec une AUTRE clé privée que celle de la pile. */
+const jetonFalsifie = (c: Compte) =>
+  signerRs256(c.jeton.split(".")[0] ?? "", claims(c), autreClePrivee);
+/** Confusion d'algorithme : HS256 signé avec la clé PUBLIQUE (connue de tous) comme secret HMAC. */
+const jetonConfusionAlg = (c: Compte) =>
+  signerHs256({ ...claims(c), role: "ADMIN" }, Buffer.from(JWT_CLE_PUBLIQUE, "base64"));
 /** Jeton sans signature (attaque « alg: none »). */
 const jetonAlgNone = (c: Compte) =>
   `${b64({ alg: "none", typ: "JWT" })}.${b64({ ...claims(c), role: "ADMIN" })}.`;
@@ -80,9 +106,13 @@ function jetonModifie(c: Compte): string {
   const [h, , s] = c.jeton.split(".");
   return `${h}.${b64({ ...claims(c), role: "ADMIN" })}.${s}`;
 }
-/** Jeton signé avec la vraie clé, mais expiré depuis une heure. */
+/** Jeton signé avec la vraie clé privée de la pile, mais expiré depuis une heure. */
 const jetonExpire = (c: Compte) =>
-  signer(claims(c, maintenant() - 3600), Buffer.from(JWT_SECRET, "base64"));
+  signerRs256(
+    c.jeton.split(".")[0] ?? "",
+    claims(c, maintenant() - 3600),
+    createPrivateKey({ key: Buffer.from(JWT_CLE_PRIVEE, "base64"), format: "der", type: "pkcs8" }),
+  );
 
 // ---------- Comptes réels ----------
 
@@ -430,17 +460,21 @@ test.describe("Jetons : absent, falsifié, modifié, expiré → 401", () => {
       expect((await appel(jetonModifie(c))).status(), "rôle modifié, signature conservée").toBe(
         401,
       );
-      if (JWT_SECRET) {
+      if (JWT_CLE_PUBLIQUE) {
+        expect(
+          (await appel(jetonConfusionAlg(c))).status(),
+          "HS256 signé avec la clé publique",
+        ).toBe(401);
+      }
+      if (JWT_CLE_PRIVEE) {
         expect((await appel(jetonExpire(c))).status(), "expiré (bonne signature)").toBe(401);
       }
     });
   }
 
-  test("jeton expiré (signé avec la clé réelle) : JWT_SECRET fourni", () => {
-    expect(
-      JWT_SECRET,
-      "définir JWT_SECRET (clé de la pile de test) pour tester l'expiration",
-    ).not.toBe("");
+  test("jeton expiré et confusion d'algorithme : clés RS256 de la pile fournies", () => {
+    expect(JWT_CLE_PRIVEE, "définir JWT_CLE_PRIVEE (clé de la pile de test)").not.toBe("");
+    expect(JWT_CLE_PUBLIQUE, "définir JWT_CLE_PUBLIQUE (clé de la pile de test)").not.toBe("");
   });
 });
 

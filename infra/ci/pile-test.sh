@@ -23,14 +23,18 @@ attendre() { # $1 = nom, $2 = commande de test
 case "${1:-}" in
 start)
   mkdir -p "$LOGS"
-  JWT_SECRET="$(head -c48 /dev/urandom | base64 -w0)"
+  # [RS256] Paire de clés de la pile de test : privée PKCS#8 et publique X.509, en Base64 (format de GenererClesJwt)
+  (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$STACK_DIR/jwt.pem" 2>/dev/null)
+  JWT_CLE_PRIVEE="$(openssl pkcs8 -topk8 -nocrypt -in "$STACK_DIR/jwt.pem" -outform DER | base64 -w0)"
+  JWT_CLE_PUBLIQUE="$(openssl pkey -in "$STACK_DIR/jwt.pem" -pubout -outform DER | base64 -w0)"
+  rm -f "$STACK_DIR/jwt.pem"
   TOTP="$(head -c32 /dev/urandom | base64 -w0)"
   DONNEES="$(head -c32 /dev/urandom | base64 -w0)"
   PGPASS="$(head -c18 /dev/urandom | base64 | tr -d '+/=')"
   ADMIN_PASS="Adm1n#$(head -c9 /dev/urandom | base64 | tr -d '+/=')"
   REDIS_PASS="$(head -c18 /dev/urandom | base64 | tr -d '+/=')"
-  printf 'export JWT_SECRET=%q\nexport ADMIN_EMAIL=admin@bloodlink.test\nexport ADMIN_MOT_DE_PASSE=%q\nexport STACK_LOGS=%q\nexport OTP_CODE=123456\n' \
-    "$JWT_SECRET" "$ADMIN_PASS" "$LOGS" >"$STACK_DIR/env"
+  printf 'export JWT_CLE_PRIVEE=%q\nexport JWT_CLE_PUBLIQUE=%q\nexport ADMIN_EMAIL=admin@bloodlink.test\nexport ADMIN_MOT_DE_PASSE=%q\nexport STACK_LOGS=%q\nexport OTP_CODE=123456\n' \
+    "$JWT_CLE_PRIVEE" "$JWT_CLE_PUBLIQUE" "$ADMIN_PASS" "$LOGS" >"$STACK_DIR/env"
   chmod 600 "$STACK_DIR/env"
 
   docker rm -f bl-postgres bl-kafka bl-redis >/dev/null 2>&1 || true
@@ -56,12 +60,12 @@ start)
   done
 
   COMMUN=(TZ=Africa/Casablanca POSTGRES_PASSWORD="$PGPASS" DB_USERNAME=bloodlink DB_PASSWORD="$PGPASS"
-          SPRING_DATASOURCE_USERNAME=bloodlink SPRING_DATASOURCE_PASSWORD="$PGPASS" JWT_SECRET="$JWT_SECRET")
+          SPRING_DATASOURCE_USERNAME=bloodlink SPRING_DATASOURCE_PASSWORD="$PGPASS" JWT_CLE_PUBLIQUE="$JWT_CLE_PUBLIQUE")
   demarrer_java config-server "${COMMUN[@]}"
   demarrer_java eureka-server "${COMMUN[@]}"
   attendre config-server "curl -fs localhost:8888/actuator/health"
   attendre eureka-server "curl -fs localhost:8761/actuator/health"
-  demarrer_java auth-service "${COMMUN[@]}" SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/auth_db \
+  demarrer_java auth-service "${COMMUN[@]}" JWT_CLE_PRIVEE="$JWT_CLE_PRIVEE" SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/auth_db \
     TOTP_CLE_CHIFFREMENT="$TOTP" TOTP_OBLIGATOIRE=false OTP_CODE_FIXE=123456 OTP_CODE_FIXE_AUTORISE=true \
     ADMIN_EMAIL=admin@bloodlink.test ADMIN_MOT_DE_PASSE="$ADMIN_PASS"
   demarrer_java donor-service "${COMMUN[@]}" SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/donor_db DONNEES_CLE_CHIFFREMENT="$DONNEES"
