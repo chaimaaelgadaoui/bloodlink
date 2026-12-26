@@ -13,7 +13,7 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 # ---- Étape 2 : runtime (JRE 21 seul, utilisateur non-root) ----
-FROM eclipse-temurin:21.0.13_9-jre-noble
+FROM eclipse-temurin:24.0.2_12-jre-noble
 WORKDIR /app
 
 RUN groupadd --system app && useradd --system --gid app app
