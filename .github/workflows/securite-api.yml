@@ -36,7 +36,7 @@ jobs:
       - name: Compiler les services
         run: |
           for s in config-server eureka-server auth-service api-gateway donor-service center-service request-service loyalty-service; do
-            (cd "$s" && ./mvnw -q -B -DskipTests package) || exit 1
+            (cd "$s" && sh ./mvnw -q -B -DskipTests package) || exit 1
           done
 
       - name: Démarrer la pile de test
@@ -62,7 +62,7 @@ jobs:
 
       - name: Journaux de la pile (en cas d'échec)
         if: failure()
-        run: tail -n 80 /tmp/bloodlink-pile/logs/*.log
+        run: tail -n 80 /tmp/bloodlink-pile/logs/*.log || echo "Aucun journal, la pile n'a pas démarré (voir l'étape de construction)"
 
       - name: Conserver le rapport
         if: always()
