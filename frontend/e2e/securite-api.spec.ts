@@ -17,13 +17,13 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
  * Comptes de test (deux donneurs, deux centres, un administrateur) créés par l'API réelle au démarrage
  * du test : inscription + code lu dans le journal de l'auth-service, administrateur = ADMIN_EMAIL de la pile.
  * Variables : API_URL, JWT_CLE_PRIVEE et JWT_CLE_PUBLIQUE de la pile de test (jetons RS256 forgés), OTP_CODE (défaut 123456), STACK_LOGS ou conteneur auth-service,
- * ADMIN_EMAIL / ADMIN_MOT_DE_PASSE, RATE_LIMIT_ACTIF=1 (une fois SCRUM-104 fusionné).
+ * ADMIN_EMAIL / ADMIN_MOT_DE_PASSE (obligatoire, aucune valeur par défaut).
  */
 
 const OTP = process.env["OTP_CODE"] ?? "123456";
 const ADMIN = {
   email: process.env["ADMIN_EMAIL"] ?? "admin@bloodlink.test",
-  password: process.env["ADMIN_MOT_DE_PASSE"] ?? "Admin#Secure2026!",
+  password: process.env["ADMIN_MOT_DE_PASSE"] ?? "",
 };
 // [RS256] Paire de clés de la pile de TEST (générée par infra/ci/pile-test.sh, jamais celle d'un vrai déploiement)
 const JWT_CLE_PRIVEE = process.env["JWT_CLE_PRIVEE"] ?? "";
@@ -83,14 +83,8 @@ const lireClaims = (jeton: string) =>
 const autreClePrivee = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
 
 const maintenant = () => Math.floor(Date.now() / 1000);
-const claims = (c: Compte, exp = maintenant() + 3600) => ({
-  ...lireClaims(c.jeton), // garde l'émetteur (iss) du vrai jeton
-  sub: String(c.id),
-  role: c.role,
-  email: c.email,
-  iat: maintenant() - 10,
-  exp,
-});
+/** Contenu du VRAI jeton (sub, rôle, émetteur iss...), seule l'expiration change. */
+const claims = (c: Compte, exp = maintenant() + 3600) => ({ ...lireClaims(c.jeton), exp });
 
 /** Jeton RS256 au bon kid, mais signé avec une AUTRE clé privée que celle de la pile. */
 const jetonFalsifie = (c: Compte) =>
@@ -106,11 +100,11 @@ function jetonModifie(c: Compte): string {
   const [h, , s] = c.jeton.split(".");
   return `${h}.${b64({ ...claims(c), role: "ADMIN" })}.${s}`;
 }
-/** Jeton signé avec la vraie clé privée de la pile, mais expiré depuis une heure. */
-const jetonExpire = (c: Compte) =>
+/** Vrai jeton re-signé avec la clé privée de la pile, avec une autre expiration. */
+const jetonResigne = (c: Compte, exp: number) =>
   signerRs256(
     c.jeton.split(".")[0] ?? "",
-    claims(c, maintenant() - 3600),
+    claims(c, exp),
     createPrivateKey({ key: Buffer.from(JWT_CLE_PRIVEE, "base64"), format: "der", type: "pkcs8" }),
   );
 
@@ -214,6 +208,9 @@ let donD1: number; // don planifié (donneur 1 -> demande du centre 1)
 
 test.beforeAll(async ({ playwright }) => {
   test.setTimeout(180_000);
+  expect(ADMIN.password, "définir ADMIN_MOT_DE_PASSE (administrateur de la pile de test)").not.toBe(
+    "",
+  );
   const request = await playwright.request.newContext({
     baseURL: process.env["API_URL"] ?? "http://localhost:8080",
   });
@@ -467,7 +464,14 @@ test.describe("Jetons : absent, falsifié, modifié, expiré → 401", () => {
         ).toBe(401);
       }
       if (JWT_CLE_PRIVEE) {
-        expect((await appel(jetonExpire(c))).status(), "expiré (bonne signature)").toBe(401);
+        // Témoin : le même jeton re-signé mais encore valide passe, donc le 401 suivant vient bien de l'expiration
+        expect([401, 403], "témoin re-signé valide").not.toContain(
+          (await appel(jetonResigne(c, maintenant() + 3600))).status(),
+        );
+        expect(
+          (await appel(jetonResigne(c, maintenant() - 3600))).status(),
+          "expiré (bonne signature)",
+        ).toBe(401);
       }
     });
   }
@@ -475,6 +479,8 @@ test.describe("Jetons : absent, falsifié, modifié, expiré → 401", () => {
   test("jeton expiré et confusion d'algorithme : clés RS256 de la pile fournies", () => {
     expect(JWT_CLE_PRIVEE, "définir JWT_CLE_PRIVEE (clé de la pile de test)").not.toBe("");
     expect(JWT_CLE_PUBLIQUE, "définir JWT_CLE_PUBLIQUE (clé de la pile de test)").not.toBe("");
+    // Les faux jetons reprennent le contenu du vrai : il porte bien l'émetteur vérifié par la passerelle
+    expect(lireClaims(d1.jeton)["iss"], "émetteur du vrai jeton").toBe("bloodlink-auth");
   });
 });
 
@@ -618,10 +624,6 @@ test.describe("Routes internes des microservices : injoignables par la passerell
 test("6e tentative de connexion rapide depuis la même IP → 429 [SCRUM-104]", async ({
   request,
 }) => {
-  test.skip(
-    !process.env["RATE_LIMIT_ACTIF"],
-    "Limitation de débit désactivée : définir RATE_LIMIT_ACTIF=1 (pile avec Redis)",
-  );
   // Les connexions des tests précédents viennent de la même IP et ont utilisé le compteur de /api/auth/login
   // (5 par minute) : on attend qu'il soit de nouveau plein (60 s au plus) pour compter exactement 5 essais.
   test.setTimeout(150_000);

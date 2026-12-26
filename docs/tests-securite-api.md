@@ -13,7 +13,7 @@ Tests automatiques de la faille n°1 du Top 10 OWASP API (BOLA / IDOR) et des co
 for s in config-server eureka-server auth-service api-gateway donor-service center-service request-service loyalty-service; do (cd $s && ./mvnw -q -DskipTests package); done
 infra/ci/pile-test.sh start                 # Docker + JDK 21 ; ~1 minute
 source /tmp/bloodlink-pile/env              # JWT_CLE_PRIVEE, JWT_CLE_PUBLIQUE, ADMIN_*, STACK_LOGS
-cd frontend && RATE_LIMIT_ACTIF=1 npx playwright test -c playwright.api.config.ts
+cd frontend && npx --no-install playwright test -c playwright.api.config.ts
 infra/ci/pile-test.sh stop
 ```
 
@@ -58,7 +58,7 @@ Pour chaque ligne : sans jeton, jeton illisible, jeton RS256 signé avec une aut
 
 ## Limitation de débit (critère 6)
 
-La pile de test démarre Redis avec la même ACL que `infra/docker-compose.full.yml` (seul l'utilisateur `gateway` existe, mot de passe généré à chaque lancement). Le workflow définit `RATE_LIMIT_ACTIF: "1"`.
+La pile de test démarre Redis avec la même ACL que `infra/docker-compose.full.yml` (seul l'utilisateur `gateway` existe, mot de passe généré à chaque lancement). Le test 429 tourne toujours : la limitation de débit fait partie de la pile (SCRUM-104 fusionné).
 
 Test : 6 connexions rapides avec le même e-mail inconnu depuis la même IP. Les 5 premières passent, la 6e renvoie **429**. Les connexions des tests précédents partent de la même IP et vident le compteur de `/api/auth/login` (5 par minute) : le test attend d'abord 61 secondes que ce compteur soit plein. Pour la même raison, deux lancements à moins d'une minute d'intervalle sur la même pile peuvent recevoir un 429 dès la préparation ; en CI, la pile est neuve à chaque job.
 
