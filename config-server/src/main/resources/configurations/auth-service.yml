@@ -28,8 +28,12 @@ spring:
           writetimeout: 5000
 
 jwt:
-  # Cle de signature des tokens : uniquement la variable JWT_SECRET (infra/.env), sans valeur par defaut [SCRUM-103]
-  secret: ${JWT_SECRET}
+  # [RS256] Cle PRIVEE RSA qui signe les jetons : uniquement la variable JWT_CLE_PRIVEE (infra/.env),
+  # sans valeur par defaut [SCRUM-103]. Seul l'auth-service la possede ; la gateway et le request-service
+  # ont la cle PUBLIQUE (JWT_CLE_PUBLIQUE). Generation : java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env
+  cle-privee: ${JWT_CLE_PRIVEE}
+  # Emetteur (iss) ecrit dans chaque jeton et verifie par la gateway et le request-service
+  emetteur: bloodlink-auth
   expiration-ms: 3600000
 
 # Double authentification par code OTP (connexion)
@@ -47,8 +51,8 @@ otp:
 totp:
   emetteur: BloodLink          # nom affiche dans l'appli
   # Cle AES-256 (32 octets en Base64) qui chiffre les secrets en base. A mettre dans infra/.env.
-  # Vide = cle derivee de jwt.secret (developpement uniquement).
-  cle-chiffrement: ${TOTP_CLE_CHIFFREMENT:}
+  # [RS256] OBLIGATOIRE : elle n'est plus derivee de la cle des jetons (une cle = un seul usage).
+  cle-chiffrement: ${TOTP_CLE_CHIFFREMENT}
   # true : a chaque connexion, code de l'appli (jamais d'e-mail). Le QR code s'affiche a la 1re connexion.
   # false : l'appli reste facultative (e-mail pour ceux qui ne l'ont pas activee).
   obligatoire: ${TOTP_OBLIGATOIRE:true}
