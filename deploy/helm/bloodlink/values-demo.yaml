@@ -4,7 +4,7 @@
 # Usage :
 #   helm upgrade --install bloodlink deploy/helm/bloodlink -n demo \
 #     -f deploy/helm/bloodlink/values-demo.yaml -f <secrets> --set ingress.host=<nom-d-hote>
-# Arret sans rien effacer : kubectl scale deployment,statefulset --all --replicas=0 -n demo
+# Arret sans rien effacer : kubectl scale deployment,statefulset --all --replicas=0 -n demo (redemarrage : --replicas=1)
 # =====================================================================
 
 image:
