@@ -34,9 +34,11 @@ java:
   # Plafond du tas Java : 60 % de la limite memoire (le reste : metaspace, threads, tampons)
   javaToolOptions: "-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError"
   # Mesures N-21 (docker stats, au repos) : 245 a 470 Mo par service Java
+  # ephemeral-storage : espace disque temporaire du conteneur (/tmp, journaux), borne pour qu'un
+  # conteneur ne puisse pas remplir le disque du noeud
   resources:
-    requests: { cpu: 50m, memory: 384Mi }
-    limits: { cpu: "1", memory: 640Mi }
+    requests: { cpu: 50m, memory: 384Mi, ephemeral-storage: 64Mi }
+    limits: { cpu: "1", memory: 640Mi, ephemeral-storage: 256Mi }
   # Demarrage lent sur 2 vCPU : jusqu'a 5 minutes avant la premiere reponse
   startupProbe: { periodSeconds: 10, failureThreshold: 30, timeoutSeconds: 3 }
   livenessProbe: { periodSeconds: 20, failureThreshold: 3, timeoutSeconds: 3 }
@@ -53,15 +55,15 @@ services:
     enabled: true
     port: 8888
     resources:
-      requests: { cpu: 50m, memory: 256Mi }
-      limits: { cpu: "1", memory: 448Mi }
+      requests: { cpu: 50m, memory: 256Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: "1", memory: 448Mi, ephemeral-storage: 256Mi }
 
   eureka-server:
     enabled: true
     port: 8761
     resources:
-      requests: { cpu: 50m, memory: 320Mi }
-      limits: { cpu: "1", memory: 512Mi }
+      requests: { cpu: 50m, memory: 320Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi }
 
   api-gateway:
     enabled: true
@@ -193,8 +195,8 @@ frontend:
   # Le frontend est construit avec VITE_API_URL=http://localhost:8080 (redirection de port en local)
   apiOrigin: http://localhost:8080
   resources:
-    requests: { cpu: 10m, memory: 16Mi }
-    limits: { cpu: 200m, memory: 64Mi }
+    requests: { cpu: 10m, memory: 16Mi, ephemeral-storage: 16Mi }
+    limits: { cpu: 200m, memory: 64Mi, ephemeral-storage: 128Mi }
 
 # Acces depuis Internet (Traefik, integre a K3s) : un seul nom d'hote pour le frontend et l'API.
 # HTTP seulement : HTTPS et NetworkPolicy relevent de N-9.
@@ -207,8 +209,8 @@ mailpit:
   enabled: true
   image: axllent/mailpit:v1.21
   resources:
-    requests: { cpu: 10m, memory: 32Mi }
-    limits: { cpu: 200m, memory: 128Mi }
+    requests: { cpu: 10m, memory: 32Mi, ephemeral-storage: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi, ephemeral-storage: 128Mi }
 
 # ---------- Infrastructure ----------
 postgres:
@@ -216,8 +218,8 @@ postgres:
   image: postgres:16
   storage: 2Gi
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
-    limits: { cpu: 500m, memory: 384Mi }
+    requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 64Mi }
+    limits: { cpu: 500m, memory: 384Mi, ephemeral-storage: 256Mi }
   # Une base et un utilisateur par service (le mot de passe vient du Secret : db-password-<user>)
   databases:
     - { name: auth_db, user: auth }
@@ -233,16 +235,16 @@ kafka:
   storage: 2Gi
   heapOpts: "-Xmx384m -Xms384m"
   resources:
-    requests: { cpu: 100m, memory: 512Mi }
-    limits: { cpu: "1", memory: 768Mi }
+    requests: { cpu: 100m, memory: 512Mi, ephemeral-storage: 128Mi }
+    limits: { cpu: "1", memory: 768Mi, ephemeral-storage: 512Mi }
   topics: [demande-creee, donneurs-trouves, don-valide, points-credites, centre-statut]
 
 redis:
   enabled: true
   image: redis:7.4-alpine
   resources:
-    requests: { cpu: 20m, memory: 32Mi }
-    limits: { cpu: 200m, memory: 64Mi }
+    requests: { cpu: 20m, memory: 32Mi, ephemeral-storage: 8Mi }
+    limits: { cpu: 200m, memory: 64Mi, ephemeral-storage: 32Mi }
 
 # ---------- Secrets ----------
 # Fournis AU DEPLOIEMENT uniquement : jamais dans un fichier commite.

@@ -143,8 +143,8 @@ spec:
               done
               /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
           resources:
-            requests: { cpu: 50m, memory: 192Mi }
-            limits: { cpu: 500m, memory: 384Mi }
+            requests: { cpu: 50m, memory: 192Mi, ephemeral-storage: 16Mi }
+            limits: { cpu: 500m, memory: 384Mi, ephemeral-storage: 64Mi }
           volumeMounts:
             - { name: logs, mountPath: /opt/kafka/logs }
             - { name: tmp, mountPath: /tmp }

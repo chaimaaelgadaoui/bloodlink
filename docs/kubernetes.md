@@ -68,6 +68,8 @@ Mesures de départ : N-21 (`docker stats`, Docker Compose, au repos) : 245 à 47
 | PostgreSQL | 50m, 128 Mi | 500m, 384 Mi |
 | Redis, frontend, Mailpit | 10 à 20m, 16 à 32 Mi | 200m, 64 à 128 Mi |
 
+Chaque conteneur borne aussi son **espace disque temporaire** (`ephemeral-storage` : 64 Mi demandés, 256 Mi au plus pour un service Java ; 512 Mi pour Kafka, à cause de ses journaux). Sans cette limite, un conteneur qui écrit sans fin dans `/tmp` pourrait remplir le disque du nœud et arrêter toute l'application (règle SonarCloud « Specify a storage limit for this container »).
+
 Mesure sur kind (26/12, juste après le démarrage) : **4,56 Go** pour tout le cluster, Kubernetes compris. Estimation sur la VM de 16 Go : staging seul ≈ 4,6 Go ; staging + demo ≈ 8,4 Go.
 
 ## 5. Tester en local (kind)
