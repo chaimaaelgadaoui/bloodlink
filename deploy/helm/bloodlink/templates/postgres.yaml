@@ -1,0 +1,132 @@
+{{- /*
+PostgreSQL 16 : une instance, une base et un utilisateur PAR service [SCRUM-107, constat C-10].
+Chaque service ne peut ouvrir que sa propre base (moindre privilege).
+*/ -}}
+{{- with .Values.postgres }}{{- if .enabled }}
+{{ include "bloodlink.serviceAccount" (list $ "postgres") }}
+---
+# Script d'initialisation range dans un Secret, pas dans un ConfigMap : il cree les comptes de
+# connexion des services (les mots de passe eux-memes arrivent par des variables du Secret
+# bloodlink-secrets). Un Secret est chiffre au repos dans K3s et lisible par moins de monde.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-init
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: postgres
+type: Opaque
+stringData:
+  # Execute UNE seule fois, a la creation du volume de donnees (script lu par l'entrypoint de l'image)
+  01-bases-par-service.sh: |
+    creer() {
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+        -v base="$1" -v utilisateur="$2" -v motdepasse="$3" <<'SQL'
+    CREATE ROLE :"utilisateur" LOGIN PASSWORD :'motdepasse';
+    CREATE DATABASE :"base" OWNER :"utilisateur";
+    REVOKE ALL ON DATABASE :"base" FROM PUBLIC;
+    SQL
+    }
+    {{- range $base := .databases }}
+    creer {{ $base.name }} {{ $base.user }} "${{ printf "DB_PASSWORD_%s" ($base.user | upper) }}"
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "bloodlink.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/component: database
+    spec:
+      serviceAccountName: postgres
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "bloodlink.podSecurityInfra" (dict "uid" 999 "gid" 999) | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ .image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: TZ
+              value: {{ $.Values.java.timezone | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: bloodlink-secrets, key: postgres-admin-password }
+            {{- range $base := .databases }}
+            - name: {{ printf "DB_PASSWORD_%s" ($base.user | upper) }}
+              valueFrom:
+                secretKeyRef: { name: bloodlink-secrets, key: {{ printf "db-password-%s" $base.user }} }
+            {{- end }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"] }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          volumeMounts:
+            - { name: donnees, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            # Lecture seule : seuls le socket et /tmp sont inscriptibles
+            - { name: socket, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: init
+          secret: { secretName: postgres-init }
+        - name: socket
+          emptyDir: {}
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+{{- end }}{{- end }}

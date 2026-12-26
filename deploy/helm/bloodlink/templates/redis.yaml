@@ -1,0 +1,89 @@
+{{- /*
+Redis 7.4 : compteurs du rate limiting de la gateway [SCRUM-104, SCRUM-107].
+Meme durcissement que dans Compose : utilisateur "default" desactive, utilisateur ACL "gateway"
+limite aux commandes du rate limiting, aucune persistance.
+*/ -}}
+{{- with .Values.redis }}{{- if .enabled }}
+{{ include "bloodlink.serviceAccount" (list $ "redis") }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "bloodlink.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: redis
+        app.kubernetes.io/component: cache
+    spec:
+      serviceAccountName: redis
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "bloodlink.podSecurityInfra" (dict "uid" 999 "gid" 1000) | nindent 8 }}
+      containers:
+        - name: redis
+          image: {{ .image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: REDIS_GATEWAY_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: bloodlink-secrets, key: redis-gateway-password }
+          # Le fichier ACL est cree au demarrage : le mot de passe n'apparait jamais dans la ligne de commande
+          command: ["sh", "-c"]
+          args:
+            - |
+              umask 077
+              printf 'user default off\nuser gateway on >%s ~request_rate_limiter.* resetchannels -@all +@connection +eval +evalsha +get +setex +time\n' "$REDIS_GATEWAY_PASSWORD" > /tmp/users.acl
+              exec redis-server --aclfile /tmp/users.acl --save "" --appendonly no
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "REDISCLI_AUTH=\"$REDIS_GATEWAY_PASSWORD\" redis-cli --no-auth-warning --user gateway ping | grep -q PONG"]
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 20
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: redis
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+{{- end }}{{- end }}
