@@ -97,6 +97,7 @@ services:
       GMAIL_ADRESSE: ${GMAIL_ADRESSE:-no-reply@bloodlink.local}
       GMAIL_MOT_DE_PASSE_APP: ${GMAIL_MOT_DE_PASSE_APP:-mailpit}
       OTP_CODE_FIXE: ${OTP_CODE_FIXE:-}
+      OTP_CODE_FIXE_AUTORISE: ${OTP_CODE_FIXE_AUTORISE:-false}
       TOTP_CLE_CHIFFREMENT: ${TOTP_CLE_CHIFFREMENT:?TOTP_CLE_CHIFFREMENT manquante dans infra/.env}
       TOTP_OBLIGATOIRE: ${TOTP_OBLIGATOIRE:-true}
     ports: !reset []

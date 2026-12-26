@@ -109,3 +109,4 @@
 | --- | --- | --- |
 | Le journal d'audit (#145) enregistre l'adresse IP, qui est une donnée personnelle (loi 09-08) | Relecture de Kaoutar, 16/12 | **Fait** : adresse IP effacée après 365 jours (configurable), ligne d'audit conservée (README, section audit) |
 | Le renommage de la table d'audit (`audit_acces_donneur` → `journal_audit_donneur`) laisse les anciennes lignes dans l'ancienne table | Relectures de Chaimaa et de Kaoutar, 16/12 | **Fait** : l'ancienne table ne contient que des données fictives de développement, non reprises ; suppression documentée (README, section audit) |
+| Le code de connexion fixe (`OTP_CODE_FIXE`, prévu pour les tests) permettrait de se connecter à la place de n'importe qui s'il était défini en production | Relecture de la #139, 25/12 | **Fait** : l'auth-service refuse de démarrer si `OTP_CODE_FIXE` est défini sans `OTP_CODE_FIXE_AUTORISE=true`, et signale l'usage à chaque démarrage |

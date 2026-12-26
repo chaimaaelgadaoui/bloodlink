@@ -51,12 +51,22 @@ public class OtpService {
                       @Value("${otp.essais-max:5}") int essaisMax,
                       @Value("${otp.delai-renvoi-secondes:30}") long delaiRenvoiSecondes,
                       @Value("${otp.code-fixe:}") String codeFixe,
+                      @Value("${otp.code-fixe-autorise:false}") boolean codeFixeAutorise,
                       @Value("${otp.expediteur:}") String expediteur,
                       ObjectProvider<JavaMailSender> mailSender) {
         this.dureeSecondes = dureeSecondes;
         this.essaisMax = essaisMax;
         this.delaiRenvoiSecondes = delaiRenvoiSecondes;
         this.codeFixe = codeFixe.trim();
+        if (!this.codeFixe.isEmpty()) {
+            // [SCRUM-108] Un code connu de tous permettrait de se connecter a la place de n'importe qui :
+            // il faut le vouloir deux fois (le code ET l'autorisation) et il est signale a chaque demarrage.
+            if (!codeFixeAutorise) {
+                throw new IllegalStateException("otp.code-fixe (OTP_CODE_FIXE) est defini sans otp.code-fixe-autorise "
+                        + "(OTP_CODE_FIXE_AUTORISE=true) : code de connexion fixe refuse. A retirer, sauf pour des tests.");
+            }
+            log.warn("OTP_CODE_FIXE actif : le code de connexion est toujours le meme. Tests uniquement, jamais en production.");
+        }
         this.expediteur = expediteur.trim();
         this.mailSender = mailSender;
     }

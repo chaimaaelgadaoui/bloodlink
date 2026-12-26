@@ -23,7 +23,7 @@ Une seule commande démarre l'infrastructure (PostgreSQL, Kafka, config-server, 
 | `TOTP_CLE_CHIFFREMENT` | Oui | Clé AES-256 (32 octets en Base64) qui chiffre les secrets de double authentification dans `auth_db`. **Ne jamais la changer** une fois des comptes configurés (voir section 4) |
 | `TOTP_OBLIGATOIRE` | Non | `true` par défaut : connexion toujours avec une application d'authentification. `false` : application facultative, code par e-mail pour les autres |
 | `GRAFANA_ADMIN_PASSWORD` | Avec `monitoring` | Mot de passe de l'administrateur Grafana |
-| `OTP_CODE_FIXE` | Non | Code de connexion par e-mail fixe (par ex. `246810`), utile seulement si `TOTP_OBLIGATOIRE=false` ; **vide en production** |
+| `OTP_CODE_FIXE` | Non | Code de connexion par e-mail fixe (par ex. `246810`), utile seulement si `TOTP_OBLIGATOIRE=false` ; exige aussi `OTP_CODE_FIXE_AUTORISE=true`, sinon l'auth-service refuse de démarrer ; **vide en production** |
 | `REQUEST_SPRING_PROFILES` | Non | `demo` pour activer le bouton « Lancer la démo » (SCRUM-93) |
 | `MAIL_HOST`, `MAIL_PORT` | Non | Par défaut (vides), les e-mails vont dans **Mailpit**. Pour de vrais envois : voir section 1 bis |
 
