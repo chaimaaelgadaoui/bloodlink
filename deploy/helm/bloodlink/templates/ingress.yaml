@@ -1,0 +1,28 @@
+{{- /*
+Entree HTTP unique [SCRUM-107] : / -> frontend, /api -> api-gateway.
+Le frontend et l'API ont la meme origine : pas de CORS a ouvrir.
+Ni /actuator, ni Eureka, ni Mailpit ne sont exposes.
+*/ -}}
+{{- if .Values.ingress.enabled }}
+{{- $host := required "ingress.host est obligatoire quand ingress.enabled=true" .Values.ingress.host }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bloodlink
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: api-gateway, port: { number: 8080 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 8080 } }
+{{- end }}
