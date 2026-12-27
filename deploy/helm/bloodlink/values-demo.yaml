@@ -1,0 +1,46 @@
+# =====================================================================
+# Environnement DEMO = production de demonstration (namespace demo) [SCRUM-107]
+# Demarre seulement pour les demonstrations. Vrais e-mails envoyes par Gmail.
+# Usage :
+#   helm upgrade --install bloodlink deploy/helm/bloodlink -n demo \
+#     -f deploy/helm/bloodlink/values-demo.yaml -f <secrets> --set ingress.host=<nom-d-hote>
+# Arret sans rien effacer : kubectl scale deployment,statefulset --all --replicas=0 -n demo (redemarrage : --replicas=1)
+# =====================================================================
+
+image:
+  prefix: "ghcr.io/chaimaaelgadaoui/bloodlink-"
+  tag: v1.0.0
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  # Fourni au deploiement : --set ingress.host=demo.<IP>.nip.io
+  host: ""
+
+# Pas de faux serveur SMTP en demo
+mailpit:
+  enabled: false
+
+services:
+  auth-service:
+    env:
+      MAIL_HOST: smtp.gmail.com
+      MAIL_PORT: "587"
+      # null = supprime les valeurs Mailpit de values.yaml ; elles viennent du Secret
+      GMAIL_ADRESSE: null
+      GMAIL_MOT_DE_PASSE_APP: null
+    secretEnv:
+      GMAIL_ADRESSE: gmail-adresse
+      GMAIL_MOT_DE_PASSE_APP: gmail-mot-de-passe-app
+
+  notification-service:
+    env:
+      MAIL_HOST: smtp.gmail.com
+      MAIL_PORT: "587"
+      MAIL_USERNAME: null
+      # Limite d'envoi de Gmail : au plus un e-mail par seconde
+      MAIL_MIN_INTERVAL_MS: "1000"
+    secretEnv:
+      MAIL_USERNAME: gmail-adresse
+      MAIL_FROM: gmail-adresse
+      MAIL_PASSWORD: gmail-mot-de-passe-app

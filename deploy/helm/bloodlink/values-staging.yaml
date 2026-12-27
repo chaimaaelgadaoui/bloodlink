@@ -1,0 +1,21 @@
+# =====================================================================
+# Environnement STAGING (namespace staging) [SCRUM-107]
+# Reste allume en permanence sur la VM Azure. E-mails captures par Mailpit.
+# Usage :
+#   helm upgrade --install bloodlink deploy/helm/bloodlink -n staging \
+#     -f deploy/helm/bloodlink/values-staging.yaml -f <secrets> --set ingress.host=<nom-d-hote>
+# =====================================================================
+
+# Images signees publiees par la release (release.yml) ; le tag est fixe au deploiement
+image:
+  prefix: "ghcr.io/chaimaaelgadaoui/bloodlink-"
+  tag: v1.0.0
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  # Fourni au deploiement : --set ingress.host=staging.<IP>.nip.io
+  host: ""
+
+mailpit:
+  enabled: true

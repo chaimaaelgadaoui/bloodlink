@@ -1,0 +1,259 @@
+# =====================================================================
+# Valeurs par defaut du chart BloodLink [SCRUM-107]
+# Les environnements (staging, demo) surchargent ce fichier.
+# AUCUN secret ici : ils sont fournis au deploiement (voir templates/secret.yaml).
+# =====================================================================
+
+# Image d'un service = <image.prefix><nom-du-service>:<image.tag>
+#   local (kind)  : bloodlink/config-server:dev
+#   cloud (GHCR)  : ghcr.io/chaimaaelgadaoui/bloodlink-config-server:v1.0.0
+image:
+  prefix: "bloodlink/"
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Securite commune a tous les pods de l'application (Pod Security Standards "restricted")
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop: ["ALL"]
+
+# Valeurs communes aux services Java (surchargeables service par service)
+java:
+  timezone: Africa/Casablanca
+  # Plafond du tas Java : 60 % de la limite memoire (le reste : metaspace, threads, tampons)
+  javaToolOptions: "-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError"
+  # Mesures N-21 (docker stats, au repos) : 245 a 470 Mo par service Java
+  # ephemeral-storage : espace disque temporaire du conteneur (/tmp, journaux), borne pour qu'un
+  # conteneur ne puisse pas remplir le disque du noeud
+  resources:
+    requests: { cpu: 50m, memory: 384Mi, ephemeral-storage: 64Mi }
+    limits: { cpu: "1", memory: 640Mi, ephemeral-storage: 256Mi }
+  # Demarrage lent sur 2 vCPU : jusqu'a 5 minutes avant la premiere reponse
+  startupProbe: { periodSeconds: 10, failureThreshold: 30, timeoutSeconds: 3 }
+  livenessProbe: { periodSeconds: 20, failureThreshold: 3, timeoutSeconds: 3 }
+  readinessProbe: { periodSeconds: 10, failureThreshold: 3, timeoutSeconds: 3 }
+  eurekaUrl: http://eureka-server:8761/eureka/
+  configServerUrl: http://config-server:8888
+  kafkaBootstrap: kafka:29092
+
+# Services Java : nom = nom du Service Kubernetes = nom DNS = nom Eureka
+# env : variables simples ; secretEnv : VARIABLE: cle-du-secret ("cle?" = facultative)
+# waitFor : dependances a attendre avant le demarrage (hote:port)
+services:
+  config-server:
+    enabled: true
+    port: 8888
+    resources:
+      requests: { cpu: 50m, memory: 256Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: "1", memory: 448Mi, ephemeral-storage: 256Mi }
+
+  eureka-server:
+    enabled: true
+    port: 8761
+    resources:
+      requests: { cpu: 50m, memory: 320Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi }
+
+  api-gateway:
+    enabled: true
+    port: 8080
+    eureka: true
+    waitFor: [eureka-server:8761, redis:6379]
+    env:
+      REDIS_HOST: redis
+    secretEnv:
+      # [RS256] cle PUBLIQUE seulement : la gateway verifie les jetons, elle ne peut pas en fabriquer
+      JWT_CLE_PUBLIQUE: jwt-cle-publique
+      REDIS_GATEWAY_PASSWORD: redis-gateway-password
+
+  auth-service:
+    enabled: true
+    port: 8087
+    eureka: true
+    kafka: true
+    waitFor: [config-server:8888, postgres:5432, kafka:29092]
+    env:
+      SPRING_CONFIG_IMPORT: "optional:configserver:{{ .Values.java.configServerUrl }}"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: auth
+      TOTP_OBLIGATOIRE: "true"
+      ADMIN_REINITIALISER_2FA: "false"
+      # Staging : e-mails captures par Mailpit (values-demo.yaml passe a Gmail)
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      GMAIL_ADRESSE: no-reply@bloodlink.local
+      GMAIL_MOT_DE_PASSE_APP: mailpit
+    secretEnv:
+      SPRING_DATASOURCE_PASSWORD: db-password-auth
+      # Lu par auth-service.yml (config-server) : meme valeur que ci-dessus
+      POSTGRES_PASSWORD: db-password-auth
+      # [RS256] cle PRIVEE : uniquement l'auth-service (seul service qui signe les jetons)
+      JWT_CLE_PRIVEE: jwt-cle-privee
+      TOTP_CLE_CHIFFREMENT: totp-cle-chiffrement
+      ADMIN_EMAIL: admin-email?
+      ADMIN_MOT_DE_PASSE: admin-mot-de-passe?
+
+  donor-service:
+    enabled: true
+    port: 8081
+    eureka: true
+    kafka: true
+    waitFor: [config-server:8888, postgres:5432, kafka:29092]
+    env:
+      SPRING_CONFIG_IMPORT: "optional:configserver:{{ .Values.java.configServerUrl }}"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/donor_db
+      SPRING_DATASOURCE_USERNAME: donor
+    secretEnv:
+      SPRING_DATASOURCE_PASSWORD: db-password-donor
+      POSTGRES_PASSWORD: db-password-donor
+      DONNEES_CLE_CHIFFREMENT: donnees-cle-chiffrement
+    # Documents des donneurs (equivalent du volume donor-documents de Compose)
+    persistence:
+      mountPath: /app/uploads/documents
+      size: 1Gi
+
+  request-service:
+    enabled: true
+    port: 8082
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/request_db
+      SPRING_DATASOURCE_USERNAME: request
+      # "demo" active le bouton de demonstration (SCRUM-93) ; vide = desactive
+      SPRING_PROFILES_ACTIVE: ""
+    secretEnv:
+      SPRING_DATASOURCE_PASSWORD: db-password-request
+      POSTGRES_PASSWORD: db-password-request
+      # [RS256] cle PUBLIQUE seulement
+      JWT_CLE_PUBLIQUE: jwt-cle-publique
+
+  matching-service:
+    enabled: true
+    port: 8083
+    eureka: true
+    kafka: true
+    waitFor: [kafka:29092]
+    env:
+      # Delai de lecture vers donor-service : 3 s par defaut dans le code, trop court juste apres
+      # un deploiement (JVM froide, test kind du 26/12). Configuration seulement, code inchange.
+      SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_READTIMEOUT: "10000"
+
+  center-service:
+    enabled: true
+    port: 8084
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      DB_URL: jdbc:postgresql://postgres:5432/center_db
+      DB_USERNAME: center
+    secretEnv:
+      DB_PASSWORD: db-password-center
+
+  notification-service:
+    enabled: true
+    port: 8085
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      DB_USERNAME: notification
+      # Staging : Mailpit (values-demo.yaml passe a Gmail)
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: bloodlink
+      MAIL_MIN_INTERVAL_MS: "0"
+    secretEnv:
+      DB_PASSWORD: db-password-notification
+      MAIL_PASSWORD: notification-mail-password
+
+  loyalty-service:
+    enabled: true
+    port: 8086
+    eureka: true
+    kafka: true
+    waitFor: [postgres:5432, kafka:29092]
+    env:
+      DB_URL: jdbc:postgresql://postgres:5432/loyalty_db
+      DB_USERNAME: loyalty
+    secretEnv:
+      DB_PASSWORD: db-password-loyalty
+
+frontend:
+  enabled: true
+  # Le frontend est construit avec VITE_API_URL=http://localhost:8080 (redirection de port en local)
+  apiOrigin: http://localhost:8080
+  resources:
+    requests: { cpu: 10m, memory: 16Mi, ephemeral-storage: 16Mi }
+    limits: { cpu: 200m, memory: 64Mi, ephemeral-storage: 128Mi }
+
+# Acces depuis Internet (Traefik, integre a K3s) : un seul nom d'hote pour le frontend et l'API.
+# HTTP seulement : HTTPS et NetworkPolicy relevent de N-9.
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
+
+mailpit:
+  enabled: true
+  image: axllent/mailpit:v1.21
+  resources:
+    requests: { cpu: 10m, memory: 32Mi, ephemeral-storage: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi, ephemeral-storage: 128Mi }
+
+# ---------- Infrastructure ----------
+postgres:
+  enabled: true
+  image: postgres:16
+  storage: 2Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 64Mi }
+    limits: { cpu: 500m, memory: 384Mi, ephemeral-storage: 256Mi }
+  # Une base et un utilisateur par service (le mot de passe vient du Secret : db-password-<user>)
+  databases:
+    - { name: auth_db, user: auth }
+    - { name: donor_db, user: donor }
+    - { name: request_db, user: request }
+    - { name: center_db, user: center }
+    - { name: loyalty_db, user: loyalty }
+    - { name: notification_db, user: notification }
+
+kafka:
+  enabled: true
+  image: apache/kafka:3.8.0
+  storage: 2Gi
+  heapOpts: "-Xmx384m -Xms384m"
+  resources:
+    requests: { cpu: 100m, memory: 512Mi, ephemeral-storage: 128Mi }
+    limits: { cpu: "1", memory: 768Mi, ephemeral-storage: 512Mi }
+  topics: [demande-creee, donneurs-trouves, don-valide, points-credites, centre-statut]
+
+redis:
+  enabled: true
+  image: redis:7.4-alpine
+  resources:
+    requests: { cpu: 20m, memory: 32Mi, ephemeral-storage: 8Mi }
+    limits: { cpu: 200m, memory: 64Mi, ephemeral-storage: 32Mi }
+
+# ---------- Secrets ----------
+# Fournis AU DEPLOIEMENT uniquement : jamais dans un fichier commite.
+#   - en local : deploy/helm/values-secrets.local.yaml (cree par creer-secrets-local.ps1, ignore par Git)
+#   - sur Azure : workflow manuel GitHub, a partir des secrets d'environnement
+# Cles attendues : postgres-admin-password, db-password-<user> (une par base), redis-gateway-password,
+#   jwt-cle-privee, jwt-cle-publique, totp-cle-chiffrement, donnees-cle-chiffrement, notification-mail-password,
+#   gmail-adresse, gmail-mot-de-passe-app, admin-email, admin-mot-de-passe
+secrets: {}
