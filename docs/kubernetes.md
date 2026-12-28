@@ -152,6 +152,20 @@ Prérequis côté images : la release `v1.0.0` publiée, avec le frontend constr
 | Pod en `Init:0/1` | Il attend ses dépendances (`waitFor`) | `kubectl logs <pod> -c attendre-dependances` |
 | Pod refusé : `violates PodSecurity "restricted"` | Un réglage de sécurité manque | Corriger le securityContext ; ne jamais assouplir le label du namespace |
 
-## 9. Hors périmètre
+## 9. Isolation réseau (NetworkPolicy) [SCRUM-261]
 
-NetworkPolicy et HTTPS : N-9. Déploiement automatique à chaque fusion : N-10.
+Le modèle `templates/networkpolicies.yaml` refuse tout (entrée et sortie) puis autorise un à un les flux
+de la matrice `docs/flux-reseau.md`. Il est **désactivé par défaut** (`networkPolicy.enabled: false`) et
+**activé en staging** : K3s applique les NetworkPolicy, pas `kind` par défaut.
+
+- Les flux Eureka, Kafka, config-server, PostgreSQL, Redis et Mailpit sont **déduits** de `values.yaml` ;
+  les routes de la gateway et les appels de service à service sont listés dans `networkPolicy`.
+- Seul Traefik (namespace `kube-system`) atteint la gateway et le frontend.
+- En demo (sans Mailpit), `auth-service` et `notification-service` peuvent sortir vers Internet sur le port 587 (Gmail), hors réseaux privés.
+- Une NetworkPolicy filtre par pod et par port, pas par route : le donor-service reste joignable sur tout son port par les 5 services autorisés, dont les routes `/contact`. Limite à garder en tête pour SE-2 (appel direct avec un faux en-tête).
+- Après un déploiement, lancer `deploy/helm/tester-isolation.sh <namespace>` : le test réussit quand un pod intrus n'atteint aucun composant.
+- Nouveau service ou nouvel appel : l'ajouter à `values.yaml` (`services` ou `networkPolicy.appels`), sinon il est bloqué.
+
+## 10. Hors périmètre
+
+HTTPS : N-9. Déploiement automatique à chaque fusion : N-10.
