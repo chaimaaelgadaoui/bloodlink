@@ -38,14 +38,14 @@ CIBLES=(
 echec=0
 for cible in "${CIBLES[@]}"; do
   # --connect-timeout 4 : un flux refuse n'est jamais repondu (delai depasse)
-  if kubectl exec "$POD" -n "$NS" -- curl -s -o /dev/null --connect-timeout 4 "http://$cible" 2>/dev/null; then
+  if kubectl exec "$POD" -n "$NS" -- curl -s -o /dev/null --connect-timeout 4 "http://$cible" 2>/dev/null; then  # NOSONAR : test interne au cluster, le but est justement de sonder en clair
     echo "FAILLE  : $cible est joignable par l'intrus"; echec=1
   else
     code=$?
     # 28 = delai depasse (flux bloque) ; 52/56 = connexion ouverte puis fermee (protocole non HTTP) = joignable
-    if [ "$code" -eq 28 ] || [ "$code" -eq 7 ]; then echo "refuse  : $cible"; else echo "FAILLE  : $cible a repondu (code curl $code)"; echec=1; fi
+    if [[ "$code" -eq 28 || "$code" -eq 7 ]]; then echo "refuse  : $cible"; else echo "FAILLE  : $cible a repondu (code curl $code)"; echec=1; fi
   fi
 done
 
-[ "$echec" -eq 0 ] && echo "OK : l'intrus n'atteint aucun composant." || echo "ECHEC : au moins un flux reste ouvert."
+[[ "$echec" -eq 0 ]] && echo "OK : l'intrus n'atteint aucun composant." || echo "ECHEC : au moins un flux reste ouvert."
 exit "$echec"

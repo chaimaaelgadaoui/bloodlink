@@ -15,8 +15,8 @@ if command -v helm >/dev/null 2>&1; then
   echo "deja installe"
 else
   cd "$(mktemp -d)"
-  curl -fsSL -4 -o helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
-  curl -fsSL -4 -o helm.sha256 "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+  curl --proto '=https' --tlsv1.2 -fsSL -4 -o helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+  curl --proto '=https' --tlsv1.2 -fsSL -4 -o helm.sha256 "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
   # le fichier officiel contient "<somme>  helm-...tar.gz" : on rejoue la somme sous le nom local
   echo "$(cut -d' ' -f1 helm.sha256)  helm.tgz" | sha256sum -c -
   tar -xzf helm.tgz
