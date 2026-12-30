@@ -35,3 +35,16 @@ metadata:
     app.kubernetes.io/name: {{ $nom }}
 automountServiceAccountToken: false
 {{- end -}}
+
+{{/*
+Mise a jour sans pod en plus : la VM n'a pas de reserve CPU (requetes a 92-98 %) [SCRUM-262]
+L'ancien pod s'arrete avant que le nouveau demarre : coupure de quelques secondes par service.
+maxUnavailable: 1 est obligatoire : avec maxSurge: 0, Kubernetes refuse maxUnavailable a 0.
+*/}}
+{{- define "bloodlink.strategieSansSurplus" -}}
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+{{- end -}}
