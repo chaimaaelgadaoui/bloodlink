@@ -181,6 +181,20 @@ Fin d'intervention : prévenir la responsable Terraform pour refermer le port 22
 | Demo : e-mails non envoyés, journal `534-5.7.9 Application-specific password required` | Le Secret contient le mot de passe normal du compte Gmail, pas un mot de passe d'application (16 caractères) | Créer un mot de passe d'application, remplacer la clé `gmail-mot-de-passe-app`, puis `kubectl rollout restart deployment auth-service notification-service -n demo` |
 | `helm history` : révision « failed: context canceled » | Commande `helm` interrompue (Ctrl + C) | Relancer la même commande : Helm reprend proprement |
 
-## 9. Hors périmètre
+## 9. Isolation réseau (NetworkPolicy) [SCRUM-261]
 
-NetworkPolicy et HTTPS : N-9. Déploiement automatique à chaque fusion : N-10.
+Le modèle `templates/networkpolicies.yaml` refuse tout (entrée et sortie) puis autorise un à un les flux
+de la matrice `docs/flux-reseau.md`. Il est **désactivé par défaut** (`networkPolicy.enabled: false`) et
+**activé en staging** : K3s applique les NetworkPolicy, pas `kind` par défaut.
+
+- Les flux Eureka, Kafka, config-server, PostgreSQL, Redis et Mailpit sont **déduits** de `values.yaml` ;
+  les routes de la gateway et les appels de service à service sont listés dans `networkPolicy`.
+- Seul Traefik (namespace `kube-system`) atteint la gateway et le frontend.
+- En demo (sans Mailpit), `auth-service` et `notification-service` peuvent sortir vers Internet sur le port 587 (Gmail), hors réseaux privés.
+- Une NetworkPolicy filtre par pod et par port, pas par route : le donor-service reste joignable sur tout son port par les 5 services autorisés, dont les routes `/contact`. Limite à garder en tête pour SE-2 (appel direct avec un faux en-tête).
+- Après un déploiement, lancer `deploy/helm/tester-isolation.sh <namespace>` : le test réussit quand un pod intrus n'atteint aucun composant.
+- Nouveau service ou nouvel appel : l'ajouter à `values.yaml` (`services` ou `networkPolicy.appels`), sinon il est bloqué.
+
+## 10. Hors périmètre
+
+HTTPS : N-9. Déploiement automatique à chaque fusion : N-10.

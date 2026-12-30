@@ -19,3 +19,7 @@ ingress:
 
 mailpit:
   enabled: true
+
+# Isolation reseau [SCRUM-261] : actif sur K3s (applique les NetworkPolicy). Pas sur kind en local.
+networkPolicy:
+  enabled: true

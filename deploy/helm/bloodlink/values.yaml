@@ -205,11 +205,34 @@ frontend:
     limits: { cpu: 200m, memory: 64Mi, ephemeral-storage: 128Mi }
 
 # Acces depuis Internet (Traefik, integre a K3s) : un seul nom d'hote pour le frontend et l'API.
-# HTTP seulement : HTTPS et NetworkPolicy relevent de N-9.
+# HTTP seulement : HTTPS releve de N-9 (les NetworkPolicy : voir networkPolicy ci-dessous).
 ingress:
   enabled: false
   className: traefik
   host: ""
+
+# Isolation reseau [SCRUM-261] : tout est refuse, seuls les flux de docs/flux-reseau.md sont autorises.
+# Les flux eureka, kafka, config-server, base de donnees, redis et mailpit sont deduits des services ci-dessus.
+# Necessite un plugin reseau qui applique les NetworkPolicy (K3s : oui, kind par defaut : non).
+networkPolicy:
+  enabled: false
+  # Routes de la gateway (application.yaml de api-gateway)
+  routesGateway:
+    - auth-service
+    - donor-service
+    - request-service
+    - matching-service
+    - center-service
+    - notification-service
+    - loyalty-service
+  # Appels HTTP internes de service a service (de -> vers)
+  appels:
+    - { de: auth-service, vers: center-service }
+    - { de: center-service, vers: donor-service }
+    - { de: loyalty-service, vers: donor-service }
+    - { de: notification-service, vers: donor-service }
+    - { de: matching-service, vers: donor-service }
+    - { de: request-service, vers: center-service }
 
 mailpit:
   enabled: true
