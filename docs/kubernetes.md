@@ -233,6 +233,7 @@ Workflow Promotion (manuel) ──► cosign verify des 11 images ──► bran
 1. Sara ouvre la règle SSH temporaire (`autoriser-ssh-temporaire`, une seule IP).
 2. Sur la VM, depuis un clone de `main` à jour : `sudo bash deploy/gitops/installer-flux.sh staging`.
 3. Vérifier la reprise de la release : `sudo k3s kubectl -n staging get helmreleases` → `READY True`.
+   La première synchronisation change une étiquette sur tous les objets : tout l'environnement redémarre (environ 7 min).
    Si Flux refuse de reprendre la release installée à la main : **ne rien désinstaller**, prévenir l'équipe.
 4. Lancer le workflow **Test après déploiement** (`staging`).
 5. Promouvoir la même version vers demo (section 10.4), fusionner, puis `sudo bash deploy/gitops/installer-flux.sh demo`.
@@ -262,6 +263,11 @@ Si une mise à jour échoue (pods non prêts), Flux revient **automatiquement** 
 
 Limite : un retour arrière remet les **images et le chart** de la version précédente, **pas la base de
 données**. Une migration de schéma déjà appliquée reste en place.
+
+Versions compatibles avec Flux : **v1.0.2 et suivantes**. Jusqu'à v1.0.1, l'étiquette `helm.sh/chart`
+contenait la version telle quelle ; Flux construit le chart depuis Git en version `0.1.0+<commit>`, et le `+`
+est interdit dans une étiquette : Kubernetes refuse alors toute la mise à jour (sans rien modifier). Ne pas
+revenir à v1.0.0 ou v1.0.1 avec Flux : le premier test de retour arrière se fait entre v1.0.3 et v1.0.2.
 
 Preuve du test de retour arrière (à compléter après la mise en service) : capture de la PR de promotion
 vers la version précédente, de `helm history bloodlink -n staging` et du test après déploiement vert.
