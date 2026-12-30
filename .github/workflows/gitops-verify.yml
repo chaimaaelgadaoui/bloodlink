@@ -5,8 +5,8 @@
 #   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
 #   4. chaque dossier contient EXACTEMENT ce que produit ecrire-gitops.sh pour cette version :
 #      aucun autre fichier, aucune autre ressource, aucun champ ajoute a la main (droits, valeurs, patchs) ;
-#   5. demo ne recoit qu'une version deja fusionnee en staging sur main (promotion staging -> demo) ;
-#      demo/ n'existe qu'apres cette promotion.
+#   5. demo ne recoit qu'une version deja fusionnee en staging sur main (promotion staging -> demo),
+#      ou revient a une version qu'elle a deja eue (retour arriere) ; demo/ n'existe qu'apres une promotion.
 # La cle publique et les scripts sont lus sur la branche cible (main), pas dans la PR :
 # une PR ne peut pas affaiblir le controle qu'elle doit passer (sauf la PR qui cree le script).
 # Aucun secret : lecture seule.
@@ -59,7 +59,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          # Historique recent de la branche cible : versions deja passees par demo (retour arriere)
+          git fetch --no-tags --depth=200 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
           mkdir -p "$RUNNER_TEMP/base"
           git show "origin/${BASE_REF}:cosign.pub" > "$RUNNER_TEMP/base/cosign.pub"
           for script in verifier-images.sh ecrire-gitops.sh; do
@@ -75,6 +76,9 @@ jobs:
             git show "origin/${BASE_REF}:deploy/gitops/${env_cible}/source.yaml" 2>/dev/null \
               | yq -r '.spec.ref.tag' > "$RUNNER_TEMP/base/${env_cible}-tag.txt" || true
           done
+          for commit in $(git log --format=%H "origin/${BASE_REF}" -- deploy/gitops/demo/source.yaml); do
+            git show "${commit}:deploy/gitops/demo/source.yaml" 2>/dev/null | yq -r '.spec.ref.tag' || true
+          done | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -u > "$RUNNER_TEMP/base/demo-historique.txt" || true
 
       - name: Installer Cosign (version et empreinte fixees)
         if: steps.portee.outputs.gitops == 'true'
@@ -121,13 +125,19 @@ jobs:
             fi
             echo "OK : deploy/gitops/${env_cible} = exactement le contenu genere pour ${TAG}"
           done
-          # Promotion : demo recoit seulement une version DEJA fusionnee en staging sur main
-          # (ou garde sa version actuelle). Une version passe donc toujours par staging avant demo.
-          if [ -d deploy/gitops/demo ]; then
+          # Promotion : demo recoit seulement une version DEJA fusionnee en staging sur main.
+          # Autorise aussi : garder sa version, ou revenir a une version que demo a deja eue (retour arriere).
+          # Une NOUVELLE version passe donc toujours par staging avant demo.
+          if [[ -d deploy/gitops/demo ]]; then
             DEMO="$(tag_de demo)"
-            if [ "$DEMO" != "$DEMO_MAIN" ] && { [ -z "$STAGING_MAIN" ] || [ "$DEMO" != "$STAGING_MAIN" ]; }; then
+            if [[ "$DEMO" == "$DEMO_MAIN" ]]; then
+              echo "Promotion OK : demo garde ${DEMO}"
+            elif [[ -n "$STAGING_MAIN" && "$DEMO" == "$STAGING_MAIN" ]]; then
+              echo "Promotion OK : demo recoit ${DEMO}, deja en staging sur main"
+            elif grep -qxF "$DEMO" "$RUNNER_TEMP/base/demo-historique.txt"; then
+              echo "Retour arriere OK : demo revient a ${DEMO}, deja deployee sur demo"
+            else
               echo "::error::demo ($DEMO) doit recevoir la version deja en staging sur main (${STAGING_MAIN:-aucune})"
               exit 1
             fi
-            echo "Promotion OK : staging sur main = ${STAGING_MAIN:-aucune}, demo = ${DEMO}"
           fi

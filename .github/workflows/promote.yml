@@ -1,6 +1,7 @@
 # Promotion d'une version vers staging ou demo [SCRUM-262 (N-10), EX-21, risque CE-9]
 # Lancement manuel seulement, depuis main. Le workflow :
-#   1. controle la demande (version vX.Y.Z ; demo = la version deja en staging sur main) ;
+#   1. controle la demande (version vX.Y.Z ; demo = la version deja en staging sur main,
+#      ou une version que demo a deja eue : c'est aussi la facon de revenir en arriere) ;
 #   2. verifie les 11 images de la release avec cosign (signature, SBOM, provenance), cle publique de main ;
 #   3. ecrit deploy/gitops/<env>/ avec ecrire-gitops.sh (chart fige au tag + 11 digests) ;
 #   4. pousse la branche promotion/<env>-<version>. Il NE fusionne rien et n'ouvre pas la PR :
@@ -48,6 +49,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Historique recent : versions deja passees par demo (retour arriere)
+          fetch-depth: 200
 
       - name: Controler la demande
         env:
@@ -58,7 +61,10 @@ jobs:
           if [ "$ENV_CIBLE" = "demo" ]; then
             [ -f deploy/gitops/staging/source.yaml ] || { echo "::error::staging n'a encore aucune version sur main"; exit 1; }
             STAGING="$(yq -r '.spec.ref.tag' deploy/gitops/staging/source.yaml)"
-            [ "$VERSION" = "$STAGING" ] || { echo "::error::demo recoit seulement la version deja en staging sur main ($STAGING)"; exit 1; }
+            DEJA_DEMO="$(for c in $(git log --format=%H -- deploy/gitops/demo/source.yaml); do git show "$c:deploy/gitops/demo/source.yaml" 2>/dev/null | yq -r '.spec.ref.tag'; done | sort -u)"
+            if [[ "$VERSION" != "$STAGING" ]] && ! grep -qxF "$VERSION" <<< "$DEJA_DEMO"; then
+              echo "::error::demo recoit seulement la version deja en staging sur main ($STAGING), ou une version qu'elle a deja eue (retour arriere)"; exit 1
+            fi
           fi
           BRANCHE="promotion/${ENV_CIBLE}-${VERSION}"
           if git ls-remote --exit-code --heads origin "$BRANCHE" >/dev/null; then
