@@ -366,3 +366,30 @@ HTTPS : N-9.
 
 Le namespace `monitoring` est en profil Pod Security `privileged` (et non `restricted`) : node-exporter lit le système de la VM. Les pods Prometheus et Grafana, eux, ont un contexte de sécurité restreint (non-root, sans privilèges, `seccomp`).
 Le tableau de bord exporté (JSON) et les captures des 10 services viendront après le déploiement.
+
+## Journaux : Loki et Grafana Alloy [SCRUM-265]
+
+Installés dans le namespace `monitoring`, à côté de Prometheus et Grafana (SCRUM-264), hors du chart et hors de Flux.
+
+| Composant | Rôle | Réservation |
+| --- | --- | --- |
+| Loki (un seul processus, disque de la VM) | stocke les journaux, **7 jours** puis suppression automatique | 25m CPU, 192 Mi |
+| Alloy | lit les journaux des pods de staging, demo, Traefik (kube-system) et Falco **par l'API Kubernetes** (pods/log), sans volume de l'hôte ni privilège | 10m CPU, 64 Mi |
+| Grafana | source de données « Loki » ajoutée dans `values-grafana.yaml` | — |
+
+Installation (après `installer-monitoring.sh`) :
+
+```bash
+sudo bash deploy/monitoring/installer-journaux.sh                      # affiche les versions à épingler
+sudo VERSION_LOKI=<x.y.z> VERSION_ALLOY=<x.y.z> bash deploy/monitoring/installer-journaux.sh
+sudo bash deploy/monitoring/installer-monitoring.sh                     # Grafana reçoit la source Loki
+```
+
+Requêtes de sécurité (Grafana → Explore → Loki) :
+
+| Question | Requête |
+| --- | --- |
+| Attaques bloquées par le WAF | `{namespace="staging", app="waf"} \|= "ruleId"` |
+| Connexions refusées | `{namespace="staging", app="auth-service"} \|~ "(?i)echec\|failed\|refus"` |
+| Alertes Falco | `{namespace="falco"} \|= "Priority"` |
+| Accès aux données d'un donneur (audit) | `{namespace="staging", app="donor-service"} \|= "audit"` |

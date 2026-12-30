@@ -1,0 +1,54 @@
+# Grafana Alloy : collecte des journaux des pods et envoi a Loki [SCRUM-265]
+# Chart grafana/alloy, version epinglee dans installer-monitoring.sh.
+# Les journaux sont lus par l'API Kubernetes (pods/log) : aucun volume de l'hote, aucun privilege.
+controller:
+  type: deployment
+  replicas: 1
+
+alloy:
+  mounts:
+    varlog: false
+    dockercontainers: false
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 256Mi }
+  configMap:
+    content: |
+      // Pods suivis : application (staging, demo), WAF, Traefik (kube-system), Falco
+      discovery.kubernetes "pods" {
+        role = "pod"
+        namespaces {
+          names = ["staging", "demo", "kube-system", "falco"]
+        }
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.local.receiver]
+      }
+
+      loki.write "local" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
