@@ -285,6 +285,36 @@ sudo k3s kubectl -n demo patch kustomization bloodlink --type=merge -p '{"spec":
 Changer ensemble, dans une PR relue, les 3 valeurs épinglées en tête de `deploy/gitops/installer-flux.sh`
 (version, somme de la CLI, somme des manifestes générés), puis relancer le script sur la VM.
 
-## 11. Hors périmètre
+## 11. Pare-feu applicatif (WAF) devant l'API [N-24]
+
+Chemin d'une requête : Internet → Traefik → **waf** (`/api`) → api-gateway. Le frontend, qui ne sert que des
+fichiers statiques, reste joint directement par Traefik.
+
+| Élément | Choix |
+| --- | --- |
+| Moteur | ModSecurity v3 + OWASP Core Rule Set (image officielle `owasp/modsecurity-crs`, variante nginx-alpine) |
+| Épinglage | par **digest** (`waf.image.digest`) : le modèle refuse de s'installer sans |
+| Mode | `On` (blocage), paranoïa 1, seuil d'anomalie 5 ; `DetectionOnly` pour régler un faux positif sans bloquer |
+| Méthodes | GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS (l'API en a besoin ; la CRS n'autorise par défaut que GET, HEAD, POST, OPTIONS) |
+| Sécurité du pod | non-root (UID 101), système de fichiers en lecture seule : un initContainer copie `/etc/nginx`, `/etc/modsecurity.d` et `/opt/owasp-crs` dans des volumes temporaires, car l'image écrit sa configuration au démarrage (vérifié avec Docker en lecture seule : 871 règles chargées, injection SQL et XSS en 403) |
+| Réseau | Traefik n'atteint plus la gateway : seulement le WAF et le frontend. Seul le WAF atteint la gateway |
+| Journaux | audit ModSecurity en JSON sur la sortie standard (`kubectl logs deploy/waf`), collecté par Loki (SCRUM-265) |
+
+Activé en staging (`values-staging.yaml`). En demo : après validation en staging, par une release et une promotion.
+
+Vérification (staging) :
+
+```bash
+H=http://staging.<IP>.nip.io
+curl -s -o /dev/null -w '%{http_code}\n' "$H/api/public/reserves"                          # 200
+curl -s -o /dev/null -w '%{http_code}\n' "$H/api/public/reserves?id=1%27%20OR%20%271%27=%271" # 403 (injection SQL)
+curl -s -o /dev/null -w '%{http_code}\n' "$H/api/public/reserves?q=%3Cscript%3Ealert(1)%3C/script%3E" # 403 (XSS)
+sudo k3s kubectl -n staging logs deploy/waf --tail=50 | grep -o '"ruleId":"[0-9]*"' | sort | uniq -c
+```
+
+Limites : le WAF protège l'API, pas les fichiers statiques du frontend ; les règles génériques de la CRS
+ne remplacent pas les contrôles de l'application (jetons, droits, validation des entrées).
+
+## 12. Hors périmètre
 
 HTTPS : N-9.

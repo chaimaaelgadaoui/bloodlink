@@ -1,0 +1,122 @@
+{{- /*
+Pare-feu applicatif (WAF) devant l'API [N-24] : ModSecurity v3 + OWASP Core Rule Set (image officielle OWASP).
+Chemin : Internet -> Traefik -> waf (/api) -> api-gateway. Le frontend (fichiers statiques) reste servi directement.
+L'image ecrit sa configuration au demarrage (modeles nginx et CRS) : pour garder le systeme de fichiers
+en lecture seule, un initContainer copie /etc/nginx, /etc/modsecurity.d et /opt/owasp-crs (cible du lien
+/etc/modsecurity.d/owasp-crs, ou le demarrage ecrit crs-setup.conf) dans des volumes temporaires.
+Verifie le 30/12 avec Docker en lecture seule : 871 regles chargees, /healthz 200, injection SQL et XSS 403.
+*/ -}}
+{{- with .Values.waf }}{{- if .enabled }}
+{{- $image := printf "%s@%s" .image.repository (required "waf.image.digest est obligatoire (image epinglee par son digest sha256)" .image.digest) }}
+{{ include "bloodlink.serviceAccount" (list $ "waf") }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waf
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: waf
+    app.kubernetes.io/component: securite
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: waf
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "bloodlink.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: waf
+        app.kubernetes.io/component: securite
+    spec:
+      serviceAccountName: waf
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "bloodlink.podSecurityInfra" (dict "uid" .uid "gid" .gid) | nindent 8 }}
+      initContainers:
+        # Copie la configuration de l'image dans des volumes inscriptibles (le reste reste en lecture seule)
+        - name: copier-configuration
+          image: {{ $image }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          command: ["sh", "-c", "cp -a /etc/nginx/. /config/nginx/ && cp -a /etc/modsecurity.d/. /config/modsecurity.d/ && cp -a /opt/owasp-crs/. /config/owasp-crs/"]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi, ephemeral-storage: 1Mi }
+            limits: { cpu: 100m, memory: 32Mi, ephemeral-storage: 16Mi }
+          volumeMounts:
+            - { name: nginx, mountPath: /config/nginx }
+            - { name: modsecurity, mountPath: /config/modsecurity.d }
+            - { name: crs, mountPath: /config/owasp-crs }
+      containers:
+        - name: waf
+          image: {{ $image }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - { name: PORT, value: "8080" }
+            - { name: BACKEND, value: "http://api-gateway:8080" }
+            # On = blocage ; DetectionOnly = journalise sans bloquer (pour regler les faux positifs)
+            - { name: MODSEC_RULE_ENGINE, value: {{ .ruleEngine | quote }} }
+            - { name: BLOCKING_PARANOIA, value: {{ .paranoia | quote }} }
+            - { name: DETECTION_PARANOIA, value: {{ .paranoia | quote }} }
+            - { name: ANOMALY_INBOUND, value: {{ .anomalyInbound | quote }} }
+            # L'API utilise aussi PUT, PATCH et DELETE (refuses par defaut par la CRS)
+            - { name: ALLOWED_METHODS, value: {{ .allowedMethods | quote }} }
+            # Journal d'audit JSON sur la sortie standard : lu par kubectl logs, puis Loki (SCRUM-265)
+            - { name: MODSEC_AUDIT_ENGINE, value: "RelevantOnly" }
+            - { name: MODSEC_AUDIT_LOG, value: "/dev/stdout" }
+            - { name: MODSEC_AUDIT_LOG_FORMAT, value: "JSON" }
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          volumeMounts:
+            - { name: nginx, mountPath: /etc/nginx }
+            - { name: modsecurity, mountPath: /etc/modsecurity.d }
+            - { name: crs, mountPath: /opt/owasp-crs }
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /var/cache/nginx }
+            - { name: journaux, mountPath: /var/log/modsecurity }
+      volumes:
+        - name: nginx
+          emptyDir: { sizeLimit: 16Mi }
+        - name: modsecurity
+          emptyDir: { sizeLimit: 16Mi }
+        - name: crs
+          emptyDir: { sizeLimit: 32Mi }
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }
+        - name: cache
+          emptyDir: { sizeLimit: 64Mi }
+        - name: journaux
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waf
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: waf
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: waf
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- end }}{{- end }}

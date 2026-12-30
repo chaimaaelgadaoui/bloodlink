@@ -30,6 +30,10 @@ Un flux = une regle de SORTIE chez l'appelant + une regle d'ENTREE chez l'appele
 {{- range .Values.networkPolicy.appels }}
 {{- $flux = append $flux (dict "de" .de "vers" .vers "port" (index $.Values.services .vers).port) }}
 {{- end }}
+{{- /* WAF (N-24) : seul le WAF atteint la gateway ; Traefik ne peut plus la joindre directement */}}
+{{- if .Values.waf.enabled }}
+{{- $flux = append $flux (dict "de" "waf" "vers" "api-gateway" "port" 8080) }}
+{{- end }}
 {{- if .Values.mailpit.enabled }}
 {{- $flux = append $flux (dict "de" "auth-service" "vers" "mailpit" "port" 1025) }}
 {{- $flux = append $flux (dict "de" "notification-service" "vers" "mailpit" "port" 1025) }}
@@ -75,7 +79,7 @@ spec:
         - { protocol: TCP, port: 53 }
 {{- if .Values.ingress.enabled }}
 ---
-# 3. Internet : seul Traefik (Ingress de K3s) atteint la gateway et le frontend
+# 3. Internet : seul Traefik (Ingress de K3s) atteint le frontend et la gateway, ou le WAF si waf.enabled
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -85,7 +89,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app.kubernetes.io/name, operator: In, values: [api-gateway, frontend] }
+      - { key: app.kubernetes.io/name, operator: In, values: [{{ ternary "waf" "api-gateway" .Values.waf.enabled }}, frontend] }
   policyTypes: [Ingress]
   ingress:
     - from:
