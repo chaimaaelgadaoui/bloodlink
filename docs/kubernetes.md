@@ -1,7 +1,7 @@
 # Déploiement de BloodLink sur Kubernetes [SCRUM-107]
 
-> Statut : chart développé et validé sur un cluster local **kind** (26/12/2026).
-> Le déploiement sur **K3s Azure** (sections 6 et 7) reste à réaliser et à vérifier.
+> Statut : chart développé et validé sur un cluster local **kind** (26/12/2026), puis déployé sur
+> **K3s Azure** le 29/12/2026 dans les namespaces `staging` et `demo` (release `v1.0.0`, images signées).
 
 ## 1. Vue d'ensemble
 
@@ -25,16 +25,16 @@ Un chart Helm unique, `deploy/helm/bloodlink/`, déploie toute l'application dan
 
 ## 2. Sécurité : correspondance avec les critères d'acceptation
 
-| # | Critère | Mise en œuvre | Preuve (kind, 26/12) |
+| # | Critère | Mise en œuvre | Preuve (kind 26/12, Azure 29/12) |
 | --- | --- | --- | --- |
-| 1 | Un chart unique | 10 services, frontend, PostgreSQL, Kafka, Redis (et Mailpit en staging) | 15 pods `1/1 Running`, 0 redémarrage |
-| 2 | staging et demo séparés | `values-staging.yaml`, `values-demo.yaml`, un namespace chacun | `helm lint` OK pour les deux ; namespaces sur Azure : à faire |
-| 3 | Pod Security Standards `restricted` | Labels `enforce`, `warn` et `audit` = `restricted` sur le namespace | Aucun avertissement `PodSecurity` à l'installation |
-| 4 | securityContext | Non-root (UID fixe), `readOnlyRootFilesystem`, `capabilities.drop: [ALL]`, `allowPrivilegeEscalation: false`, seccomp `RuntimeDefault`. Seuls `/tmp`, les données et le socket PostgreSQL sont inscriptibles (volumes `emptyDir` ou PVC) | `kubectl exec … -- id` : `uid=10001` |
-| 5 | Limites CPU et mémoire | Chaque conteneur a `requests` et `limits` (section 4). Tas Java plafonné : `-XX:MaxRAMPercentage=60` | Total mesuré : 4,56 Go |
+| 1 | Un chart unique | 10 services, frontend, PostgreSQL, Kafka, Redis (et Mailpit en staging) | Azure : 15 pods `1/1 Running` en staging (prêts en 7 min), 14 en demo, 0 redémarrage |
+| 2 | staging et demo séparés | `values-staging.yaml`, `values-demo.yaml`, un namespace chacun | Azure : `staging` (http://staging.<IP>.nip.io) et `demo` (http://demo.<IP>.nip.io) déployés |
+| 3 | Pod Security Standards `restricted` | Labels `enforce`, `warn` et `audit` = `restricted` sur le namespace | Azure : label `enforce=restricted` sur les 2 namespaces, aucun avertissement `PodSecurity` |
+| 4 | securityContext | Non-root (UID fixe), `readOnlyRootFilesystem`, `capabilities.drop: [ALL]`, `allowPrivilegeEscalation: false`, seccomp `RuntimeDefault`. Seuls `/tmp`, les données et le socket PostgreSQL sont inscriptibles (volumes `emptyDir` ou PVC) | Azure (demo) : `kubectl exec deploy/auth-service -- id` → `uid=10001` |
+| 5 | Limites CPU et mémoire | Chaque conteneur a `requests` et `limits` (section 4). Tas Java plafonné : `-XX:MaxRAMPercentage=60` | kind : 4,56 Go. Azure : 8,9 Go utilisés sur 15 Go avec staging + demo (6,7 Go libres) |
 | 6 | Sondes | Services Java : `startupProbe` et `livenessProbe` sur `/actuator/health/liveness`, `readinessProbe` sur `/actuator/health/readiness` | Tous les pods passent à `1/1` |
-| 7 | Secrets | Un seul Secret `bloodlink-secrets`, créé à partir de valeurs fournies **au déploiement** (jamais commitées). Chiffrement au repos : K3s lancé avec `--secrets-encryption` (`infra/terraform/cloud-init.yaml.tftpl`) | Local : fichier ignoré par Git (`git check-ignore`). Workflow GitHub et chiffrement K3s : à vérifier sur Azure |
-| 8 | Aucun droit sur l'API | Un ServiceAccount par composant, sans Role ni RoleBinding, `automountServiceAccountToken: false` | `/var/run/secrets/kubernetes.io/serviceaccount` absent du conteneur |
+| 7 | Secrets | Un seul Secret `bloodlink-secrets`, créé à partir de valeurs fournies **au déploiement** (jamais commitées). Chiffrement au repos : K3s lancé avec `--secrets-encryption` (`infra/terraform/cloud-init.yaml.tftpl`) | Azure : `k3s secrets-encrypt status` → `Encryption Status: Enabled`. Secrets générés sur la VM par `deploy/helm/creer-secrets-vm.sh`, jamais affichés ni commités. Injection depuis les secrets d'environnement GitHub : avec le déploiement automatique (N-10) |
+| 8 | Aucun droit sur l'API | Un ServiceAccount par composant, sans Role ni RoleBinding, `automountServiceAccountToken: false` | Azure (demo) : `/var/run/secrets/kubernetes.io/serviceaccount` → `No such file or directory` |
 | 9 | Décision Eureka et config-server | Section 3 | — |
 | 10 | `trivy config` sans HIGH | — | 0 alerte HIGH/CRITICAL avec `values-staging.yaml` et `values-demo.yaml` |
 | 11 | Documentation | Ce document | — |
@@ -70,7 +70,7 @@ Mesures de départ : N-21 (`docker stats`, Docker Compose, au repos) : 245 à 47
 
 Chaque conteneur borne aussi son **espace disque temporaire** (`ephemeral-storage` : 64 Mi demandés, 256 Mi au plus pour un service Java ; 512 Mi pour Kafka, à cause de ses journaux). Sans cette limite, un conteneur qui écrit sans fin dans `/tmp` pourrait remplir le disque du nœud et arrêter toute l'application (règle SonarCloud « Specify a storage limit for this container »).
 
-Mesure sur kind (26/12, juste après le démarrage) : **4,56 Go** pour tout le cluster, Kubernetes compris. Estimation sur la VM de 16 Go : staging seul ≈ 4,6 Go ; staging + demo ≈ 8,4 Go.
+Mesure sur kind (26/12, juste après le démarrage) : **4,56 Go** pour tout le cluster, Kubernetes compris. Mesure sur la VM Azure (29/12, `free -h`) : 31 % de la mémoire avec staging seul ; **8,9 Go** avec staging + demo, 6,7 Go encore disponibles.
 
 ## 5. Tester en local (kind)
 
@@ -102,31 +102,56 @@ kubectl port-forward -n staging svc/mailpit 8025:8025
 
 Application : http://localhost:5173 ; e-mails : http://localhost:8025.
 
-## 6. Déployer sur K3s Azure (à vérifier)
+## 6. Déployer sur K3s Azure
 
-La VM est créée par Terraform (`docs/azure.md`) ; K3s y est installé avec `--secrets-encryption`. L'API Kubernetes (6443) n'est pas ouverte sur Internet.
+Déploiement réalisé le 29/12/2026 (procédure manuelle ; le déploiement automatique depuis la CI est N-10).
 
-```bash
-# Sur la VM (administration par SSH temporaire)
-sudo k3s secrets-encrypt status          # attendu : Encryption Status: Enabled
-for ns in staging demo; do
-  kubectl create namespace "$ns"
-  kubectl label namespace "$ns" pod-security.kubernetes.io/enforce=restricted \
-    pod-security.kubernetes.io/warn=restricted pod-security.kubernetes.io/audit=restricted
-done
-```
+| Élément | Valeur |
+| --- | --- |
+| VM | `vm-bloodlink-staging`, Standard_E2s_v5 (2 vCPU, 16 Go), Ubuntu 24.04, Sweden Central, créée par Terraform (`docs/azure.md`) |
+| Kubernetes | K3s v1.37, `--secrets-encryption` ; API (6443) non ouverte sur Internet |
+| Réseau entrant | Ports 80 et 443 seulement ; SSH (22) ouvert **temporairement**, pour une seule IP et une clé, puis refermé (règle Terraform `autoriser-ssh-temporaire`) |
+| Images | `ghcr.io/chaimaaelgadaoui/bloodlink-<service>:v1.0.0`, signées (Cosign) et publiques : aucun secret de téléchargement |
+| Adresses | `staging.<IP>.nip.io` et `demo.<IP>.nip.io` (nip.io résout vers l'IP de la VM, sans nom de domaine payant) |
 
-Déploiement : workflow GitHub **manuel** (`workflow_dispatch`), qui lit les secrets de l'environnement GitHub `staging` ou `demo` et lance :
+Étapes (sur la VM, par SSH ; les valeurs secrètes ne sont jamais affichées) :
 
 ```bash
-helm upgrade --install bloodlink deploy/helm/bloodlink -n staging \
-  -f deploy/helm/bloodlink/values-staging.yaml -f <secrets temporaires> \
-  --set ingress.host=<nom d'hote staging> --timeout 10m
+# 1. Contrôles
+sudo k3s kubectl get nodes                 # Ready
+sudo k3s secrets-encrypt status            # Encryption Status: Enabled
+
+# 2. Chart de la version déployée
+git clone --depth 1 --branch v1.0.0 https://github.com/chaimaaelgadaoui/bloodlink.git ~/bloodlink
+
+# 3. Namespace (label restricted) + Secret bloodlink-secrets, générés sur la VM
+#    (mots de passe, clés RSA des jetons, clés de chiffrement ; e-mail et mot de passe admin
+#    demandés au clavier ; adresse et mot de passe d'application Gmail en plus pour demo)
+sudo bash ~/bloodlink/deploy/helm/creer-secrets-vm.sh staging
+
+# 4. Installation (le chart utilise le Secret existant : aucun fichier de secrets)
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade --install bloodlink ~/bloodlink/deploy/helm/bloodlink \
+  -n staging -f ~/bloodlink/deploy/helm/bloodlink/values-staging.yaml \
+  --set ingress.host=staging.<IP>.nip.io --wait --timeout 20m
 ```
 
-À définir avec l'équipe avant Azure : la façon dont le workflow atteint le cluster sans ouvrir l'API (par exemple `az vm run-command` avec une connexion OIDC à Azure), et les noms d'hôte de staging et de demo.
+Même procédure pour `demo` avec `values-demo.yaml` et `demo.<IP>.nip.io`. Chaque environnement a ses
+propres secrets : aucun n'est copié d'un PC de développement ni d'un autre environnement.
 
-Prérequis côté images : la release `v1.0.0` publiée, avec le frontend construit pour appeler l'API sur sa propre origine (`VITE_API_URL` vide, PR séparée). Sinon le navigateur des visiteurs appellerait `http://localhost:8080`.
+Vérifications faites sur Azure (29/12) :
+
+| Contrôle | Résultat |
+| --- | --- |
+| `curl http://staging.<IP>.nip.io/` et `/api/public/reserves` | 200 |
+| `/api/actuator/health` (Actuator de la gateway) | 404 : non exposé |
+| `/actuator/health` | 200, mais c'est la page HTML du frontend (Nginx renvoie l'application React pour toute adresse inconnue), pas l'Actuator |
+| Parcours staging | Connexion admin + 2FA ; création et activation d'un centre (e-mail dans Mailpit) ; inscription d'un donneur O- ; demande → alerte avec le nom et l'adresse du centre ; réponse ; validation du don → stock O- = 1, 100 points de fidélité |
+
+Lire les e-mails de staging sans rien ouvrir sur Internet : `ssh -L 8025:127.0.0.1:8025 …`, puis sur la VM
+`sudo k3s kubectl port-forward -n staging svc/mailpit 8025:8025`, et http://localhost:8025 sur le PC.
+
+Fin d'intervention : prévenir la responsable Terraform pour refermer le port 22, puis arrêter la VM
+(portail → « Arrêter » : état « Arrêtée (libérée) », plus de coût de calcul ; les données restent sur le disque).
 
 ## 7. Mettre à jour, arrêter, supprimer
 
@@ -151,6 +176,10 @@ Prérequis côté images : la release `v1.0.0` publiée, avec le frontend constr
 | 1ʳᵉ demande après un déploiement : « 0 candidat », journal `TimeoutException` du matching | Le donor-service démarre « à froid » : la 1ʳᵉ requête dépasse 3 s | Délai de lecture du matching porté à 10 s par configuration (`values.yaml`) |
 | Pod en `Init:0/1` | Il attend ses dépendances (`waitFor`) | `kubectl logs <pod> -c attendre-dependances` |
 | Pod refusé : `violates PodSecurity "restricted"` | Un réglage de sécurité manque | Corriger le securityContext ; ne jamais assouplir le label du namespace |
+| Lien d'activation d'un centre vers `http://localhost:5173` | `bloodlink.frontend-url` gardait sa valeur de développement | Corrigé : `BLOODLINK_FRONTENDURL` = `http://<ingress.host>` quand l'Ingress est activé (`values.yaml`) |
+| SSH : `Connection timed out` | Port 22 fermé, ou IP publique du PC changée (box redémarrée) | Vérifier son IP (`https://api.ipify.org`) et la faire mettre à jour dans la règle Terraform |
+| Demo : e-mails non envoyés, journal `534-5.7.9 Application-specific password required` | Le Secret contient le mot de passe normal du compte Gmail, pas un mot de passe d'application (16 caractères) | Créer un mot de passe d'application, remplacer la clé `gmail-mot-de-passe-app`, puis `kubectl rollout restart deployment auth-service notification-service -n demo` |
+| `helm history` : révision « failed: context canceled » | Commande `helm` interrompue (Ctrl + C) | Relancer la même commande : Helm reprend proprement |
 
 ## 9. Hors périmètre
 
