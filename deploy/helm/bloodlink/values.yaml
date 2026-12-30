@@ -36,8 +36,11 @@ java:
   # Mesures N-21 (docker stats, au repos) : 245 a 470 Mo par service Java
   # ephemeral-storage : espace disque temporaire du conteneur (/tmp, journaux), borne pour qu'un
   # conteneur ne puisse pas remplir le disque du noeud
+  # CPU : la VM a 2 vCPU pour staging + demo + Flux + K3s ; reserver 50m par service depassait 92 %
+  # (pods Pending a la mise a jour du 30/12). Un service Java au repos consomme 5 a 20m ; la limite
+  # (1 CPU) reste disponible pour le demarrage. [SCRUM-107, suite de l'incident v1.0.2]
   resources:
-    requests: { cpu: 50m, memory: 384Mi, ephemeral-storage: 64Mi }
+    requests: { cpu: 25m, memory: 384Mi, ephemeral-storage: 64Mi }
     limits: { cpu: "1", memory: 640Mi, ephemeral-storage: 256Mi }
   # Demarrage lent sur 2 vCPU : jusqu'a 5 minutes avant la premiere reponse
   startupProbe: { periodSeconds: 10, failureThreshold: 30, timeoutSeconds: 3 }
@@ -55,14 +58,14 @@ services:
     enabled: true
     port: 8888
     resources:
-      requests: { cpu: 50m, memory: 256Mi, ephemeral-storage: 64Mi }
+      requests: { cpu: 25m, memory: 256Mi, ephemeral-storage: 64Mi }
       limits: { cpu: "1", memory: 448Mi, ephemeral-storage: 256Mi }
 
   eureka-server:
     enabled: true
     port: 8761
     resources:
-      requests: { cpu: 50m, memory: 320Mi, ephemeral-storage: 64Mi }
+      requests: { cpu: 25m, memory: 320Mi, ephemeral-storage: 64Mi }
       limits: { cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi }
 
   api-gateway:
@@ -264,7 +267,7 @@ kafka:
   storage: 2Gi
   heapOpts: "-Xmx384m -Xms384m"
   resources:
-    requests: { cpu: 100m, memory: 512Mi, ephemeral-storage: 128Mi }
+    requests: { cpu: 50m, memory: 512Mi, ephemeral-storage: 128Mi }
     limits: { cpu: "1", memory: 768Mi, ephemeral-storage: 512Mi }
   topics: [demande-creee, donneurs-trouves, don-valide, points-credites, centre-statut]
 

@@ -62,13 +62,30 @@ Mesures de départ : N-21 (`docker stats`, Docker Compose, au repos) : 245 à 47
 
 | Composant | requests | limits |
 | --- | --- | --- |
-| Service Java (par défaut) | 50m CPU, 384 Mi | 1 CPU, 640 Mi |
-| config-server / eureka-server | 50m, 256 / 320 Mi | 1 CPU, 448 / 512 Mi |
-| Kafka (tas 384 Mo) | 100m, 512 Mi | 1 CPU, 768 Mi |
+| Service Java (par défaut) | 25m CPU, 384 Mi | 1 CPU, 640 Mi |
+| config-server / eureka-server | 25m, 256 / 320 Mi | 1 CPU, 448 / 512 Mi |
+| Kafka (tas 384 Mo) | 50m, 512 Mi | 1 CPU, 768 Mi |
 | PostgreSQL | 50m, 128 Mi | 500m, 384 Mi |
 | Redis, frontend, Mailpit | 10 à 20m, 16 à 32 Mi | 200m, 64 à 128 Mi |
 
 Chaque conteneur borne aussi son **espace disque temporaire** (`ephemeral-storage` : 64 Mi demandés, 256 Mi au plus pour un service Java ; 512 Mi pour Kafka, à cause de ses journaux). Sans cette limite, un conteneur qui écrit sans fin dans `/tmp` pourrait remplir le disque du nœud et arrêter toute l'application (règle SonarCloud « Specify a storage limit for this container »).
+
+**Processeur réservé (requests).** Le planificateur de Kubernetes place un pod seulement si la somme des
+réservations reste sous les 2 vCPU de la VM, même si la consommation réelle est faible. Le 30/12, la première
+mise à jour par Flux (v1.0.2) a laissé kafka-0 et donor-service en `Pending` (« Insufficient cpu », 98 %
+réservé), et l'auth-service bloqué en attendant Kafka.
+
+| Élément | Avant (30/12) | Après |
+| --- | --- | --- |
+| Un namespace BloodLink | ≈ 690m | ≈ 390m |
+| staging + demo | ≈ 1 380m | ≈ 780m |
+| Flux + système K3s | ≈ 450m | ≈ 450m |
+| Total sur 2 000m | ≈ 92 % (plus de 98 % pendant une mise à jour) | ≈ 62 % |
+
+Mesures prises : réservations réduites (services Java 50m → 25m, Kafka 100m → 50m), mise à jour sans pod en
+plus (`maxSurge: 0`), **demo à 0 par défaut** (rallumée pour la vidéo et la soutenance, staging alors en
+pause). Avant chaque nouvel outil (WAF, surveillance, Falco) :
+`sudo k3s kubectl describe node | grep -A8 "Allocated resources"`.
 
 Mesure sur kind (26/12, juste après le démarrage) : **4,56 Go** pour tout le cluster, Kubernetes compris. Mesure sur la VM Azure (29/12, `free -h`) : 31 % de la mémoire avec staging seul ; **8,9 Go** avec staging + demo, 6,7 Go encore disponibles.
 
