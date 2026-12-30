@@ -66,6 +66,21 @@ serverFiles:
             labels: { severity: critical }
             annotations:
               summary: "{{ $labels.service }} ({{ $labels.environnement }}) ne repond plus a Prometheus depuis 2 minutes"
+          # up == 0 ne voit pas un pod qui disparait (scale a 0, pod supprime) : la cible n'existe plus.
+          # Staging seulement : demo est arretee volontairement entre deux demonstrations.
+          - alert: DeploymentSansReplique
+            expr: kube_deployment_status_replicas_available{namespace="staging"} == 0
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "{{ $labels.deployment }} (staging) n'a plus aucune replique disponible"
+          # Panne du 30/12 : CPU reserve a 98 % -> Kafka n'a plus pu etre replanifie. Les pods en Pending comptent.
+          - alert: CpuReserveEleve
+            expr: sum(kube_pod_container_resource_requests{resource="cpu"}) / sum(kube_node_status_allocatable{resource="cpu"}) > 0.85
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "CPU reserve a {{ $value | humanizePercentage }} de la VM (seuil 85 %) : risque de pods en Pending"
           - alert: MemoireVmElevee
             expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.85
             for: 5m
