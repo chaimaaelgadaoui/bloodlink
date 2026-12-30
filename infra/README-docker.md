@@ -18,7 +18,8 @@ Une seule commande démarre l'infrastructure (PostgreSQL, Kafka, config-server, 
 | `COMPOSE_PROFILES` | Oui | `full,request,matching,center,loyalty,notification` (ajouter `monitoring` pour Prometheus et Grafana) |
 | `POSTGRES_PASSWORD` | Oui | Mot de passe du serveur PostgreSQL partagé (auth, donor, request, matching) |
 | `CENTER_DB_PASSWORD`, `LOYALTY_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD` | Oui | Mots de passe des serveurs PostgreSQL dédiés de center, loyalty et notification. Si vides, ces bases redémarrent en boucle (« You must specify POSTGRES_PASSWORD ») |
-| `JWT_SECRET` | Oui | Clé de signature des jetons, en Base64, identique pour l'auth-service, la gateway et le request-service |
+| `JWT_CLE_PRIVEE` | Oui | Clé **privée** RSA (PKCS#8, Base64) qui signe les jetons (RS256). **auth-service uniquement**. Générée avec `java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env` (jamais affichée) |
+| `JWT_CLE_PUBLIQUE` | Oui | Clé **publique** correspondante (X.509, Base64) : la gateway et le request-service vérifient les jetons avec elle. Générée par la même commande |
 | `TOTP_CLE_CHIFFREMENT` | Oui | Clé AES-256 (32 octets en Base64) qui chiffre les secrets de double authentification dans `auth_db`. **Ne jamais la changer** une fois des comptes configurés (voir section 4) |
 | `TOTP_OBLIGATOIRE` | Non | `true` par défaut : connexion toujours avec une application d'authentification. `false` : application facultative, code par e-mail pour les autres |
 | `GRAFANA_ADMIN_PASSWORD` | Avec `monitoring` | Mot de passe de l'administrateur Grafana |
@@ -28,12 +29,12 @@ Une seule commande démarre l'infrastructure (PostgreSQL, Kafka, config-server, 
 
 Ces mots de passe sont **locaux** : ils protègent des bases qui n'existent que sur votre PC. Chacun peut donc choisir les siens, sans rien partager. Pour les générer sans les afficher (à faire une seule fois, sur un `.env` neuf) :
 ```powershell
-foreach ($k in "POSTGRES_PASSWORD", "CENTER_DB_PASSWORD", "LOYALTY_DB_PASSWORD", "NOTIFICATION_DB_PASSWORD", "JWT_SECRET") {
+foreach ($k in "POSTGRES_PASSWORD", "CENTER_DB_PASSWORD", "LOYALTY_DB_PASSWORD", "NOTIFICATION_DB_PASSWORD") {
   if (-not (Select-String -Path .env -Pattern "^$k=.+" -Quiet)) {
     $o = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($o)
     $v = [Convert]::ToBase64String($o)
-    # Mots de passe de base : sans + / = (genants dans une URL) ; JWT_SECRET : Base64 complet
-    if ($k -ne "JWT_SECRET") { $v = $v -replace '[+/=]', '' }
+    # Mots de passe de base : sans + / = (genants dans une URL) (cles des jetons : java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env)
+    $v = $v -replace '[+/=]', ''
     $l = @(Get-Content .env | Where-Object { $_ -notmatch "^$k=" }) + "$k=$v"
     $l | Set-Content .env -Encoding utf8
   }
