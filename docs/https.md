@@ -33,3 +33,9 @@ Note SSL Labs (`https://www.ssllabs.com/ssltest/`) visée : **A ou A+** (la cibl
 - Le port 80 doit rester ouvert (NSG) : Let's Encrypt s'en sert pour valider et pour renouveler.
 - Si le défi reste « pending » : `kubectl describe challenge -n demo`, puis vérifier la NetworkPolicy `autoriser-defi-acme`.
 - Un seul nom DNS par IP publique : staging reste sur `nip.io` en HTTP tant qu'il n'a pas son propre nom.
+
+## Pourquoi staging reste en HTTP
+- Let's Encrypt refuse les noms `nip.io` et Azure ne donne qu'**un seul** nom `cloudapp.azure.com` par IP publique : ce nom (`bloodlink-demo`) sert à demo, l'environnement montré au jury.
+- Un second nom exigerait un vrai nom de domaine payant, hors du budget du projet.
+- Staging est un environnement de test : il ne contient aucune donnée réelle, et ses mots de passe et clés sont générés sur la VM (jamais ceux de demo).
+- Le HTTPS est donc démontré sur demo, avec exactement le même chart (`ingress.tls.enabled`). Si un nom de domaine est ajouté plus tard, staging l'active avec la même valeur, sans autre changement.
