@@ -3,8 +3,10 @@
 #   1. chaque environnement (staging, demo) designe une release vX.Y.Z existante ;
 #   2. son release.yaml contient EXACTEMENT les 11 digests du digests.txt de cette release ;
 #   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
-#   4. demo ne recoit qu'une version deja presente en staging sur main (promotion staging -> demo).
-# La cle publique et le script de verification sont lus sur la branche cible (main), pas dans la PR :
+#   4. chaque dossier contient EXACTEMENT ce que produit ecrire-gitops.sh pour cette version :
+#      aucun autre fichier, aucune autre ressource, aucun champ ajoute a la main (droits, valeurs, patchs) ;
+#   5. demo ne recoit qu'une version deja presente en staging sur main (promotion staging -> demo).
+# La cle publique et les scripts sont lus sur la branche cible (main), pas dans la PR :
 # une PR ne peut pas affaiblir le controle qu'elle doit passer (sauf la PR qui cree le script).
 # Aucun secret : lecture seule.
 name: GitOps verify
@@ -47,12 +49,14 @@ jobs:
           git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
           mkdir -p "$RUNNER_TEMP/base"
           git show "origin/${BASE_REF}:cosign.pub" > "$RUNNER_TEMP/base/cosign.pub"
-          if git show "origin/${BASE_REF}:.github/scripts/verifier-images.sh" > "$RUNNER_TEMP/base/verifier-images.sh" 2>/dev/null; then
-            echo "Script de verification : version de ${BASE_REF}"
-          else
-            cp .github/scripts/verifier-images.sh "$RUNNER_TEMP/base/verifier-images.sh"
-            echo "::warning::Script absent de ${BASE_REF} : version de la PR (premiere PR seulement)"
-          fi
+          for script in verifier-images.sh ecrire-gitops.sh; do
+            if git show "origin/${BASE_REF}:.github/scripts/${script}" > "$RUNNER_TEMP/base/${script}" 2>/dev/null; then
+              echo "${script} : version de ${BASE_REF}"
+            else
+              cp ".github/scripts/${script}" "$RUNNER_TEMP/base/${script}"
+              echo "::warning::${script} absent de ${BASE_REF} : version de la PR (premiere PR seulement)"
+            fi
+          done
           # Versions deja fusionnees (vides si deploy/gitops n'existe pas encore sur main)
           for env_cible in staging demo; do
             git show "origin/${BASE_REF}:deploy/gitops/${env_cible}/source.yaml" 2>/dev/null \
@@ -77,7 +81,18 @@ jobs:
             echo "== ${env_cible}"
             [ -f "deploy/gitops/${env_cible}/source.yaml" ] && [ -f "deploy/gitops/${env_cible}/release.yaml" ] \
               || { echo "::error::deploy/gitops/${env_cible} incomplet"; exit 1; }
-            bash "$RUNNER_TEMP/base/verifier-images.sh" "$(tag_de "$env_cible")" "deploy/gitops/${env_cible}/release.yaml"
+            TAG="$(tag_de "$env_cible")"
+            bash "$RUNNER_TEMP/base/verifier-images.sh" "$TAG" "deploy/gitops/${env_cible}/release.yaml"
+            # Contenu exact : on regenere le dossier avec ecrire-gitops.sh et on compare octet par octet
+            ATTENDU="$RUNNER_TEMP/attendu-${env_cible}"
+            mkdir -p "$ATTENDU"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern digests.txt --dir "$ATTENDU"
+            (cd "$ATTENDU" && bash "$RUNNER_TEMP/base/ecrire-gitops.sh" "$env_cible" "$TAG" digests.txt > /dev/null)
+            if ! diff -r "$ATTENDU/deploy/gitops/${env_cible}" "deploy/gitops/${env_cible}"; then
+              echo "::error::deploy/gitops/${env_cible} differe de ce que produit ecrire-gitops.sh pour ${TAG} (fichier ou champ ajoute a la main)"
+              exit 1
+            fi
+            echo "OK : deploy/gitops/${env_cible} = exactement le contenu genere pour ${TAG}"
           done
           # Promotion : demo recoit seulement la version deja en staging sur main
           # (ou garde sa version actuelle ; la premiere fois, la version de staging de cette PR)
