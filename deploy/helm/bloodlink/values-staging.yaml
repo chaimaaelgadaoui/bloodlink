@@ -27,3 +27,7 @@ networkPolicy:
 # Pare-feu applicatif devant l'API [N-24]. Le digest est celui de values.yaml (waf.image.digest).
 waf:
   enabled: true
+
+# Prometheus (namespace monitoring) peut lire /actuator/prometheus des services Java [SCRUM-264]
+monitoring:
+  enabled: true
