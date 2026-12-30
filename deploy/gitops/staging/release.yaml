@@ -1,0 +1,69 @@
+# Release Helm "bloodlink" de STAGING appliquee par Flux [SCRUM-262]
+# Fichier ecrit par .github/scripts/ecrire-gitops.sh : ne pas le modifier a la main.
+# Version : v1.0.0. Les 11 images sont designees par leur DIGEST (digests.txt de la release),
+# verifiees par cosign sur chaque PR (gitops-verify.yml) avant la fusion.
+# Aucun secret ici : le chart utilise le Secret bloodlink-secrets deja cree sur la VM.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: bloodlink
+  namespace: staging
+spec:
+  # Meme nom que la release installee a la main (SCRUM-107) : Flux la reprend
+  releaseName: bloodlink
+  interval: 10m
+  timeout: 20m
+  # Compte limite au namespace staging (RBAC minimal, risque CE-10)
+  serviceAccountName: flux-deployer
+  chart:
+    spec:
+      chart: ./deploy/helm/bloodlink
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: bloodlink-chart
+      valuesFiles:
+        - ./deploy/helm/bloodlink/values.yaml
+        - ./deploy/helm/bloodlink/values-staging.yaml
+  # Nom d'hote (contient l'IP de la VM) : ConfigMap creee sur la VM, jamais commitee
+  valuesFrom:
+    - kind: ConfigMap
+      name: bloodlink-hote
+      valuesKey: ingress-host
+      targetPath: ingress.host
+  install:
+    remediation:
+      retries: 1
+  # Echec d'une mise a jour : retour automatique a la version precedente
+  upgrade:
+    remediation:
+      retries: 1
+      strategy: rollback
+  # Une modification faite a la main dans le cluster est annulee (pause : "suspend", pas "kubectl scale")
+  driftDetection:
+    mode: enabled
+  postRenderers:
+    - kustomize:
+        images:
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-api-gateway
+            digest: sha256:f1c6e6c322d2a9c592c91bc747d166176638668bef2d0331a1b1c658a92503d3
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-auth-service
+            digest: sha256:d7cf7a29551de8f89985e7a02d01b0f3ca3542448077a50800730f150a573771
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-center-service
+            digest: sha256:07bcbaa04fc576069b2f08110f11d5043ddcc51f7593b690d4f5ec5d79414cef
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-config-server
+            digest: sha256:f20df85a7704c78e09c66f6a2b69e6e2e39316b8de0f890f8ce89420cd0a1eee
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-donor-service
+            digest: sha256:4b9315a88c817d57c7d353ecc370a7e30edd375f656c905e76f2dba7c93c0885
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-eureka-server
+            digest: sha256:c70127e8b7753845a70e9f457ded209ecb42dc4fe544b936102358ccf038b954
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-frontend
+            digest: sha256:5e0cb605c32e216d6c54de1b65b879a4af7176c9fbbf92b919f42049ad562dec
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-loyalty-service
+            digest: sha256:5c1c31209903f4cf5f35a152ffa04caaf3e237f94c33e6636109bf8866be76d6
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-matching-service
+            digest: sha256:66a06aae4e294b94ba3c5a95d680d6e03b275bf733e0afa430d89f78963974ff
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-notification-service
+            digest: sha256:45f8d326dd0c98f0f6e511bdf3c6c709613de3f63ac1b66b0b4bf264cee6948b
+          - name: ghcr.io/chaimaaelgadaoui/bloodlink-request-service
+            digest: sha256:8cda73511469a8de9831e89b396877b045d9a706f65650bc752fa8617f18bc56

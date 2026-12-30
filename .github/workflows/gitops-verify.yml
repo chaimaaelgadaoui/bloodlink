@@ -1,0 +1,92 @@
+# Verification GitOps [SCRUM-262 (N-10), EX-21, risques CE-9 et CE-10]
+# Check obligatoire sur toute PR qui touche deploy/gitops/ (l'etat que Flux applique sur la VM) :
+#   1. chaque environnement (staging, demo) designe une release vX.Y.Z existante ;
+#   2. son release.yaml contient EXACTEMENT les 11 digests du digests.txt de cette release ;
+#   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
+#   4. demo ne recoit qu'une version deja presente en staging sur main (promotion staging -> demo).
+# La cle publique et le script de verification sont lus sur la branche cible (main), pas dans la PR :
+# une PR ne peut pas affaiblir le controle qu'elle doit passer (sauf la PR qui cree le script).
+# Aucun secret : lecture seule.
+name: GitOps verify
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/gitops/**'
+      - '.github/scripts/verifier-images.sh'
+      - '.github/scripts/ecrire-gitops.sh'
+      - '.github/workflows/gitops-verify.yml'
+      - 'cosign.pub'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitops-verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Meme Cosign que release.yml, epingle par son empreinte SHA-256
+  COSIGN_VERSION: v2.4.1
+  COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+
+jobs:
+  verifier:
+    name: Verification GitOps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lire la cle publique et le script sur la branche cible
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          mkdir -p "$RUNNER_TEMP/base"
+          git show "origin/${BASE_REF}:cosign.pub" > "$RUNNER_TEMP/base/cosign.pub"
+          if git show "origin/${BASE_REF}:.github/scripts/verifier-images.sh" > "$RUNNER_TEMP/base/verifier-images.sh" 2>/dev/null; then
+            echo "Script de verification : version de ${BASE_REF}"
+          else
+            cp .github/scripts/verifier-images.sh "$RUNNER_TEMP/base/verifier-images.sh"
+            echo "::warning::Script absent de ${BASE_REF} : version de la PR (premiere PR seulement)"
+          fi
+          # Versions deja fusionnees (vides si deploy/gitops n'existe pas encore sur main)
+          for env_cible in staging demo; do
+            git show "origin/${BASE_REF}:deploy/gitops/${env_cible}/source.yaml" 2>/dev/null \
+              | yq -r '.spec.ref.tag' > "$RUNNER_TEMP/base/${env_cible}-tag.txt" || true
+          done
+
+      - name: Installer Cosign (version et empreinte fixees)
+        run: |
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign
+          rm cosign
+
+      - name: Verifier staging et demo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PUB: ${{ runner.temp }}/base/cosign.pub
+        run: |
+          set -euo pipefail
+          tag_de() { yq -r '.spec.ref.tag' "deploy/gitops/$1/source.yaml"; }
+          for env_cible in staging demo; do
+            echo "== ${env_cible}"
+            [ -f "deploy/gitops/${env_cible}/source.yaml" ] && [ -f "deploy/gitops/${env_cible}/release.yaml" ] \
+              || { echo "::error::deploy/gitops/${env_cible} incomplet"; exit 1; }
+            bash "$RUNNER_TEMP/base/verifier-images.sh" "$(tag_de "$env_cible")" "deploy/gitops/${env_cible}/release.yaml"
+          done
+          # Promotion : demo recoit seulement la version deja en staging sur main
+          # (ou garde sa version actuelle ; la premiere fois, la version de staging de cette PR)
+          STAGING_MAIN="$(cat "$RUNNER_TEMP/base/staging-tag.txt")"
+          DEMO_MAIN="$(cat "$RUNNER_TEMP/base/demo-tag.txt")"
+          [ -n "$STAGING_MAIN" ] && [ "$STAGING_MAIN" != "null" ] || STAGING_MAIN="$(tag_de staging)"
+          DEMO="$(tag_de demo)"
+          if [ "$DEMO" != "$STAGING_MAIN" ] && [ "$DEMO" != "$DEMO_MAIN" ]; then
+            echo "::error::demo ($DEMO) doit recevoir la version deja en staging sur main ($STAGING_MAIN)"
+            exit 1
+          fi
+          echo "Promotion OK : staging sur main = ${STAGING_MAIN}, demo = ${DEMO}"
