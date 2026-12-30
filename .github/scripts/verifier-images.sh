@@ -24,7 +24,7 @@ SOURCE_ATTENDUE="git+https://github.com/${GITHUB_REPOSITORY}@refs/tags/${TAG}"
 erreur() { echo "::error::$*" >&2; exit 1; }
 
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || erreur "Tag invalide : $TAG (attendu vX.Y.Z)"
-[ -s "$COSIGN_PUB" ] || erreur "Cle publique introuvable : $COSIGN_PUB"
+[[ -s "$COSIGN_PUB" ]] || erreur "Cle publique introuvable : $COSIGN_PUB"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -33,19 +33,19 @@ trap 'rm -rf "$TMP"' EXIT
 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern digests.txt --dir "$TMP" \
   || erreur "Release $TAG ou son digests.txt introuvable"
 sort "$TMP/digests.txt" > "$TMP/attendus.txt"
-[ "$(wc -l < "$TMP/attendus.txt")" -eq 11 ] || erreur "digests.txt de $TAG : 11 lignes attendues"
+[[ "$(wc -l < "$TMP/attendus.txt")" -eq 11 ]] || erreur "digests.txt de $TAG : 11 lignes attendues"
 
 for service in $SERVICES; do
   ligne="$(grep -E "^${service} " "$TMP/attendus.txt" || true)"
-  [ "$(printf '%s\n' "$ligne" | grep -c .)" -eq 1 ] || erreur "$TAG : une ligne attendue pour $service"
+  [[ "$(printf '%s\n' "$ligne" | grep -c .)" -eq 1 ]] || erreur "$TAG : une ligne attendue pour $service"
   [[ "$ligne" =~ ^${service}\ ghcr\.io/${PROPRIETAIRE}/bloodlink-${service}@sha256:[0-9a-f]{64}$ ]] \
     || erreur "$TAG : ligne invalide pour $service : $ligne"
 done
 cut -d' ' -f2 "$TMP/attendus.txt" > "$TMP/refs.txt"
 
 # ---- 2. release.yaml de l'environnement = exactement ces digests ----
-if [ -n "$RELEASE_YAML" ]; then
-  [ -s "$RELEASE_YAML" ] || erreur "Fichier introuvable : $RELEASE_YAML"
+if [[ -n "$RELEASE_YAML" ]]; then
+  [[ -s "$RELEASE_YAML" ]] || erreur "Fichier introuvable : $RELEASE_YAML"
   yq -r '.spec.postRenderers[0].kustomize.images[] | .name + "@" + .digest' "$RELEASE_YAML" | sort > "$TMP/gitops.txt"
   if ! diff -u "$TMP/refs.txt" "$TMP/gitops.txt"; then
     erreur "$RELEASE_YAML ne contient pas exactement les 11 digests de la release $TAG"

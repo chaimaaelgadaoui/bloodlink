@@ -16,7 +16,7 @@ case "$ENV_CIBLE" in
   *) echo "Environnement inconnu : $ENV_CIBLE (staging ou demo)" >&2; exit 1 ;;
 esac
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag invalide : $TAG (attendu vX.Y.Z)" >&2; exit 1; }
-[ -s "$DIGESTS" ] || { echo "Fichier vide ou absent : $DIGESTS" >&2; exit 1; }
+[[ -s "$DIGESTS" ]] || { echo "Fichier vide ou absent : $DIGESTS" >&2; exit 1; }
 
 DOSSIER="deploy/gitops/${ENV_CIBLE}"
 mkdir -p "$DOSSIER"
@@ -92,7 +92,7 @@ spec:
         images:
 EOF
   while read -r service ref; do
-    [ -n "${service}" ] || continue
+    [[ -n "${service}" ]] || continue
     printf '          - name: %s\n            digest: %s\n' "${ref%@*}" "${ref#*@}"
   done < <(sort "$DIGESTS")
 } > "${DOSSIER}/release.yaml"

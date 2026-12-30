@@ -91,7 +91,7 @@ jobs:
           COSIGN_PUB: ${{ runner.temp }}/base/cosign.pub
         run: |
           set -euo pipefail
-          tag_de() { yq -r '.spec.ref.tag' "deploy/gitops/$1/source.yaml"; }
+          tag_de() { local env_cible="$1"; yq -r '.spec.ref.tag' "deploy/gitops/${env_cible}/source.yaml"; }
           STAGING_MAIN="$(cat "$RUNNER_TEMP/base/staging-tag.txt")"
           DEMO_MAIN="$(cat "$RUNNER_TEMP/base/demo-tag.txt")"
           [ "$STAGING_MAIN" != "null" ] || STAGING_MAIN=""
