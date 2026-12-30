@@ -232,6 +232,17 @@ postgres:
     - { name: loyalty_db, user: loyalty }
     - { name: notification_db, user: notification }
 
+# Sauvegarde chiffree quotidienne [SCRUM-266] : desactivee tant que l'image bloodlink-backup n'est pas publiee
+# et que le Secret bloodlink-sauvegarde n'existe pas (docs/sauvegarde.md).
+sauvegarde:
+  enabled: false
+  schedule: "0 2 * * *"         # tous les jours a 2 h (heure du Maroc)
+  delaiMaxSecondes: 1800
+  espaceTemporaire: 256Mi       # fichier chiffre en cours d'envoi (un seul a la fois)
+  resources:
+    requests: { cpu: 20m, memory: 64Mi, ephemeral-storage: 64Mi }
+    limits: { cpu: 500m, memory: 192Mi, ephemeral-storage: 320Mi }
+
 kafka:
   enabled: true
   image: apache/kafka:3.8.0
