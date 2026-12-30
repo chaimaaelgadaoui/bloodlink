@@ -89,6 +89,9 @@ services:
       SPRING_DATASOURCE_USERNAME: auth
       TOTP_OBLIGATOIRE: "true"
       ADMIN_REINITIALISER_2FA: "false"
+      # Adresse du site dans les liens envoyes par e-mail (activation d'un centre) : bloodlink.frontend-url.
+      # Avec l'Ingress : le nom d'hote public ; sans (kind + port-forward) : http://localhost:5173.
+      BLOODLINK_FRONTENDURL: '{{ if .Values.ingress.enabled }}http://{{ .Values.ingress.host }}{{ else }}http://localhost:5173{{ end }}'
       # Staging : e-mails captures par Mailpit (values-demo.yaml passe a Gmail)
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
