@@ -411,3 +411,17 @@ Requêtes de sécurité (Grafana → Explore → Loki) :
 | Connexions refusées | `{namespace="staging", app="auth-service"} \|~ "(?i)echec\|failed\|refus"` |
 | Alertes Falco | `{namespace="falco"} \|= "Priority"` |
 | Accès aux données d'un donneur (audit) | `{namespace="staging", app="donor-service"} \|= "audit"` |
+
+## Tableau de bord « BloodLink - santé et sécurité » [SCRUM-264, SCRUM-265]
+
+Fichier `deploy/monitoring/tableau-bord-bloodlink.yaml` (ConfigMap `grafana_dashboard=1`, chargée seule par Grafana, appliquée par `installer-monitoring.sh`). Grafana → Dashboards → « BloodLink - santé et sécurité ».
+
+| Panneau | Source | À quoi il sert |
+| --- | --- | --- |
+| Pods prêts par service | kube-state-metrics | un service à 0 = panne (alerte `DeploymentSansReplique`) |
+| CPU réservé, mémoire de la VM | kube-state-metrics, node-exporter | prévenir une panne comme celle du 30/12 (CPU réservé 98 %) |
+| Services Java joignables (`up`) | `/actuator/prometheus` | 1 = le service répond (alerte `ServiceArrete`) ; nécessite `monitoring.enabled=true` dans la release déployée |
+| Redémarrages de conteneurs | kube-state-metrics | crash ou manque de mémoire en boucle |
+| Attaques bloquées par le WAF (403) | Loki, journaux du WAF | injections SQL, XSS… bloquées par OWASP CRS |
+| Requêtes refusées (401) | Loki, journaux du WAF | jetons absents, expirés ou falsifiés ; un pic = tentative d'accès |
+| Dernières attaques bloquées | Loki | règle, URI et score de chaque blocage (e-mails et jetons masqués) |
