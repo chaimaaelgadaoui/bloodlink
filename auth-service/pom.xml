@@ -31,7 +31,7 @@
 		<!-- CVE-2026-118028 : Tomcat corrige, a retirer au passage a Spring Boot 4.2 -->
 		<tomcat.version>11.0.29</tomcat.version>
 		<spring-cloud.version>2025.1.4</spring-cloud.version>
-		<jjwt.version>0.12.6</jjwt.version>
+		<jjwt.version>0.13.0</jjwt.version>
 	</properties>
 	<dependencies>
 		<!-- Envoi de l'email de verification [verification email] -->
