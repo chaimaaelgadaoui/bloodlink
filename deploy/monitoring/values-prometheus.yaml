@@ -1,0 +1,74 @@
+# Prometheus [SCRUM-264] : chart prometheus-community/prometheus (version epinglee dans installer-monitoring.sh).
+# Namespace "monitoring", hors du chart BloodLink et hors de Flux. Reserve minimale : la VM n'a que 2 vCPU.
+alertmanager:
+  enabled: false          # les alertes sont visibles dans Grafana ; pas de service d'envoi a heberger
+prometheus-pushgateway:
+  enabled: false
+kube-state-metrics:
+  enabled: true           # etat des pods (Running, redemarrages) pour le tableau de bord
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 100m, memory: 96Mi }
+prometheus-node-exporter:
+  enabled: true           # CPU, memoire et disque de la VM (alerte memoire > 85 %)
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { cpu: 100m, memory: 48Mi }
+
+server:
+  retention: 3d           # peu de disque : la VM est petite
+  persistentVolume:
+    enabled: true
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    fsGroup: 65534
+    seccompProfile: { type: RuntimeDefault }
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+  service:
+    type: ClusterIP       # jamais expose sur Internet
+
+# Les 10 services Java de staging et demo : /actuator/prometheus (un seul job, decouverte par etiquette)
+extraScrapeConfigs: |
+  - job_name: bloodlink
+    metrics_path: /actuator/prometheus
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [staging, demo] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_part_of]
+        regex: bloodlink
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: http
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        target_label: service
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: environnement
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: bloodlink
+        rules:
+          - alert: ServiceArrete
+            expr: up{job="bloodlink"} == 0
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "{{ $labels.service }} ({{ $labels.environnement }}) ne repond plus a Prometheus depuis 2 minutes"
+          - alert: MemoireVmElevee
+            expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.85
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "Memoire de la VM a {{ $value | humanizePercentage }} (seuil 85 %)"
