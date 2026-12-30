@@ -241,6 +241,10 @@ ingress:
     enabled: false
     issuer: letsencrypt-prod      # ClusterIssuer cree par deploy/https/installer-cert-manager.sh (letsencrypt-staging pour essayer)
 
+# Monitoring [SCRUM-264] : autorise Prometheus (namespace monitoring, deploy/monitoring/) a lire les metriques.
+monitoring:
+  enabled: false
+
 # Isolation reseau [SCRUM-261] : tout est refuse, seuls les flux de docs/flux-reseau.md sont autorises.
 # Les flux eureka, kafka, config-server, base de donnees, redis et mailpit sont deduits des services ci-dessus.
 # Necessite un plugin reseau qui applique les NetworkPolicy (K3s : oui, kind par defaut : non).

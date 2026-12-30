@@ -128,6 +128,33 @@ spec:
         - { protocol: TCP, port: 8089 }
 {{- end }}
 {{- end }}
+{{- if .Values.monitoring.enabled }}
+---
+# 3 ter. Monitoring [SCRUM-264] : Prometheus (namespace monitoring) lit /actuator/prometheus des services Java.
+# Lecture seule, ports HTTP des services uniquement (8080 a 8087). Rien d'autre ne vient du namespace monitoring.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: autoriser-prometheus
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              app.kubernetes.io/component: server
+      ports:
+        {{- range untilStep 8080 8088 1 }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
+{{- end }}
 {{- /* 4. Entrees : une politique par pod appele */}}
 {{- range $cible := uniq $cibles }}
 ---
