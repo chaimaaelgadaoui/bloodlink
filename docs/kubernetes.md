@@ -180,6 +180,7 @@ Fin d'intervention : prévenir la responsable Terraform pour refermer le port 22
 | SSH : `Connection timed out` | Port 22 fermé, ou IP publique du PC changée (box redémarrée) | Vérifier son IP (`https://api.ipify.org`) et la faire mettre à jour dans la règle Terraform |
 | Demo : e-mails non envoyés, journal `534-5.7.9 Application-specific password required` | Le Secret contient le mot de passe normal du compte Gmail, pas un mot de passe d'application (16 caractères) | Créer un mot de passe d'application, remplacer la clé `gmail-mot-de-passe-app`, puis `kubectl rollout restart deployment auth-service notification-service -n demo` |
 | `helm history` : révision « failed: context canceled » | Commande `helm` interrompue (Ctrl + C) | Relancer la même commande : Helm reprend proprement |
+| Mise à jour : pods `Pending` « Insufficient cpu », Kafka bloqué, la gateway répond 503 (« No servers available ») | Le processeur réservé dépassait 90 % : staging + demo + Flux + K3s, et Kubernetes créait un pod en plus par service pendant la mise à jour (incident du 30/12, 1ʳᵉ promotion Flux) | Corrigé en v1.0.3 : mise à jour sans pod en plus (`maxSurge: 0`, `maxUnavailable: 1`) et réservations revues. Sur le moment : mettre demo en pause (section 10.6), puis demander à Flux de réessayer (section 10.4). Avant toute nouvelle installation : `kubectl describe node` (« Allocated resources ») |
 
 ## 9. Isolation réseau (NetworkPolicy) [SCRUM-261]
 
@@ -252,6 +253,14 @@ créée sur la VM : l'IP n'est jamais commitée.
 
 Si une mise à jour échoue (pods non prêts), Flux revient **automatiquement** à la version précédente
 (`upgrade.remediation.strategy: rollback`).
+Exception : la **toute première** mise à jour après la mise en service. Flux n'a pas encore de version
+« à lui » pour revenir en arrière (`Stalled`, `MissingRollbackTarget`). Une fois la cause corrigée,
+demander à Flux de réessayer, sans `rollout restart` (la détection de dérive l'annulerait) :
+`kubectl -n <env> annotate helmrelease bloodlink reconcile.fluxcd.io/requestedAt="$(date +%s)" reconcile.fluxcd.io/forceAt="$(date +%s)" --overwrite`
+
+Depuis la v1.0.3, chaque Deployment se met à jour **sans pod en plus** : l'ancien pod s'arrête avant que
+le nouveau démarre. Chaque service est donc **coupé quelques secondes** pendant une mise à jour
+(accepté : la VM n'a pas de réserve de processeur). Les volumes `ReadWriteOnce` gardent `Recreate`.
 
 ### 10.5 Revenir à la version précédente
 
