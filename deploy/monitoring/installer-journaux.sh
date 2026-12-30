@@ -5,8 +5,8 @@
 # Puis relancer installer-monitoring.sh : Grafana recoit la source de donnees Loki (values-grafana.yaml).
 set -euo pipefail
 
-VERSION_LOKI="${VERSION_LOKI:-}"     # a relever : helm search repo grafana/loki
-VERSION_ALLOY="${VERSION_ALLOY:-}"   # a relever : helm search repo grafana/alloy
+VERSION_LOKI="${VERSION_LOKI:-7.8.0}"    # verifiee le 30/12/2026 : helm search repo grafana/loki
+VERSION_ALLOY="${VERSION_ALLOY:-1.17.0}" # verifiee le 30/12/2026 : helm search repo grafana/alloy
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 KUBECTL="k3s kubectl"
 DOSSIER="$(dirname "$0")"

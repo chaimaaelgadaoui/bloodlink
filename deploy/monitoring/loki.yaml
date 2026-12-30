@@ -1,5 +1,5 @@
 # Loki en un seul processus, stockage sur le disque de la VM [SCRUM-265]
-# Chart grafana/loki, version epinglee dans installer-monitoring.sh.
+# Chart grafana/loki, version epinglee dans installer-journaux.sh.
 deploymentMode: SingleBinary
 
 loki:

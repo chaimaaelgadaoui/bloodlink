@@ -380,10 +380,11 @@ Installés dans le namespace `monitoring`, à côté de Prometheus et Grafana (S
 Installation (après `installer-monitoring.sh`) :
 
 ```bash
-sudo bash deploy/monitoring/installer-journaux.sh                      # affiche les versions à épingler
-sudo VERSION_LOKI=<x.y.z> VERSION_ALLOY=<x.y.z> bash deploy/monitoring/installer-journaux.sh
+sudo bash deploy/monitoring/installer-journaux.sh                       # Loki 7.8.0, Alloy 1.17.0 (épinglées)
 sudo bash deploy/monitoring/installer-monitoring.sh                     # Grafana reçoit la source Loki
 ```
+
+**Données personnelles (loi 09-08, RGPD).** Avant stockage, Alloy masque les adresses e-mail (`***@domaine`), les jetons JWT et les codes à usage unique écrits en mode développement. Les journaux restent 7 jours, puis sont supprimés. Grafana n'est accessible que par tunnel SSH, avec le compte admin du Secret `grafana-admin`. Le code ne journalise ni mot de passe ni jeton : seuls l'identifiant de l'utilisateur et, à l'envoi d'un code, son e-mail (masqué).
 
 Requêtes de sécurité (Grafana → Explore → Loki) :
 

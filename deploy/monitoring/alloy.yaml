@@ -1,5 +1,5 @@
 # Grafana Alloy : collecte des journaux des pods et envoi a Loki [SCRUM-265]
-# Chart grafana/alloy, version epinglee dans installer-monitoring.sh.
+# Chart grafana/alloy, version epinglee dans installer-journaux.sh.
 # Les journaux sont lus par l'API Kubernetes (pods/log) : aucun volume de l'hote, aucun privilege.
 controller:
   type: deployment
@@ -44,6 +44,26 @@ alloy:
 
       loki.source.kubernetes "pods" {
         targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.masquage.receiver]
+      }
+
+      // Donnees personnelles et secrets masques AVANT stockage (loi 09-08, RGPD)
+      loki.process "masquage" {
+        // Codes a usage unique ecrits en mode developpement (OTP, verification d'e-mail)
+        stage.replace {
+          expression = `(?:Code de connexion pour \S+ : |Code de verification \[DEV\] pour l'utilisateur \S+ : )(\d{4,8})`
+          replace    = "******"
+        }
+        // Jetons JWT (en-tete.charge.signature)
+        stage.replace {
+          expression = `(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)`
+          replace    = "[jeton masque]"
+        }
+        // Adresses e-mail : seule la partie apres @ est conservee
+        stage.replace {
+          expression = `([A-Za-z0-9._%+-]+)@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`
+          replace    = "***"
+        }
         forward_to = [loki.write.local.receiver]
       }
 
