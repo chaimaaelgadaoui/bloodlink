@@ -57,7 +57,13 @@ jobs:
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bloodlink-${{ matrix.service }}" >> "$GITHUB_ENV"
 
       - name: Construire l'image (sans la publier)
-        run: docker build -t "${IMAGE}:${GITHUB_REF_NAME}" "${{ matrix.service }}"
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          # Frontend : API appelee sur la meme origine (/api via l'Ingress Kubernetes) [SCRUM-107]
+          ARGS=()
+          if [ "$SERVICE" = "frontend" ]; then ARGS=(--build-arg VITE_API_URL=); fi
+          docker build "${ARGS[@]}" -t "${IMAGE}:${GITHUB_REF_NAME}" "$SERVICE"
 
       # ---- Controle N-6 : memes regles que images.yml, AVANT toute publication ----
       - name: Utilisateur non-root et image sans outils de compilation

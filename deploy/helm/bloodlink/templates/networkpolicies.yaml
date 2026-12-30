@@ -1,0 +1,162 @@
+{{- /*
+NetworkPolicy [SCRUM-261] : tout est refuse (entree et sortie), puis chaque flux connu est autorise.
+Les flux sont deduits de values.yaml (eureka, kafka, base de donnees, config-server, redis, mailpit)
+et de networkPolicy.appels / networkPolicy.routesGateway. Matrice : docs/flux-reseau.md.
+Un flux = une regle de SORTIE chez l'appelant + une regle d'ENTREE chez l'appele.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+{{- $flux := list }}
+{{- range $nom, $svc := .Values.services }}
+{{- if $svc.enabled }}
+{{- if $svc.eureka }}
+{{- $flux = append $flux (dict "de" $nom "vers" "eureka-server" "port" (index $.Values.services "eureka-server").port) }}
+{{- end }}
+{{- if $svc.kafka }}
+{{- $flux = append $flux (dict "de" $nom "vers" "kafka" "port" 29092) }}
+{{- end }}
+{{- if or (hasKey (default dict $svc.env) "SPRING_CONFIG_IMPORT") }}
+{{- $flux = append $flux (dict "de" $nom "vers" "config-server" "port" (index $.Values.services "config-server").port) }}
+{{- end }}
+{{- if or (hasKey (default dict $svc.env) "SPRING_DATASOURCE_URL") (hasKey (default dict $svc.env) "DB_URL") }}
+{{- $flux = append $flux (dict "de" $nom "vers" "postgres" "port" 5432) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $flux = append $flux (dict "de" "kafka-topics" "vers" "kafka" "port" 29092) }}
+{{- $flux = append $flux (dict "de" "api-gateway" "vers" "redis" "port" 6379) }}
+{{- range .Values.networkPolicy.routesGateway }}
+{{- $flux = append $flux (dict "de" "api-gateway" "vers" . "port" (index $.Values.services .).port) }}
+{{- end }}
+{{- range .Values.networkPolicy.appels }}
+{{- $flux = append $flux (dict "de" .de "vers" .vers "port" (index $.Values.services .vers).port) }}
+{{- end }}
+{{- if .Values.mailpit.enabled }}
+{{- $flux = append $flux (dict "de" "auth-service" "vers" "mailpit" "port" 1025) }}
+{{- $flux = append $flux (dict "de" "notification-service" "vers" "mailpit" "port" 1025) }}
+{{- end }}
+{{- $cibles := list }}
+{{- $sources := list }}
+{{- range $flux }}
+{{- $cibles = append $cibles .vers }}
+{{- $sources = append $sources .de }}
+{{- end }}
+---
+# 1. Refus par defaut
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: refus-par-defaut
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# 2. DNS du cluster : indispensable avec un refus par defaut
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: autoriser-dns
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+{{- if .Values.ingress.enabled }}
+---
+# 3. Internet : seul Traefik (Ingress de K3s) atteint la gateway et le frontend
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: autoriser-traefik
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [api-gateway, frontend] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - { protocol: TCP, port: 8080 }
+{{- end }}
+{{- /* 4. Entrees : une politique par pod appele */}}
+{{- range $cible := uniq $cibles }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: entrees-{{ $cible }}
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $cible }}
+  policyTypes: [Ingress]
+  ingress:
+    {{- range $flux }}
+    {{- if eq .vers $cible }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .de }}
+      ports:
+        - { protocol: TCP, port: {{ .port }} }
+    {{- end }}
+    {{- end }}
+{{- end }}
+{{- /* 5. Sorties : une politique par pod appelant */}}
+{{- range $source := uniq $sources }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sorties-{{ $source }}
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $source }}
+  policyTypes: [Egress]
+  egress:
+    {{- range $flux }}
+    {{- if eq .de $source }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .vers }}
+      ports:
+        - { protocol: TCP, port: {{ .port }} }
+    {{- end }}
+    {{- end }}
+    {{- if and (not $.Values.mailpit.enabled) (or (eq $source "auth-service") (eq $source "notification-service")) }}
+    # Gmail (SMTP 587) : Internet, hors reseaux prives
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - { protocol: TCP, port: 587 }
+    {{- end }}
+{{- end }}
+{{- end }}

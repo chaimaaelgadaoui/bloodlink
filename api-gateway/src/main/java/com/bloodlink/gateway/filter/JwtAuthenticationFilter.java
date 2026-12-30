@@ -1,10 +1,10 @@
 package com.bloodlink.gateway.filter;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -20,14 +20,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.List;
 
 /**
  * Filtre global de la gateway [SCRUM-61] :
- * - verifie le JWT de chaque requete (signature + expiration), sinon 401 ;
+ * - verifie le JWT de chaque requete, sinon 401 : signature RS256 avec la cle PUBLIQUE (JWT_CLE_PUBLIQUE),
+ *   kid de cette cle, emetteur (iss) et expiration. Tout autre algorithme (HS256, none, RS512...) est refuse ;
  * - transmet l'identite aux services via X-User-Id, X-User-Role, X-User-Email.
  */
 @Component
@@ -47,13 +48,23 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/auth/resend-verification",
             "/api/auth/2fa/setup-connexion",
             "/api/auth/activer-compte", // [SCRUM-251] le centre choisit son mot de passe (pas encore de jeton)
+            "/api/auth/.well-known/jwks.json", // [RS256] cle publique des jetons (aucun secret)
             "/api/public/reserves", // reserves de sang visibles sans connexion (page d'accueil)
             "/actuator/health");
 
-    private final SecretKey key;
+    private static final String TOKEN_INVALIDE = "Token invalide ou expire";
 
-    public JwtAuthenticationFilter(@Value("${jwt.secret}") String secret) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+    /** Seul algorithme accepte : celui de l'auth-service. */
+    static final String ALGORITHME = "RS256";
+
+    private final JwtParser parser;
+    private final String kidAttendu;
+
+    public JwtAuthenticationFilter(@Value("${jwt.cle-publique:}") String clePubliqueBase64,
+                                   @Value("${jwt.emetteur:bloodlink-auth}") String emetteur) {
+        RSAPublicKey clePublique = ClesRsa.lirePublique(clePubliqueBase64, "JWT_CLE_PUBLIQUE");
+        this.kidAttendu = ClesRsa.kid(clePublique);
+        this.parser = Jwts.parser().verifyWith(clePublique).requireIssuer(emetteur).build();
     }
 
     @Override
@@ -81,19 +92,23 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         }
         String token = authorization.substring(7).trim();
 
-        // 4. Verification de la signature et de l'expiration
+        // 4. Verification : signature (cle publique), algorithme RS256, kid, emetteur et expiration
         Claims claims;
         try {
-            claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            Jws<Claims> jws = parser.parseSignedClaims(token);
+            if (!ALGORITHME.equals(jws.getHeader().getAlgorithm()) || !kidAttendu.equals(jws.getHeader().getKeyId())) {
+                return refuser(echange, TOKEN_INVALIDE);
+            }
+            claims = jws.getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            return refuser(echange, "Token invalide ou expire");
+            return refuser(echange, TOKEN_INVALIDE);
         }
 
         String userId = claims.getSubject();
         String role = claims.get("role", String.class);
         String email = claims.get("email", String.class);
-        if (userId == null || role == null) {
-            return refuser(echange, "Token invalide ou expire");
+        if (userId == null || role == null || claims.getExpiration() == null) {
+            return refuser(echange, TOKEN_INVALIDE);
         }
 
         // [SCRUM-251] Espace administrateur : seul le role ADMIN passe (403 sinon).
