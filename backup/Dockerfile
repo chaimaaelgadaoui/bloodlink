@@ -2,7 +2,9 @@
 # pg_dump + age (chiffrement) + curl (envoi vers le stockage Blob Azure). Aucun compilateur.
 FROM alpine:3.21.3
 
-RUN apk add --no-cache postgresql16-client age curl ca-certificates \
+# apk upgrade : corrige les failles deja resolues dans l'index Alpine (ex. OpenSSL CVE-2026-31789)
+RUN apk upgrade --no-cache \
+    && apk add --no-cache postgresql16-client age curl ca-certificates \
     && addgroup -S -g 10001 bloodlink && adduser -S -u 10001 -G bloodlink -H -s /sbin/nologin bloodlink
 
 COPY sauvegarder.sh restaurer.sh /usr/local/bin/
