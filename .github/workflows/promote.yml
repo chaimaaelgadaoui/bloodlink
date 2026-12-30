@@ -2,8 +2,8 @@
 # Lancement manuel seulement, depuis main. Le workflow :
 #   1. controle la demande (version vX.Y.Z ; demo = la version deja en staging sur main,
 #      ou une version que demo a deja eue : c'est aussi la facon de revenir en arriere) ;
-#   2. verifie les 11 images de la release avec cosign (signature, SBOM, provenance), cle publique de main ;
-#   3. ecrit deploy/gitops/<env>/ avec ecrire-gitops.sh (chart fige au tag + 11 digests) ;
+#   2. verifie les images de la release avec cosign (signature, SBOM, provenance), cle publique de main ;
+#   3. ecrit deploy/gitops/<env>/ avec ecrire-gitops.sh (chart fige au tag + digests) ;
 #   4. pousse la branche promotion/<env>-<version>. Il NE fusionne rien et n'ouvre pas la PR :
 #      une personne ouvre la PR (les checks obligatoires se lancent, dont GitOps verify),
 #      une AUTRE personne l'approuve, puis Flux applique la version sur la VM.
@@ -79,7 +79,7 @@ jobs:
           sudo install -m 0755 cosign /usr/local/bin/cosign
           rm cosign
 
-      - name: Verifier les 11 images (cosign, cle publique de main)
+      - name: Verifier les images (cosign, cle publique de main)
         env:
           GH_TOKEN: ${{ github.token }}
           COSIGN_PUB: cosign.pub

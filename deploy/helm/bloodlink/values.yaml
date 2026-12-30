@@ -94,7 +94,7 @@ services:
       ADMIN_REINITIALISER_2FA: "false"
       # Adresse du site dans les liens envoyes par e-mail (activation d'un centre) : bloodlink.frontend-url.
       # Avec l'Ingress : le nom d'hote public ; sans (kind + port-forward) : http://localhost:5173.
-      BLOODLINK_FRONTENDURL: '{{ if .Values.ingress.enabled }}http://{{ .Values.ingress.host }}{{ else }}http://localhost:5173{{ end }}'
+      BLOODLINK_FRONTENDURL: '{{ if .Values.ingress.enabled }}{{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}{{ else }}http://localhost:5173{{ end }}'
       # Staging : e-mails captures par Mailpit (values-demo.yaml passe a Gmail)
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
@@ -234,6 +234,12 @@ ingress:
   enabled: false
   className: traefik
   host: ""
+  # HTTPS [SCRUM-261] : certificat Let's Encrypt obtenu et renouvele par cert-manager (docs/https.md).
+  # Redirection HTTP -> HTTPS et en-tete HSTS par Traefik. Le nom d'hote doit etre un vrai nom public
+  # (bloodlink-demo.<region>.cloudapp.azure.com) : Let's Encrypt refuse les noms nip.io.
+  tls:
+    enabled: false
+    issuer: letsencrypt-prod      # ClusterIssuer cree par deploy/https/installer-cert-manager.sh (letsencrypt-staging pour essayer)
 
 # Monitoring [SCRUM-264] : autorise Prometheus (namespace monitoring, deploy/monitoring/) a lire les metriques.
 monitoring:

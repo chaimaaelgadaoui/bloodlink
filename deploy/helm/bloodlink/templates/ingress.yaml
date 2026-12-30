@@ -1,18 +1,34 @@
 {{- /*
-Entree HTTP unique [SCRUM-107] : / -> frontend, /api -> api-gateway (ou -> waf -> api-gateway si waf.enabled, N-24).
+Entree unique [SCRUM-107] : / -> frontend, /api -> api-gateway (ou -> waf -> api-gateway si waf.enabled, N-24).
 Le frontend et l'API ont la meme origine : pas de CORS a ouvrir.
 Ni /actuator, ni Eureka, ni Mailpit ne sont exposes.
+HTTPS [SCRUM-261] (ingress.tls.enabled) : certificat cert-manager + Let's Encrypt, en-tete HSTS, et un second Ingress
+sur le port 80 qui redirige tout vers HTTPS. Le defi ACME de cert-manager (/.well-known/acme-challenge/<jeton>) a un chemin
+plus precis : Traefik le sert AVANT la redirection.
 */ -}}
 {{- if .Values.ingress.enabled }}
 {{- $host := required "ingress.host est obligatoire quand ingress.enabled=true" .Values.ingress.host }}
+{{- $tls := .Values.ingress.tls }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: bloodlink
   labels:
     {{- include "bloodlink.labels" . | nindent 4 }}
+  {{- if $tls.enabled }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ $tls.issuer | quote }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ printf "%s-en-tetes-securite@kubernetescrd" .Release.Namespace | quote }}
+  {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
+  {{- if $tls.enabled }}
+  tls:
+    - hosts: [{{ $host | quote }}]
+      secretName: bloodlink-tls
+  {{- end }}
   rules:
     - host: {{ $host | quote }}
       http:
@@ -25,4 +41,27 @@ spec:
             pathType: Prefix
             backend:
               service: { name: frontend, port: { number: 8080 } }
+{{- if $tls.enabled }}
+---
+# Port 80 : redirection permanente vers HTTPS (jamais atteint par le backend)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bloodlink-http
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: {{ printf "%s-redirection-https@kubernetescrd" .Release.Namespace | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 8080 } }
+{{- end }}
 {{- end }}

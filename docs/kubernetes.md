@@ -295,8 +295,25 @@ contenait la version telle quelle ; Flux construit le chart depuis Git en versio
 est interdit dans une étiquette : Kubernetes refuse alors toute la mise à jour (sans rien modifier). Ne pas
 revenir à v1.0.0 ou v1.0.1 avec Flux : le premier test de retour arrière se fait entre v1.0.3 et v1.0.2.
 
-Preuve du test de retour arrière (à compléter après la mise en service) : capture de la PR de promotion
-vers la version précédente, de `helm history bloodlink -n staging` et du test après déploiement vert.
+Preuve du test de retour arrière (30/12, staging, tout par Flux, aucune commande sur la VM) :
+
+| Étape | PR | Promotion | Test après déploiement |
+| --- | --- | --- | --- |
+| v1.0.2 → v1.0.3 (mise à jour) | #222 | n°2 | run n°3 vert |
+| v1.0.3 → v1.0.2 (**retour arrière**) | #227 | n°4 | run n°4 vert |
+| v1.0.2 → v1.0.3 (retour à la version actuelle) | #228 | n°5 | run n°5 vert |
+
+`helm history` : révision 15 en `deployed` (chart `0.1.0+e2a0ce9fa7ff` = tag v1.0.3). Le WAF a été testé
+entre les deux (requête normale 200, injection SQL et XSS 403).
+
+**Version intermédiaire** (risque KK-13) : à chaque promotion, Flux relit les digests (`bloodlink-etat`,
+toutes les 2 min) avant le chart au nouveau tag (`bloodlink-chart`, toutes les 5 min). Il fait donc une
+révision « images N + chart N−1 », puis la bonne (ici v14 puis v15). Sans effet quand le code ne change pas
+avec le chart ; sinon, courte panne possible, réparée seule à la révision suivante.
+
+**Branches de promotion** : le robot réutilise le nom `promotion/<env>-<version>`. Elles sont supprimées
+automatiquement après la fusion (réglage du dépôt « Automatically delete head branches ») ; sinon, une
+2ᵉ promotion de la même version (retour arrière) échoue : « la branche existe déjà ».
 
 ### 10.6 Mettre demo en pause
 
@@ -366,3 +383,31 @@ HTTPS : N-9.
 
 Le namespace `monitoring` est en profil Pod Security `privileged` (et non `restricted`) : node-exporter lit le système de la VM. Les pods Prometheus et Grafana, eux, ont un contexte de sécurité restreint (non-root, sans privilèges, `seccomp`).
 Le tableau de bord exporté (JSON) et les captures des 10 services viendront après le déploiement.
+
+## Journaux : Loki et Grafana Alloy [SCRUM-265]
+
+Installés dans le namespace `monitoring`, à côté de Prometheus et Grafana (SCRUM-264), hors du chart et hors de Flux.
+
+| Composant | Rôle | Réservation |
+| --- | --- | --- |
+| Loki (un seul processus, disque de la VM) | stocke les journaux, **7 jours** puis suppression automatique | 25m CPU, 192 Mi |
+| Alloy | lit les journaux des pods de staging, demo, Traefik (kube-system) et Falco **par l'API Kubernetes** (pods/log), sans volume de l'hôte ni privilège | 10m CPU, 64 Mi |
+| Grafana | source de données « Loki » ajoutée dans `values-grafana.yaml` | — |
+
+Installation (après `installer-monitoring.sh`) :
+
+```bash
+sudo bash deploy/monitoring/installer-journaux.sh                       # Loki 7.8.0, Alloy 1.17.0 (épinglées)
+sudo bash deploy/monitoring/installer-monitoring.sh                     # Grafana reçoit la source Loki
+```
+
+**Données personnelles (loi 09-08, RGPD).** Avant stockage, Alloy masque les adresses e-mail (`***@domaine`), les jetons JWT et les codes à usage unique écrits en mode développement. Les journaux restent 7 jours, puis sont supprimés. Grafana n'est accessible que par tunnel SSH, avec le compte admin du Secret `grafana-admin`. Le code ne journalise ni mot de passe ni jeton : seuls l'identifiant de l'utilisateur et, à l'envoi d'un code, son e-mail (masqué).
+
+Requêtes de sécurité (Grafana → Explore → Loki) :
+
+| Question | Requête |
+| --- | --- |
+| Attaques bloquées par le WAF | `{namespace="staging", app="waf"} \|= "ruleId"` |
+| Connexions refusées | `{namespace="staging", app="auth-service"} \|~ "(?i)echec\|failed\|refus"` |
+| Alertes Falco | `{namespace="falco"} \|= "Priority"` |
+| Accès aux données d'un donneur (audit) | `{namespace="staging", app="donor-service"} \|= "audit"` |
