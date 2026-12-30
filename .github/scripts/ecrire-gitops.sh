@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ecrit l'etat voulu d'un environnement pour Flux [SCRUM-262 (N-10)].
 #   deploy/gitops/<env>/source.yaml  : le chart Helm fige au tag de la release
-#   deploy/gitops/<env>/release.yaml : la release Helm "bloodlink" et les 11 images par DIGEST
+#   deploy/gitops/<env>/release.yaml : la release Helm "bloodlink" et ses images par DIGEST
 # Usage : bash .github/scripts/ecrire-gitops.sh <staging|demo> <vX.Y.Z> <digests.txt>
 # Le fichier digests.txt vient de la release GitHub (release.yml) : "<service> <image>@sha256:<empreinte>".
 # Ce script n'ecrit que des fichiers : il ne verifie rien (voir verifier-images.sh) et ne contient aucun secret.
@@ -45,7 +45,7 @@ EOF
   cat <<EOF
 # Release Helm "bloodlink" de ${ENV_CIBLE^^} appliquee par Flux [SCRUM-262]
 # Fichier ecrit par .github/scripts/ecrire-gitops.sh : ne pas le modifier a la main.
-# Version : ${TAG}. Les 11 images sont designees par leur DIGEST (digests.txt de la release),
+# Version : ${TAG}. Les images sont designees par leur DIGEST (digests.txt de la release),
 # verifiees par cosign sur chaque PR (gitops-verify.yml) avant la fusion.
 # Aucun secret ici : le chart utilise le Secret bloodlink-secrets deja cree sur la VM.
 apiVersion: helm.toolkit.fluxcd.io/v2

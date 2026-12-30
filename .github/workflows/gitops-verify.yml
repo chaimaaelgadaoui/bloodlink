@@ -1,7 +1,7 @@
 # Verification GitOps [SCRUM-262 (N-10), EX-21, risques CE-9 et CE-10]
 # Check obligatoire, lance sur toute PR. Quand la PR touche deploy/gitops/ (l'etat que Flux applique sur la VM) :
 #   1. chaque environnement (staging, demo) designe une release vX.Y.Z existante ;
-#   2. son release.yaml contient EXACTEMENT les 11 digests du digests.txt de cette release ;
+#   2. son release.yaml contient EXACTEMENT les digests du digests.txt de cette release ;
 #   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
 #   4. chaque dossier contient EXACTEMENT ce que produit ecrire-gitops.sh pour cette version :
 #      aucun autre fichier, aucune autre ressource, aucun champ ajoute a la main (droits, valeurs, patchs) ;
