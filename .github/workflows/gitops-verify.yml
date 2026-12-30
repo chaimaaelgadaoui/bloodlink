@@ -1,5 +1,5 @@
 # Verification GitOps [SCRUM-262 (N-10), EX-21, risques CE-9 et CE-10]
-# Check obligatoire sur toute PR qui touche deploy/gitops/ (l'etat que Flux applique sur la VM) :
+# Check obligatoire, lance sur toute PR. Quand la PR touche deploy/gitops/ (l'etat que Flux applique sur la VM) :
 #   1. chaque environnement (staging, demo) designe une release vX.Y.Z existante ;
 #   2. son release.yaml contient EXACTEMENT les 11 digests du digests.txt de cette release ;
 #   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
@@ -12,13 +12,9 @@
 name: GitOps verify
 
 on:
+  # Sur TOUTES les PR (pas de filtre paths) : un check obligatoire doit toujours rendre un resultat.
+  # Si la PR ne touche ni deploy/gitops/ ni les scripts, la cle ou ce workflow, il reussit tout de suite.
   pull_request:
-    paths:
-      - 'deploy/gitops/**'
-      - '.github/scripts/verifier-images.sh'
-      - '.github/scripts/ecrire-gitops.sh'
-      - '.github/workflows/gitops-verify.yml'
-      - 'cosign.pub'
 
 permissions:
   contents: read
@@ -41,8 +37,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Commit de fusion de la PR et son premier parent (la branche cible) : suffit pour le diff
+          fetch-depth: 2
+
+      - name: La PR touche-t-elle l'etat GitOps ?
+        id: portee
+        run: |
+          # HEAD = fusion de la PR dans la branche cible ; HEAD^1 = la branche cible
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/fichiers.txt"
+          if grep -qE '^(deploy/gitops/|\.github/scripts/(verifier-images|ecrire-gitops)\.sh$|\.github/workflows/gitops-verify\.yml$|cosign\.pub$)' "$RUNNER_TEMP/fichiers.txt"; then
+            echo "gitops=true" >> "$GITHUB_OUTPUT"
+            echo "Fichiers GitOps modifies : verification complete"
+          else
+            echo "gitops=false" >> "$GITHUB_OUTPUT"
+            echo "Aucun fichier GitOps modifie : rien a verifier"
+          fi
 
       - name: Lire la cle publique et le script sur la branche cible
+        if: steps.portee.outputs.gitops == 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -64,6 +76,7 @@ jobs:
           done
 
       - name: Installer Cosign (version et empreinte fixees)
+        if: steps.portee.outputs.gitops == 'true'
         run: |
           curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
           echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
@@ -71,6 +84,7 @@ jobs:
           rm cosign
 
       - name: Verifier staging et demo
+        if: steps.portee.outputs.gitops == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           COSIGN_PUB: ${{ runner.temp }}/base/cosign.pub
