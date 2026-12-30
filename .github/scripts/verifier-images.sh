@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Verifie les 11 images d'une release avant tout deploiement [SCRUM-262 (N-10), EX-21, risque CE-9].
+# Verifie les images d'une release (11 services, + backup depuis la v1.0.4) avant tout deploiement [SCRUM-262 (N-10), EX-21, risque CE-9].
 # Usage : bash .github/scripts/verifier-images.sh <vX.Y.Z> [deploy/gitops/<env>/release.yaml]
 # Variables : COSIGN_PUB (cle publique lue sur main), GITHUB_REPOSITORY (proprietaire/depot), GH_TOKEN.
 # Controles, pour chaque image :
-#   1. digests.txt de la release <vX.Y.Z> : 11 lignes, les 11 services attendus, images ghcr.io du depot ;
-#   2. si release.yaml est donne : il contient EXACTEMENT ces 11 digests (un digest change a la main est refuse) ;
+#   1. digests.txt de la release <vX.Y.Z> : 11 lignes (releases anterieures) ou 12 (avec l'image backup, SCRUM-266),
+#      tous les services attendus, images ghcr.io du depot ;
+#   2. si release.yaml est donne : il contient EXACTEMENT ces digests (un digest change a la main est refuse) ;
 #   3. cosign verify : signature valide avec cosign.pub ;
 #   4. cosign verify-attestation : SBOM CycloneDX et provenance signes ; la provenance prouve que l'image
 #      a ete construite par release.yml depuis le tag <vX.Y.Z> de ce depot.
@@ -33,7 +34,13 @@ trap 'rm -rf "$TMP"' EXIT
 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern digests.txt --dir "$TMP" \
   || erreur "Release $TAG ou son digests.txt introuvable"
 sort "$TMP/digests.txt" > "$TMP/attendus.txt"
-[[ "$(wc -l < "$TMP/attendus.txt")" -eq 11 ]] || erreur "digests.txt de $TAG : 11 lignes attendues"
+# 11 images pour les releases anterieures (retour arriere possible), 12 avec backup [SCRUM-266]
+NB_IMAGES="$(wc -l < "$TMP/attendus.txt")"
+if [[ "$NB_IMAGES" -eq 12 ]]; then
+  SERVICES="$SERVICES backup"
+elif [[ "$NB_IMAGES" -ne 11 ]]; then
+  erreur "digests.txt de $TAG : 11 ou 12 lignes attendues (trouve : $NB_IMAGES)"
+fi
 
 for service in $SERVICES; do
   ligne="$(grep -E "^${service} " "$TMP/attendus.txt" || true)"
@@ -48,9 +55,9 @@ if [[ -n "$RELEASE_YAML" ]]; then
   [[ -s "$RELEASE_YAML" ]] || erreur "Fichier introuvable : $RELEASE_YAML"
   yq -r '.spec.postRenderers[0].kustomize.images[] | .name + "@" + .digest' "$RELEASE_YAML" | sort > "$TMP/gitops.txt"
   if ! diff -u "$TMP/refs.txt" "$TMP/gitops.txt"; then
-    erreur "$RELEASE_YAML ne contient pas exactement les 11 digests de la release $TAG"
+    erreur "$RELEASE_YAML ne contient pas exactement les $NB_IMAGES digests de la release $TAG"
   fi
-  echo "OK : $RELEASE_YAML = les 11 digests de $TAG"
+  echo "OK : $RELEASE_YAML = les $NB_IMAGES digests de $TAG"
 fi
 
 # ---- 3 et 4. Signature, SBOM et provenance ----
@@ -70,4 +77,4 @@ while read -r ref; do
   echo "OK : $ref (signature, SBOM, provenance $TAG)"
 done < "$TMP/refs.txt"
 
-echo "Les 11 images de $TAG sont signees, attestees et construites par release.yml depuis $TAG."
+echo "Les $NB_IMAGES images de $TAG sont signees, attestees et construites par release.yml depuis $TAG."

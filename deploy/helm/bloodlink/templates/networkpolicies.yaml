@@ -34,6 +34,10 @@ Un flux = une regle de SORTIE chez l'appelant + une regle d'ENTREE chez l'appele
 {{- if .Values.sauvegarde.enabled }}
 {{- $flux = append $flux (dict "de" "sauvegarde" "vers" "postgres" "port" 5432) }}
 {{- end }}
+{{- /* WAF (N-24) : seul le WAF atteint la gateway ; Traefik ne peut plus la joindre directement */}}
+{{- if .Values.waf.enabled }}
+{{- $flux = append $flux (dict "de" "waf" "vers" "api-gateway" "port" 8080) }}
+{{- end }}
 {{- if .Values.mailpit.enabled }}
 {{- $flux = append $flux (dict "de" "auth-service" "vers" "mailpit" "port" 1025) }}
 {{- $flux = append $flux (dict "de" "notification-service" "vers" "mailpit" "port" 1025) }}
@@ -79,7 +83,7 @@ spec:
         - { protocol: TCP, port: 53 }
 {{- if .Values.ingress.enabled }}
 ---
-# 3. Internet : seul Traefik (Ingress de K3s) atteint la gateway et le frontend
+# 3. Internet : seul Traefik (Ingress de K3s) atteint le frontend et la gateway, ou le WAF si waf.enabled
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -89,7 +93,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app.kubernetes.io/name, operator: In, values: [api-gateway, frontend] }
+      - { key: app.kubernetes.io/name, operator: In, values: [{{ ternary "waf" "api-gateway" .Values.waf.enabled }}, frontend] }
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -101,6 +105,33 @@ spec:
               app.kubernetes.io/name: traefik
       ports:
         - { protocol: TCP, port: 8080 }
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+---
+# 3 ter. Monitoring [SCRUM-264] : Prometheus (namespace monitoring) lit /actuator/prometheus des services Java.
+# Lecture seule, ports HTTP des services uniquement (8080 a 8087). Rien d'autre ne vient du namespace monitoring.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: autoriser-prometheus
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              app.kubernetes.io/component: server
+      ports:
+        {{- range untilStep 8080 8088 1 }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
 {{- end }}
 {{- /* 4. Entrees : une politique par pod appele */}}
 {{- range $cible := uniq $cibles }}
