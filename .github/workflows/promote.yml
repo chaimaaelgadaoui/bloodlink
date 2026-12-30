@@ -1,0 +1,124 @@
+# Promotion d'une version vers staging ou demo [SCRUM-262 (N-10), EX-21, risque CE-9]
+# Lancement manuel seulement, depuis main. Le workflow :
+#   1. controle la demande (version vX.Y.Z ; demo = la version deja en staging sur main) ;
+#   2. verifie les 11 images de la release avec cosign (signature, SBOM, provenance), cle publique de main ;
+#   3. ecrit deploy/gitops/<env>/ avec ecrire-gitops.sh (chart fige au tag + 11 digests) ;
+#   4. pousse la branche promotion/<env>-<version>. Il NE fusionne rien et n'ouvre pas la PR :
+#      une personne ouvre la PR (les checks obligatoires se lancent, dont GitOps verify),
+#      une AUTRE personne l'approuve, puis Flux applique la version sur la VM.
+# Aucun acces a Azure ni a la VM. Seul droit en ecriture : pousser cette branche.
+name: Promotion
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version a deployer (vX.Y.Z publiee par la release)"
+        required: true
+        type: string
+      environnement:
+        description: "Environnement (staging d'abord, puis demo)"
+        required: true
+        type: choice
+        options:
+          - staging
+          - demo
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promotion
+  cancel-in-progress: false
+
+env:
+  COSIGN_VERSION: v2.4.1
+  COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+
+jobs:
+  promotion:
+    name: Promotion ${{ inputs.environnement }} ${{ inputs.version }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Controler la demande
+        env:
+          VERSION: ${{ inputs.version }}
+          ENV_CIBLE: ${{ inputs.environnement }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version invalide : $VERSION (attendu vX.Y.Z)"; exit 1; }
+          if [ "$ENV_CIBLE" = "demo" ]; then
+            [ -f deploy/gitops/staging/source.yaml ] || { echo "::error::staging n'a encore aucune version sur main"; exit 1; }
+            STAGING="$(yq -r '.spec.ref.tag' deploy/gitops/staging/source.yaml)"
+            [ "$VERSION" = "$STAGING" ] || { echo "::error::demo recoit seulement la version deja en staging sur main ($STAGING)"; exit 1; }
+          fi
+          BRANCHE="promotion/${ENV_CIBLE}-${VERSION}"
+          if git ls-remote --exit-code --heads origin "$BRANCHE" >/dev/null; then
+            echo "::error::La branche $BRANCHE existe deja : ouvrir ou fermer sa PR avant de recommencer"; exit 1
+          fi
+          echo "BRANCHE=$BRANCHE" >> "$GITHUB_ENV"
+
+      - name: Installer Cosign (version et empreinte fixees)
+        run: |
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign
+          rm cosign
+
+      - name: Verifier les 11 images (cosign, cle publique de main)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PUB: cosign.pub
+          VERSION: ${{ inputs.version }}
+        run: bash .github/scripts/verifier-images.sh "$VERSION"
+
+      - name: Ecrire l'etat voulu
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          ENV_CIBLE: ${{ inputs.environnement }}
+        run: |
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern digests.txt --dir "$RUNNER_TEMP"
+          bash .github/scripts/ecrire-gitops.sh "$ENV_CIBLE" "$VERSION" "$RUNNER_TEMP/digests.txt"
+          # status (et pas diff) : la premiere promotion vers demo cree des fichiers nouveaux
+          if [ -z "$(git status --porcelain -- "deploy/gitops/${ENV_CIBLE}")" ]; then
+            echo "::notice::${ENV_CIBLE} est deja en ${VERSION} : rien a promouvoir"
+            echo "RIEN=1" >> "$GITHUB_ENV"
+          fi
+          git status --short -- "deploy/gitops/${ENV_CIBLE}"
+
+      - name: Pousser la branche de promotion
+        if: env.RIEN != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          ENV_CIBLE: ${{ inputs.environnement }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCHE"
+          git add -- "deploy/gitops/${ENV_CIBLE}/source.yaml" "deploy/gitops/${ENV_CIBLE}/release.yaml"
+          git commit -m "deploy(${ENV_CIBLE}): promotion ${VERSION} [SCRUM-262]" \
+            -m "Images verifiees par cosign (signature, SBOM, provenance) dans le run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          # Jeton utilise pour cette seule commande, jamais ecrit dans .git/config
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push origin "$BRANCHE"
+          {
+            echo "### Branche poussee : \`${BRANCHE}\`"
+            echo ""
+            echo "1. Ouvrir la PR : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${BRANCHE}?expand=1"
+            echo "2. Titre : \`deploy(${ENV_CIBLE}): promotion ${VERSION} [SCRUM-262]\`"
+            echo "3. Attendre le check GitOps verify, puis l'approbation d'une autre personne."
+            echo "4. Apres la fusion, Flux applique ${VERSION} sur ${ENV_CIBLE} (quelques minutes)."
+            if [ "$ENV_CIBLE" = "demo" ]; then
+              echo "5. Premiere fois seulement : brancher demo sur la VM (sudo bash deploy/gitops/installer-flux.sh demo)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
