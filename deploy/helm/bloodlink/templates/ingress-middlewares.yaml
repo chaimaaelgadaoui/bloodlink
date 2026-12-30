@@ -1,0 +1,31 @@
+{{- /*
+Middlewares Traefik pour le HTTPS [SCRUM-261] : redirection HTTP -> HTTPS et en-tetes de securite.
+Traefik est fourni avec K3s : ces objets sont des ressources (CRD) de Traefik.
+*/ -}}
+{{- if and .Values.ingress.enabled .Values.ingress.tls.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirection-https
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: en-tetes-securite
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  headers:
+    # HSTS : le navigateur n'utilise plus que HTTPS pendant 1 an (note A+ sur SSL Labs)
+    stsSeconds: 31536000
+    forceSTSHeader: true
+    stsIncludeSubdomains: false
+    stsPreload: false
+    contentTypeNosniff: true
+{{- end }}

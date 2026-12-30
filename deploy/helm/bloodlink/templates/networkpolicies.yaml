@@ -101,6 +101,32 @@ spec:
               app.kubernetes.io/name: traefik
       ports:
         - { protocol: TCP, port: 8080 }
+{{- if .Values.ingress.tls.enabled }}
+---
+# 3 bis. HTTPS [SCRUM-261] : cert-manager lance un petit pod temporaire (defi HTTP-01) dans ce namespace ;
+# Traefik doit pouvoir l'atteindre (port 8089), sinon Let's Encrypt ne valide pas le nom et le certificat n'arrive jamais.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: autoriser-defi-acme
+  labels:
+    {{- include "bloodlink.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      acme.cert-manager.io/http01-solver: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - { protocol: TCP, port: 8089 }
+{{- end }}
 {{- end }}
 {{- /* 4. Entrees : une politique par pod appele */}}
 {{- range $cible := uniq $cibles }}

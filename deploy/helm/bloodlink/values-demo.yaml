@@ -14,8 +14,11 @@ image:
 
 ingress:
   enabled: true
-  # Fourni au deploiement : --set ingress.host=demo.<IP>.nip.io
+  # Fourni au deploiement : --set ingress.host=bloodlink-demo.<region>.cloudapp.azure.com
+  # (un nom nip.io ne peut pas recevoir de certificat Let's Encrypt)
   host: ""
+  tls:
+    enabled: true
 
 # Pas de faux serveur SMTP en demo
 mailpit:
