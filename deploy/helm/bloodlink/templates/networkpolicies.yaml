@@ -139,7 +139,10 @@ metadata:
   labels:
     {{- include "bloodlink.labels" . | nindent 4 }}
 spec:
-  podSelector: {}
+  # Seuls les services Java exposent /actuator/prometheus (frontend, WAF, bases : rien a lire)
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: backend
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -150,9 +153,10 @@ spec:
             matchLabels:
               app.kubernetes.io/name: prometheus
               app.kubernetes.io/component: server
+      # Ports HTTP des services Java, lus dans services.* (dont config-server 8888 et eureka-server 8761)
       ports:
-        {{- range untilStep 8080 8088 1 }}
-        - { protocol: TCP, port: {{ . }} }
+        {{- range $nom, $service := .Values.services }}
+        - { protocol: TCP, port: {{ $service.port }} }
         {{- end }}
 {{- end }}
 {{- /* 4. Entrees : une politique par pod appele */}}
