@@ -23,3 +23,7 @@ mailpit:
 # Isolation reseau [SCRUM-261] : actif sur K3s (applique les NetworkPolicy). Pas sur kind en local.
 networkPolicy:
   enabled: true
+
+# Pare-feu applicatif devant l'API [N-24]. Le digest est celui de values.yaml (waf.image.digest).
+waf:
+  enabled: true
