@@ -295,8 +295,25 @@ contenait la version telle quelle ; Flux construit le chart depuis Git en versio
 est interdit dans une étiquette : Kubernetes refuse alors toute la mise à jour (sans rien modifier). Ne pas
 revenir à v1.0.0 ou v1.0.1 avec Flux : le premier test de retour arrière se fait entre v1.0.3 et v1.0.2.
 
-Preuve du test de retour arrière (à compléter après la mise en service) : capture de la PR de promotion
-vers la version précédente, de `helm history bloodlink -n staging` et du test après déploiement vert.
+Preuve du test de retour arrière (30/12, staging, tout par Flux, aucune commande sur la VM) :
+
+| Étape | PR | Promotion | Test après déploiement |
+| --- | --- | --- | --- |
+| v1.0.2 → v1.0.3 (mise à jour) | #222 | n°2 | run n°3 vert |
+| v1.0.3 → v1.0.2 (**retour arrière**) | #227 | n°4 | run n°4 vert |
+| v1.0.2 → v1.0.3 (retour à la version actuelle) | #228 | n°5 | run n°5 vert |
+
+`helm history` : révision 15 en `deployed` (chart `0.1.0+e2a0ce9fa7ff` = tag v1.0.3). Le WAF a été testé
+entre les deux (requête normale 200, injection SQL et XSS 403).
+
+**Version intermédiaire** (risque KK-13) : à chaque promotion, Flux relit les digests (`bloodlink-etat`,
+toutes les 2 min) avant le chart au nouveau tag (`bloodlink-chart`, toutes les 5 min). Il fait donc une
+révision « images N + chart N−1 », puis la bonne (ici v14 puis v15). Sans effet quand le code ne change pas
+avec le chart ; sinon, courte panne possible, réparée seule à la révision suivante.
+
+**Branches de promotion** : le robot réutilise le nom `promotion/<env>-<version>`. Elles sont supprimées
+automatiquement après la fusion (réglage du dépôt « Automatically delete head branches ») ; sinon, une
+2ᵉ promotion de la même version (retour arrière) échoue : « la branche existe déjà ».
 
 ### 10.6 Mettre demo en pause
 

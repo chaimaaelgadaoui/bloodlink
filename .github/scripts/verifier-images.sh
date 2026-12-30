@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Verifie les 11 images d'une release avant tout deploiement [SCRUM-262 (N-10), EX-21, risque CE-9].
+# Verifie les images d'une release avant tout deploiement [SCRUM-262 (N-10), EX-21, risque CE-9].
 # Usage : bash .github/scripts/verifier-images.sh <vX.Y.Z> [deploy/gitops/<env>/release.yaml]
 # Variables : COSIGN_PUB (cle publique lue sur main), GITHUB_REPOSITORY (proprietaire/depot), GH_TOKEN.
 # Controles, pour chaque image :
-#   1. digests.txt de la release <vX.Y.Z> : 11 lignes, les 11 services attendus, images ghcr.io du depot ;
-#   2. si release.yaml est donne : il contient EXACTEMENT ces 11 digests (un digest change a la main est refuse) ;
+#   1. digests.txt de la release <vX.Y.Z> : les 11 services de base, plus les services optionnels s'ils sont
+#      presents (backup, a partir de la release qui l'ajoute), une ligne par service, images ghcr.io du depot.
+#      Les anciennes releases (11 images) restent donc promouvables pour un retour arriere ;
+#   2. si release.yaml est donne : il contient EXACTEMENT ces digests (un digest change a la main est refuse) ;
 #   3. cosign verify : signature valide avec cosign.pub ;
 #   4. cosign verify-attestation : SBOM CycloneDX et provenance signes ; la provenance prouve que l'image
 #      a ete construite par release.yml depuis le tag <vX.Y.Z> de ce depot.
@@ -16,7 +18,10 @@ RELEASE_YAML="${2:-}"
 : "${COSIGN_PUB:?COSIGN_PUB manquant (cle publique cosign lue sur main)}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY manquant}"
 
+# Services obligatoires dans toute release
 SERVICES="api-gateway auth-service center-service config-server donor-service eureka-server frontend loyalty-service matching-service notification-service request-service"
+# Services acceptes en plus, s'ils sont presents (image de sauvegarde, PR #211)
+OPTIONNELS="backup"
 PROPRIETAIRE="${GITHUB_REPOSITORY%%/*}"
 PROPRIETAIRE="${PROPRIETAIRE,,}"
 SOURCE_ATTENDUE="git+https://github.com/${GITHUB_REPOSITORY}@refs/tags/${TAG}"
@@ -33,9 +38,21 @@ trap 'rm -rf "$TMP"' EXIT
 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern digests.txt --dir "$TMP" \
   || erreur "Release $TAG ou son digests.txt introuvable"
 sort "$TMP/digests.txt" > "$TMP/attendus.txt"
-[[ "$(wc -l < "$TMP/attendus.txt")" -eq 11 ]] || erreur "digests.txt de $TAG : 11 lignes attendues"
+# Aucun service inconnu, aucun doublon
+connus=" $SERVICES $OPTIONNELS "
+while read -r service _; do
+  [[ "$connus" == *" $service "* ]] || erreur "$TAG : service inconnu dans digests.txt : $service"
+done < "$TMP/attendus.txt"
+[[ -z "$(cut -d' ' -f1 "$TMP/attendus.txt" | uniq -d)" ]] || erreur "$TAG : service en double dans digests.txt"
 
-for service in $SERVICES; do
+presents="$SERVICES"
+for service in $OPTIONNELS; do
+  if grep -qE "^${service} " "$TMP/attendus.txt"; then presents="$presents $service"; fi
+done
+NB="$(wc -w <<< "$presents")"
+[[ "$(wc -l < "$TMP/attendus.txt")" -eq "$NB" ]] || erreur "digests.txt de $TAG : $NB lignes attendues"
+
+for service in $presents; do
   ligne="$(grep -E "^${service} " "$TMP/attendus.txt" || true)"
   [[ "$(printf '%s\n' "$ligne" | grep -c .)" -eq 1 ]] || erreur "$TAG : une ligne attendue pour $service"
   [[ "$ligne" =~ ^${service}\ ghcr\.io/${PROPRIETAIRE}/bloodlink-${service}@sha256:[0-9a-f]{64}$ ]] \
@@ -48,9 +65,9 @@ if [[ -n "$RELEASE_YAML" ]]; then
   [[ -s "$RELEASE_YAML" ]] || erreur "Fichier introuvable : $RELEASE_YAML"
   yq -r '.spec.postRenderers[0].kustomize.images[] | .name + "@" + .digest' "$RELEASE_YAML" | sort > "$TMP/gitops.txt"
   if ! diff -u "$TMP/refs.txt" "$TMP/gitops.txt"; then
-    erreur "$RELEASE_YAML ne contient pas exactement les 11 digests de la release $TAG"
+    erreur "$RELEASE_YAML ne contient pas exactement les $NB digests de la release $TAG"
   fi
-  echo "OK : $RELEASE_YAML = les 11 digests de $TAG"
+  echo "OK : $RELEASE_YAML = les $NB digests de $TAG"
 fi
 
 # ---- 3 et 4. Signature, SBOM et provenance ----
@@ -70,4 +87,4 @@ while read -r ref; do
   echo "OK : $ref (signature, SBOM, provenance $TAG)"
 done < "$TMP/refs.txt"
 
-echo "Les 11 images de $TAG sont signees, attestees et construites par release.yml depuis $TAG."
+echo "Les $NB images de $TAG sont signees, attestees et construites par release.yml depuis $TAG."

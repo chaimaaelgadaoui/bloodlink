@@ -1,6 +1,6 @@
 # Registre des risques BloodLink [SCRUM-252]
 
-> Registre consolidé à partir de l'atelier STRIDE (`docs/atelier-stride.md`) et du modèle de menaces (`docs/threat-model.md`). Mis à jour le 16 décembre 2026, puis le 30 décembre 2026 (déploiement continu, SCRUM-262).
+> Registre consolidé à partir de l'atelier STRIDE (`docs/atelier-stride.md`) et du modèle de menaces (`docs/threat-model.md`). Mis à jour le 16 décembre 2026, puis le 30 décembre 2026 (déploiement continu et test de retour arrière, SCRUM-262).
 
 ## 1. Méthode
 
@@ -11,16 +11,16 @@
 
 ## 2. Synthèse
 
-**42 menaces** : 10 élevées, 29 moyennes, 3 faibles.
+**43 menaces** : 10 élevées, 30 moyennes, 3 faibles.
 
 | Catégorie STRIDE | S | T | R | I | D | E |
 | --- | --- | --- | --- | --- | --- | --- |
-| Nombre | 8 | 8 | 3 | 13 | 5 | 5 |
+| Nombre | 8 | 8 | 3 | 13 | 6 | 5 |
 
 | Responsable | Menaces | Élevées |
 | --- | --- | --- |
 | Chaimaa (CE) | 11 | 2 |
-| Kaoutar (KK) | 12 | 2 |
+| Kaoutar (KK) | 13 | 2 |
 | Sara (SE) | 9 | 3 |
 | Soukaina (B) | 10 | 3 |
 
@@ -53,8 +53,8 @@
 | CE-6 | Kafka (F8) | D | Un message mal formé fait planter un consommateur en boucle | Consommateurs idempotents ; gestion des messages invalides à vérifier | 2 | 2 | 4 🟠 Moyen | Réduire : vérifier la gestion des erreurs | — |
 | CE-7 | matching → donor (F9) | D | Le donor-service est en panne : aucun donneur trouvé pour une demande urgente, sans alerte | Circuit breaker avec repli (liste vide) ; aucune alerte | 2 | 3 | 6 🔴 Élevé | Réduire : alerte de supervision sur l'ouverture du circuit | — |
 | CE-8 | PostgreSQL partagé | I | Un service compromis utilise le même compte de base et lit aussi `auth_db` | Un seul utilisateur pour les bases (à vérifier) | 2 | 3 | 6 🔴 Élevé | Réduire : un compte par base, droits minimaux | — |
-| CE-9 | Déploiement GitOps (Flux, F15, F16) | T | Une image modifiée ou non signée est déployée | Signature Cosign des images (PR #141, #149) ; `cosign verify` **bloquant** avec la clé de `main` dans le workflow Promotion et dans le check obligatoire `GitOps verify` (signature, SBOM, provenance construite depuis le tag) ; images par digest ; contenu exact des dossiers GitOps contrôlé (PR #212, #214) | 1 | 3 | 3 🟠 Moyen | Réduire : activer Flux sur la VM et prouver le blocage d'une image non signée | SCRUM-262 |
-| CE-10 | API Kubernetes (F18) | E | L'outil de déploiement a trop de droits : sa compromission = contrôle du cluster | Plus aucun jeton hors de la VM : Flux lit le dépôt, rien n'entre. Compte `flux-deployer` limité à un namespace (rôle `edit`, sans RBAC) ; Flux verrouillé (`--default-service-account`, `--no-cross-namespace-refs`) ; ses droits ne sont appliqués que par un administrateur (PR #214) | 1 | 3 | 3 🟠 Moyen | Réduire : vérifier les droits sur la VM après l'installation de Flux | SCRUM-262 |
+| CE-9 | Déploiement GitOps (Flux, F15, F16) | T | Une image modifiée ou non signée est déployée | Signature Cosign des images (PR #141, #149) ; `cosign verify` **bloquant** avec la clé de `main` dans le workflow Promotion et dans le check obligatoire `GitOps verify` (signature, SBOM, provenance construite depuis le tag) ; images par digest ; contenu exact des dossiers GitOps contrôlé (PR #212, #214) | 1 | 3 | 3 🟠 Moyen | Réduire : Flux actif sur staging depuis le 30/12, chaque promotion vérifiée par cosign (runs Promotion n°2, 4, 5) ; reste à prouver le refus d'un digest modifié à la main (PR de test, `GitOps verify` rouge) | SCRUM-262 |
+| CE-10 | API Kubernetes (F18) | E | L'outil de déploiement a trop de droits : sa compromission = contrôle du cluster | Plus aucun jeton hors de la VM : Flux lit le dépôt, rien n'entre. Compte `flux-deployer` limité à un namespace (rôle `edit`, sans RBAC) ; Flux verrouillé (`--default-service-account`, `--no-cross-namespace-refs`) ; ses droits ne sont appliqués que par un administrateur (PR #214) | 1 | 3 | 3 🟠 Moyen | Réduire : Flux installé sur la VM le 30/12 ; reste à prouver les droits de `flux-deployer` (`kubectl auth can-i`) | SCRUM-262 |
 | CE-11 | request-service (anciennes routes `/requests`, `/dons`) | S | Un appel direct au service (réseau interne) envoie le `centreId`, le `donneurId` ou le `validePar` d'un autre compte : fausse demande, fausse réponse ou faux don validé | Les routes du frontend (`/api/...`) vérifient la signature du JWT et le propriétaire ; les anciennes routes, sans chemin dans la gateway, font confiance au corps de la requête (signalé par Sara le 16/12) | 1 | 3 | 3 🟠 Moyen | Réduire : supprimer les anciennes routes ; NetworkPolicy | SCRUM-261 |
 | KK-1 | Gateway → services (F5) | S | Appel direct à un service avec un faux en-tête `X-User-Role: CENTRE` | La gateway efface les faux en-têtes ; en local, ports des services encore publiés en mode hybride (`docker-compose.yml`), et PostgreSQL 5432 et Kafka 9092 publiés sur toutes les interfaces même en mode complet (à retirer) ; NetworkPolicy prévue | 2 | 3 | 6 🔴 Élevé | Réduire : NetworkPolicy (même risque que SE-2) | SCRUM-261 |
 | KK-2 | API Gateway | S | Faux jeton JWT pour se faire passer pour un administrateur | Signature **RS256** : clé privée (`JWT_CLE_PRIVEE`) uniquement dans l'auth-service ; la gateway et le request-service n'ont que la clé publique (`JWT_CLE_PUBLIQUE`) et refusent tout autre algorithme (HS256, `none`, RS512), un mauvais `kid` ou émetteur et un jeton sans expiration ; clés hors du code, générées sans être affichées ; clé publique publiée en JWKS | 1 | 3 | 3 🟠 Moyen | Accepter (mesure en place) | — |
@@ -68,6 +68,7 @@
 | KK-10 | Redis | T | Effacer les compteurs Redis pour contourner la limitation de débit | Aucun port publié ; utilisateur default désactivé ; ACL `gateway` ; aucune donnée sur disque | 1 | 2 | 2 🟢 Faible | Accepter (mesure en place) | — |
 | KK-11 | Dossier GitOps `deploy/gitops/` (F14 → F15) | T | Une personne qui peut fusionner sur `main` déploie : version non validée, valeurs ou droits ajoutés à la main dans les fichiers lus par Flux | Protection de `main` (B-8) ; CODEOWNERS sur `deploy/gitops/` ; check obligatoire `GitOps verify` (digests de la release, cosign, contenu **exact** généré par `ecrire-gitops.sh`, demo seulement après staging) ; clé et scripts du check lus sur `main` | 1 | 3 | 3 🟠 Moyen | Accepter (mesure en place) ; plus tard : vérifier la signature des commits de `main` dans Flux | SCRUM-262 |
 | KK-12 | Contrôleurs Flux (`flux-system`) | E | Une faille de Flux ou de ses images donne les droits de ses contrôleurs sur tout le cluster | Version épinglée, CLI et manifestes vérifiés par SHA-256 ; profil `restricted` ; 3 contrôleurs seulement ; les objets de l'application passent par `flux-deployer` (un namespace) ; aucun port exposé | 1 | 3 | 3 🟠 Moyen | Accepter (mesure en place) ; mettre à jour Flux à chaque version corrective (`installer-flux.sh`) | SCRUM-262 |
+| KK-13 | Promotion GitOps (F15) | D | Pendant une promotion, Flux applique les nouveaux digests avant d'avoir relu le chart au nouveau tag : version intermédiaire « images N + chart N−1 » (observée le 30/12 : révision v14). Si une version change à la fois le code et le chart, courte panne | Test après déploiement automatique ; retour automatique de Flux si la mise à jour échoue ; mise à jour sans pod en plus (#220) | 2 | 2 | 4 🟠 Moyen | Réduire : séparer la source du chart et la release dans 2 Kustomizations Flux (`dependsOn`), le chart d'abord | SCRUM-262 |
 | SE-1 | Sauvegardes (F13) | I | Une sauvegarde volée dans le stockage Blob expose les données des donneurs | Chiffrement avant envoi et accès privé prévus | 1 | 3 | 3 🟠 Moyen | Réduire : chiffrement des sauvegardes | — |
 | SE-2 | center, loyalty, notification | S | Appel direct à un service avec un faux `X-User-Role: ADMIN` ou `CENTRE` | La gateway supprime puis repose les en-têtes ; ports encore publiés en local en mode hybride (à retirer) ; NetworkPolicy prévue | 2 | 3 | 6 🔴 Élevé | Réduire : NetworkPolicy (même risque que KK-1) | SCRUM-261 |
 | SE-3 | Kafka, topic `don-valide` | T | Un faux message `don-valide` gonfle le stock et crédite des points | Unicité sur `don_id` ; contrôle du groupe et de la quantité ; aucune authentification Kafka | 2 | 2 | 4 🟠 Moyen | Réduire : NetworkPolicy (même risque que CE-1) | SCRUM-261 |
@@ -100,6 +101,9 @@
 | B-9 | Historique complet analysé par Gitleaks avant le passage en public (232 commits) | Mesure confirmée |
 | CE-9, CE-10 | Déploiement continu par Flux (GitOps) au lieu d'un runner ou de `az vm run-command` : aucune commande envoyée à la VM, aucun identifiant Azure dans GitHub (PR #212, #214) | Mesures en place dans le code ; à confirmer sur la VM après l'installation de Flux |
 | KK-11, KK-12 | Nouvelles menaces du déploiement GitOps (Kaoutar, SCRUM-262) | Ajoutées (niveau 3) |
+| CE-9, CE-10 | Flux installé sur staging ; 4 promotions par PR approuvée, signatures vérifiées à chaque fois ; retour arrière testé v1.0.3 → v1.0.2 → v1.0.3 (PR #222, #227, #228, tests après déploiement verts) | Mesures confirmées sur la VM ; restent les 2 preuves indiquées dans le registre |
+| KK-13 | Nouvelle menace observée pendant le test de retour arrière du 30/12 (version intermédiaire v14) | Ajoutée (niveau 4) |
+| — | Incident du 30/12 : 1ʳᵉ promotion par Flux, processeur réservé à 98 %, pods `Pending`, connexion impossible sur staging ; détecté par le test après déploiement | Corrigé en v1.0.3 : mise à jour sans pod en plus (#220), réservations réduites (#221), demo à 0 par défaut |
 
 ## 6. Suivi
 
