@@ -1,0 +1,133 @@
+# Verification GitOps [SCRUM-262 (N-10), EX-21, risques CE-9 et CE-10]
+# Check obligatoire, lance sur toute PR. Quand la PR touche deploy/gitops/ (l'etat que Flux applique sur la VM) :
+#   1. chaque environnement (staging, demo) designe une release vX.Y.Z existante ;
+#   2. son release.yaml contient EXACTEMENT les 11 digests du digests.txt de cette release ;
+#   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
+#   4. chaque dossier contient EXACTEMENT ce que produit ecrire-gitops.sh pour cette version :
+#      aucun autre fichier, aucune autre ressource, aucun champ ajoute a la main (droits, valeurs, patchs) ;
+#   5. demo ne recoit qu'une version deja fusionnee en staging sur main (promotion staging -> demo) ;
+#      demo/ n'existe qu'apres cette promotion.
+# La cle publique et les scripts sont lus sur la branche cible (main), pas dans la PR :
+# une PR ne peut pas affaiblir le controle qu'elle doit passer (sauf la PR qui cree le script).
+# Aucun secret : lecture seule.
+name: GitOps verify
+
+on:
+  # Sur TOUTES les PR (pas de filtre paths) : un check obligatoire doit toujours rendre un resultat.
+  # Si la PR ne touche ni deploy/gitops/ ni les scripts, la cle ou ce workflow, il reussit tout de suite.
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitops-verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Meme Cosign que release.yml, epingle par son empreinte SHA-256
+  COSIGN_VERSION: v2.4.1
+  COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+
+jobs:
+  verifier:
+    name: Verification GitOps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Commit de fusion de la PR et son premier parent (la branche cible) : suffit pour le diff
+          fetch-depth: 2
+
+      - name: La PR touche-t-elle l'etat GitOps ?
+        id: portee
+        run: |
+          # HEAD = fusion de la PR dans la branche cible ; HEAD^1 = la branche cible
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/fichiers.txt"
+          if grep -qE '^(deploy/gitops/|\.github/scripts/(verifier-images|ecrire-gitops)\.sh$|\.github/workflows/gitops-verify\.yml$|cosign\.pub$)' "$RUNNER_TEMP/fichiers.txt"; then
+            echo "gitops=true" >> "$GITHUB_OUTPUT"
+            echo "Fichiers GitOps modifies : verification complete"
+          else
+            echo "gitops=false" >> "$GITHUB_OUTPUT"
+            echo "Aucun fichier GitOps modifie : rien a verifier"
+          fi
+
+      - name: Lire la cle publique et le script sur la branche cible
+        if: steps.portee.outputs.gitops == 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          mkdir -p "$RUNNER_TEMP/base"
+          git show "origin/${BASE_REF}:cosign.pub" > "$RUNNER_TEMP/base/cosign.pub"
+          for script in verifier-images.sh ecrire-gitops.sh; do
+            if git show "origin/${BASE_REF}:.github/scripts/${script}" > "$RUNNER_TEMP/base/${script}" 2>/dev/null; then
+              echo "${script} : version de ${BASE_REF}"
+            else
+              cp ".github/scripts/${script}" "$RUNNER_TEMP/base/${script}"
+              echo "::warning::${script} absent de ${BASE_REF} : version de la PR (premiere PR seulement)"
+            fi
+          done
+          # Versions deja fusionnees (vides si deploy/gitops n'existe pas encore sur main)
+          for env_cible in staging demo; do
+            git show "origin/${BASE_REF}:deploy/gitops/${env_cible}/source.yaml" 2>/dev/null \
+              | yq -r '.spec.ref.tag' > "$RUNNER_TEMP/base/${env_cible}-tag.txt" || true
+          done
+
+      - name: Installer Cosign (version et empreinte fixees)
+        if: steps.portee.outputs.gitops == 'true'
+        run: |
+          curl --proto "=https" --tlsv1.2 -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign
+          rm cosign
+
+      - name: Verifier staging (et demo une fois promu)
+        if: steps.portee.outputs.gitops == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PUB: ${{ runner.temp }}/base/cosign.pub
+        run: |
+          set -euo pipefail
+          tag_de() { local env_cible="$1"; yq -r '.spec.ref.tag' "deploy/gitops/${env_cible}/source.yaml"; }
+          STAGING_MAIN="$(cat "$RUNNER_TEMP/base/staging-tag.txt")"
+          DEMO_MAIN="$(cat "$RUNNER_TEMP/base/demo-tag.txt")"
+          [ "$STAGING_MAIN" != "null" ] || STAGING_MAIN=""
+          [ "$DEMO_MAIN" != "null" ] || DEMO_MAIN=""
+          # staging est obligatoire ; demo n'existe qu'apres une promotion depuis staging
+          [ -d deploy/gitops/staging ] || { echo "::error::deploy/gitops/staging absent"; exit 1; }
+          if [ ! -d deploy/gitops/demo ] && [ -n "$DEMO_MAIN" ]; then
+            echo "::error::deploy/gitops/demo existe sur main : il ne peut pas etre supprime par une PR"; exit 1
+          fi
+          for env_cible in staging demo; do
+            if [ ! -d "deploy/gitops/${env_cible}" ]; then
+              echo "== ${env_cible} : pas encore promu (aucun deploiement Flux)"; continue
+            fi
+            echo "== ${env_cible}"
+            [ -f "deploy/gitops/${env_cible}/source.yaml" ] && [ -f "deploy/gitops/${env_cible}/release.yaml" ] \
+              || { echo "::error::deploy/gitops/${env_cible} incomplet"; exit 1; }
+            TAG="$(tag_de "$env_cible")"
+            bash "$RUNNER_TEMP/base/verifier-images.sh" "$TAG" "deploy/gitops/${env_cible}/release.yaml"
+            # Contenu exact : on regenere le dossier avec ecrire-gitops.sh et on compare octet par octet
+            ATTENDU="$RUNNER_TEMP/attendu-${env_cible}"
+            mkdir -p "$ATTENDU"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern digests.txt --dir "$ATTENDU"
+            (cd "$ATTENDU" && bash "$RUNNER_TEMP/base/ecrire-gitops.sh" "$env_cible" "$TAG" digests.txt > /dev/null)
+            if ! diff -r "$ATTENDU/deploy/gitops/${env_cible}" "deploy/gitops/${env_cible}"; then
+              echo "::error::deploy/gitops/${env_cible} differe de ce que produit ecrire-gitops.sh pour ${TAG} (fichier ou champ ajoute a la main)"
+              exit 1
+            fi
+            echo "OK : deploy/gitops/${env_cible} = exactement le contenu genere pour ${TAG}"
+          done
+          # Promotion : demo recoit seulement une version DEJA fusionnee en staging sur main
+          # (ou garde sa version actuelle). Une version passe donc toujours par staging avant demo.
+          if [ -d deploy/gitops/demo ]; then
+            DEMO="$(tag_de demo)"
+            if [ "$DEMO" != "$DEMO_MAIN" ] && { [ -z "$STAGING_MAIN" ] || [ "$DEMO" != "$STAGING_MAIN" ]; }; then
+              echo "::error::demo ($DEMO) doit recevoir la version deja en staging sur main (${STAGING_MAIN:-aucune})"
+              exit 1
+            fi
+            echo "Promotion OK : staging sur main = ${STAGING_MAIN:-aucune}, demo = ${DEMO}"
+          fi
