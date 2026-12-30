@@ -29,6 +29,11 @@ datasources:
         type: prometheus
         url: http://prometheus-server.monitoring.svc.cluster.local
         isDefault: true
+      # Journaux de tous les pods (Loki + Alloy) [SCRUM-265]
+      - name: Loki
+        type: loki
+        uid: loki
+        url: http://loki.monitoring.svc.cluster.local:3100
 sidecar:
   dashboards:
     enabled: true         # charge les ConfigMap etiquetees grafana_dashboard=1 (tableau de bord exporte en JSON)
