@@ -3,7 +3,8 @@
 app.kubernetes.io/part-of: bloodlink
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/instance: {{ .Release.Name }}
-helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+{{- /* "+" interdit dans une etiquette : Flux construit le chart depuis Git en version 0.1.0+<commit> [SCRUM-262] */}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end -}}
 
 {{/* Image d'un service : <prefix><nom>:<tag> (tag propre au service possible) */}}
