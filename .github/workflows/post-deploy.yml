@@ -1,0 +1,112 @@
+# Test apres deploiement [SCRUM-262 (N-10)]
+# Apres la fusion d'une PR de promotion (deploy/gitops/staging/ ou demo/ change sur main), Flux applique
+# la version sur la VM. Ce workflow attend ce deploiement puis teste l'environnement depuis Internet :
+# accueil et /api/public/reserves en 200, JWKS RS256, route protegee en 401, faux jetons refuses.
+# Si le test echoue apres le delai maximal, le workflow est rouge : on regarde Flux, puis on revient
+# a la version precedente (git revert de la PR de promotion, voir docs/kubernetes.md).
+# Adresses : variables du depot STAGING_URL et DEMO_URL (Settings > Variables), jamais commitees.
+# Aucun secret, aucun acces a Azure ni a la VM : uniquement des requetes HTTP publiques.
+name: Test apres deploiement
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/gitops/staging/**'
+      - 'deploy/gitops/demo/**'
+  workflow_dispatch:
+    inputs:
+      environnement:
+        description: "Environnement a tester maintenant"
+        required: true
+        type: choice
+        options:
+          - staging
+          - demo
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  cibles:
+    name: Environnements a tester
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      liste: ${{ steps.liste.outputs.liste }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Lister les environnements modifies
+        id: liste
+        env:
+          CHOIX: ${{ inputs.environnement }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            envs=("$CHOIX")
+          else
+            envs=()
+            modifies="$(git diff --name-only HEAD^1 HEAD)"
+            for e in staging demo; do
+              if grep -q "^deploy/gitops/${e}/" <<< "$modifies"; then envs+=("$e"); fi
+            done
+          fi
+          echo "liste=$(printf '%s\n' "${envs[@]}" | jq -R . | jq -cs 'map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test ${{ matrix.environnement }}
+    needs: cibles
+    if: needs.cibles.outputs.liste != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: test-apres-deploiement-${{ matrix.environnement }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        environnement: ${{ fromJSON(needs.cibles.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Attendre le deploiement par Flux, puis tester
+        env:
+          ENV_CIBLE: ${{ matrix.environnement }}
+          URL_STAGING: ${{ vars.STAGING_URL }}
+          URL_DEMO: ${{ vars.DEMO_URL }}
+          # Apres une fusion : Flux lit main toutes les 2 min, puis Helm remplace les pods (environ 7 min).
+          # On ne conclut qu'apres ce delai minimal ET 3 tests reussis d'affilee (1 minute d'ecart).
+          ATTENTE_MIN: ${{ github.event_name == 'push' && '600' || '0' }}
+          DELAI_MAX: "1800"
+        run: |
+          if [[ "$ENV_CIBLE" == "staging" ]]; then URL="$URL_STAGING"; else URL="$URL_DEMO"; fi
+          [[ -n "$URL" ]] || { echo "::error::Variable ${ENV_CIBLE^^}_URL absente (Settings > Variables)"; exit 1; }
+          debut=$SECONDS
+          reussites=0
+          if [[ "$ATTENTE_MIN" -gt 0 ]]; then
+            echo "Attente de ${ATTENTE_MIN} s : Flux lit la fusion puis remplace les pods"
+            sleep "$ATTENTE_MIN"
+          fi
+          while (( SECONDS - debut < DELAI_MAX )); do
+            if bash .github/scripts/tester-deploiement.sh "$URL"; then
+              reussites=$((reussites + 1))
+              echo "Reussite ${reussites}/3"
+              if [[ "$reussites" -ge 3 ]]; then
+                {
+                  echo "### ${ENV_CIBLE} : test apres deploiement reussi"
+                  echo "Accueil et /api/public/reserves en 200, JWKS RS256, route protegee et faux jetons en 401."
+                } >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            else
+              reussites=0
+            fi
+            sleep 60
+          done
+          echo "::error::${ENV_CIBLE} ne repond pas correctement apres $((DELAI_MAX / 60)) min : verifier Flux, puis revenir a la version precedente (docs/kubernetes.md)"
+          exit 1

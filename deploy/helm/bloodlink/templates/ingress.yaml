@@ -1,5 +1,5 @@
 {{- /*
-Entree HTTP unique [SCRUM-107] : / -> frontend, /api -> api-gateway.
+Entree HTTP unique [SCRUM-107] : / -> frontend, /api -> api-gateway (ou -> waf -> api-gateway si waf.enabled, N-24).
 Le frontend et l'API ont la meme origine : pas de CORS a ouvrir.
 Ni /actuator, ni Eureka, ni Mailpit ne sont exposes.
 */ -}}
@@ -20,7 +20,7 @@ spec:
           - path: /api
             pathType: Prefix
             backend:
-              service: { name: api-gateway, port: { number: 8080 } }
+              service: { name: {{ ternary "waf" "api-gateway" .Values.waf.enabled }}, port: { number: 8080 } }
           - path: /
             pathType: Prefix
             backend:

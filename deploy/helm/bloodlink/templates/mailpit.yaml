@@ -12,6 +12,7 @@ metadata:
     app.kubernetes.io/component: test-tool
 spec:
   replicas: 1
+  {{- include "bloodlink.strategieSansSurplus" $ | nindent 2 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: mailpit
