@@ -5,7 +5,8 @@
 #   3. chaque image est signee, avec SBOM et provenance signes (cosign, cle publique de main) ;
 #   4. chaque dossier contient EXACTEMENT ce que produit ecrire-gitops.sh pour cette version :
 #      aucun autre fichier, aucune autre ressource, aucun champ ajoute a la main (droits, valeurs, patchs) ;
-#   5. demo ne recoit qu'une version deja presente en staging sur main (promotion staging -> demo).
+#   5. demo ne recoit qu'une version deja fusionnee en staging sur main (promotion staging -> demo) ;
+#      demo/ n'existe qu'apres cette promotion.
 # La cle publique et les scripts sont lus sur la branche cible (main), pas dans la PR :
 # une PR ne peut pas affaiblir le controle qu'elle doit passer (sauf la PR qui cree le script).
 # Aucun secret : lecture seule.
@@ -83,7 +84,7 @@ jobs:
           sudo install -m 0755 cosign /usr/local/bin/cosign
           rm cosign
 
-      - name: Verifier staging et demo
+      - name: Verifier staging (et demo une fois promu)
         if: steps.portee.outputs.gitops == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,7 +92,19 @@ jobs:
         run: |
           set -euo pipefail
           tag_de() { yq -r '.spec.ref.tag' "deploy/gitops/$1/source.yaml"; }
+          STAGING_MAIN="$(cat "$RUNNER_TEMP/base/staging-tag.txt")"
+          DEMO_MAIN="$(cat "$RUNNER_TEMP/base/demo-tag.txt")"
+          [ "$STAGING_MAIN" != "null" ] || STAGING_MAIN=""
+          [ "$DEMO_MAIN" != "null" ] || DEMO_MAIN=""
+          # staging est obligatoire ; demo n'existe qu'apres une promotion depuis staging
+          [ -d deploy/gitops/staging ] || { echo "::error::deploy/gitops/staging absent"; exit 1; }
+          if [ ! -d deploy/gitops/demo ] && [ -n "$DEMO_MAIN" ]; then
+            echo "::error::deploy/gitops/demo existe sur main : il ne peut pas etre supprime par une PR"; exit 1
+          fi
           for env_cible in staging demo; do
+            if [ ! -d "deploy/gitops/${env_cible}" ]; then
+              echo "== ${env_cible} : pas encore promu (aucun deploiement Flux)"; continue
+            fi
             echo "== ${env_cible}"
             [ -f "deploy/gitops/${env_cible}/source.yaml" ] && [ -f "deploy/gitops/${env_cible}/release.yaml" ] \
               || { echo "::error::deploy/gitops/${env_cible} incomplet"; exit 1; }
@@ -108,14 +121,13 @@ jobs:
             fi
             echo "OK : deploy/gitops/${env_cible} = exactement le contenu genere pour ${TAG}"
           done
-          # Promotion : demo recoit seulement la version deja en staging sur main
-          # (ou garde sa version actuelle ; la premiere fois, la version de staging de cette PR)
-          STAGING_MAIN="$(cat "$RUNNER_TEMP/base/staging-tag.txt")"
-          DEMO_MAIN="$(cat "$RUNNER_TEMP/base/demo-tag.txt")"
-          [ -n "$STAGING_MAIN" ] && [ "$STAGING_MAIN" != "null" ] || STAGING_MAIN="$(tag_de staging)"
-          DEMO="$(tag_de demo)"
-          if [ "$DEMO" != "$STAGING_MAIN" ] && [ "$DEMO" != "$DEMO_MAIN" ]; then
-            echo "::error::demo ($DEMO) doit recevoir la version deja en staging sur main ($STAGING_MAIN)"
-            exit 1
+          # Promotion : demo recoit seulement une version DEJA fusionnee en staging sur main
+          # (ou garde sa version actuelle). Une version passe donc toujours par staging avant demo.
+          if [ -d deploy/gitops/demo ]; then
+            DEMO="$(tag_de demo)"
+            if [ "$DEMO" != "$DEMO_MAIN" ] && { [ -z "$STAGING_MAIN" ] || [ "$DEMO" != "$STAGING_MAIN" ]; }; then
+              echo "::error::demo ($DEMO) doit recevoir la version deja en staging sur main (${STAGING_MAIN:-aucune})"
+              exit 1
+            fi
+            echo "Promotion OK : staging sur main = ${STAGING_MAIN:-aucune}, demo = ${DEMO}"
           fi
-          echo "Promotion OK : staging sur main = ${STAGING_MAIN}, demo = ${DEMO}"
