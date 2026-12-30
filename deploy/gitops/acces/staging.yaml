@@ -1,0 +1,57 @@
+# Branchement de Flux sur STAGING [SCRUM-262 (N-10), risque CE-10]
+# Applique UNE fois par un administrateur sur la VM (sudo bash deploy/gitops/installer-flux.sh staging),
+# jamais par Flux lui-meme : les droits de Flux ne changent que par une action d'administration, pas par une PR.
+#   - flux-deployer : compte limite au namespace staging (role "edit" : pas de RBAC, pas de cluster) ;
+#   - bloodlink-etat : le depot public, branche main, reduit au dossier deploy/gitops/staging/ ;
+#   - bloodlink (Kustomization) : applique ce dossier avec le compte flux-deployer.
+#     prune: false : supprimer un fichier par erreur n'efface pas l'application.
+# Branche en premier : demo seulement apres une promotion validee sur staging.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-deployer
+  namespace: staging
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-deployer
+  namespace: staging
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: flux-deployer
+    namespace: staging
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: bloodlink-etat
+  namespace: staging
+spec:
+  interval: 2m
+  url: https://github.com/chaimaaelgadaoui/bloodlink
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/deploy/gitops/staging/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: bloodlink
+  namespace: staging
+spec:
+  interval: 5m
+  path: ./deploy/gitops/staging
+  prune: false
+  serviceAccountName: flux-deployer
+  sourceRef:
+    kind: GitRepository
+    name: bloodlink-etat
