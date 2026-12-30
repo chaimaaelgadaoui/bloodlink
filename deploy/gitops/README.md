@@ -28,7 +28,11 @@ Mise en service : `installer-flux.sh staging` ; verifier le test apres deploieme
 version vers `demo` (workflow Promotion), fusionner ; puis `installer-flux.sh demo`.
 
 Deployer une version : Actions > **Promotion** > version `vX.Y.Z`, environnement `staging` ; ouvrir la PR
-proposee, la faire approuver, fusionner, verifier staging. Puis la meme chose avec `demo`.
+proposee, la faire approuver, fusionner ; le workflow **Test apres deploiement** verifie staging. Puis la meme
+chose avec `demo`.
+
+Revenir en arriere : **Promotion** avec la version precedente (pour demo : une version qu'elle a deja eue),
+ou `git revert` de la PR de promotion. Procedure complete, pause de demo et limites : `docs/kubernetes.md`, section 10.
 
 Mettre a jour Flux : changer ensemble, dans une PR relue, les 3 valeurs epinglees en tete de
 `installer-flux.sh` (version, somme de la CLI, somme des manifestes generes), puis relancer le script sur la VM.

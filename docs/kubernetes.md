@@ -33,7 +33,7 @@ Un chart Helm unique, `deploy/helm/bloodlink/`, déploie toute l'application dan
 | 4 | securityContext | Non-root (UID fixe), `readOnlyRootFilesystem`, `capabilities.drop: [ALL]`, `allowPrivilegeEscalation: false`, seccomp `RuntimeDefault`. Seuls `/tmp`, les données et le socket PostgreSQL sont inscriptibles (volumes `emptyDir` ou PVC) | Azure (demo) : `kubectl exec deploy/auth-service -- id` → `uid=10001` |
 | 5 | Limites CPU et mémoire | Chaque conteneur a `requests` et `limits` (section 4). Tas Java plafonné : `-XX:MaxRAMPercentage=60` | kind : 4,56 Go. Azure : 8,9 Go utilisés sur 15 Go avec staging + demo (6,7 Go libres) |
 | 6 | Sondes | Services Java : `startupProbe` et `livenessProbe` sur `/actuator/health/liveness`, `readinessProbe` sur `/actuator/health/readiness` | Tous les pods passent à `1/1` |
-| 7 | Secrets | Un seul Secret `bloodlink-secrets`, créé à partir de valeurs fournies **au déploiement** (jamais commitées). Chiffrement au repos : K3s lancé avec `--secrets-encryption` (`infra/terraform/cloud-init.yaml.tftpl`) | Azure : `k3s secrets-encrypt status` → `Encryption Status: Enabled`. Secrets générés sur la VM par `deploy/helm/creer-secrets-vm.sh`, jamais affichés ni commités. Injection depuis les secrets d'environnement GitHub : avec le déploiement automatique (N-10) |
+| 7 | Secrets | Un seul Secret `bloodlink-secrets`, créé à partir de valeurs fournies **au déploiement** (jamais commitées). Chiffrement au repos : K3s lancé avec `--secrets-encryption` (`infra/terraform/cloud-init.yaml.tftpl`) | Azure : `k3s secrets-encrypt status` → `Encryption Status: Enabled`. Secrets générés sur la VM par `deploy/helm/creer-secrets-vm.sh`, jamais affichés ni commités. Le déploiement automatique (N-10, Flux, section 10) n'injecte **aucun** secret : il réutilise ce Secret |
 | 8 | Aucun droit sur l'API | Un ServiceAccount par composant, sans Role ni RoleBinding, `automountServiceAccountToken: false` | Azure (demo) : `/var/run/secrets/kubernetes.io/serviceaccount` → `No such file or directory` |
 | 9 | Décision Eureka et config-server | Section 3 | — |
 | 10 | `trivy config` sans HIGH | — | 0 alerte HIGH/CRITICAL avec `values-staging.yaml` et `values-demo.yaml` |
@@ -104,7 +104,7 @@ Application : http://localhost:5173 ; e-mails : http://localhost:8025.
 
 ## 6. Déployer sur K3s Azure
 
-Déploiement réalisé le 29/12/2026 (procédure manuelle ; le déploiement automatique depuis la CI est N-10).
+Déploiement réalisé le 29/12/2026 (procédure manuelle). Les mises à jour suivantes passent par Flux (section 10).
 
 | Élément | Valeur |
 | --- | --- |
@@ -157,11 +157,11 @@ Fin d'intervention : prévenir la responsable Terraform pour refermer le port 22
 
 | Action | Commande |
 | --- | --- |
-| Mettre à jour (nouvelle version ou nouvelles valeurs) | même commande `helm upgrade --install …` avec le nouveau `image.tag` |
-| Revenir à la version précédente | `helm rollback bloodlink -n <ns>` |
-| Voir l'historique | `helm history bloodlink -n <ns>` |
-| Arrêter demo sans rien effacer | `kubectl scale deployment,statefulset --all --replicas=0 -n demo` |
-| Redémarrer demo | `kubectl scale deployment,statefulset --all --replicas=1 -n demo` |
+| Mettre à jour (nouvelle version) | Une fois Flux branché : workflow **Promotion** et PR approuvée (section 10). Ne plus lancer `helm upgrade` à la main : Flux annulerait la modification |
+| Revenir à la version précédente | Workflow **Promotion** avec la version précédente, ou `git revert` de la PR de promotion (section 10.5) |
+| Voir l'historique | `helm history bloodlink -n <ns>` ; historique des PR de promotion sur GitHub |
+| Arrêter demo sans rien effacer | Suspendre Flux **puis** arrêter (section 10.6) : un `kubectl scale` seul est annulé par Flux |
+| Redémarrer demo | Reprendre Flux (section 10.6) : il remet les replicas du chart |
 | Supprimer l'application | `helm uninstall bloodlink -n <ns>` |
 | Supprimer aussi les données | `kubectl delete pvc --all -n <ns>`, puis `kubectl delete namespace <ns>` |
 
@@ -195,6 +195,96 @@ de la matrice `docs/flux-reseau.md`. Il est **désactivé par défaut** (`networ
 - Après un déploiement, lancer `deploy/helm/tester-isolation.sh <namespace>` : le test réussit quand un pod intrus n'atteint aucun composant.
 - Nouveau service ou nouvel appel : l'ajouter à `values.yaml` (`services` ou `networkPolicy.appels`), sinon il est bloqué.
 
-## 10. Hors périmètre
+## 10. Déploiement continu avec Flux [SCRUM-262]
 
-HTTPS : N-9. Déploiement automatique à chaque fusion : N-10.
+### 10.1 Principe
+
+Flux (v2.10.2) tourne **dans** K3s et lit lui-même le dépôt public, sans identifiant. Aucune commande n'est
+envoyée à la VM, GitHub n'a aucun accès à Azure, et rien n'est ouvert en plus des ports 80 et 443.
+
+```text
+Workflow Promotion (manuel) ──► cosign verify des 11 images ──► branche promotion/<env>-<vX.Y.Z>
+        ──► PR ouverte par une personne ──► check GitOps verify ──► approbation d'une AUTRE personne
+        ──► fusion sur main ──► Flux applique sur la VM ──► Test apres deploiement (200 / 401 / JWKS)
+```
+
+| Élément | Où | Rôle |
+| --- | --- | --- |
+| État voulu | `deploy/gitops/<env>/` | Chart **figé au tag** de la release et 11 images **par digest** (`digests.txt`) |
+| Promotion | `.github/workflows/promote.yml` | Vérifie les images (signature, SBOM, provenance) et pousse une branche ; ne fusionne rien |
+| Check obligatoire | `.github/workflows/gitops-verify.yml` | Sur toute PR : digests de la release, cosign avec la clé de `main`, contenu **exact** des dossiers, demo après staging |
+| Test après déploiement | `.github/workflows/post-deploy.yml` | Après la fusion : attend Flux, puis accueil et `/api/public/reserves` en 200, JWKS RS256, route protégée et faux jetons en 401 |
+| Installation | `deploy/gitops/installer-flux.sh <env>` | Une fois par environnement, pendant la session SSH temporaire (section 10.3) |
+
+### 10.2 Droits de Flux
+
+| Mesure | Effet |
+| --- | --- |
+| Compte `flux-deployer` par namespace, rôle `edit` (`deploy/gitops/acces/<env>.yaml`) | Flux ne gère que son namespace ; `edit` ne permet de créer ni Role, ni RoleBinding, ni ressource du cluster |
+| `--default-service-account=default` | Un objet Flux sans compte n'a **aucun** droit |
+| `--no-cross-namespace-refs=true` | Un objet n'utilise que les sources de son namespace |
+| `--no-remote-bases=true` | Rien n'est téléchargé en dehors du dépôt |
+| Profil `restricted` sur `flux-system` | Contrôleurs non-root, sans privilège, système de fichiers en lecture seule |
+| `flux/` et `acces/` appliqués par un administrateur | Une PR ne peut pas élargir les droits de Flux : Flux ne lit que `deploy/gitops/<env>/` |
+| CLI et manifestes Flux vérifiés par SHA-256 | Les manifestes officiels sont générés sur la VM, jamais commités (leurs ClusterRole sur les ressources Flux ne demandent aucune exception Trivy) |
+
+### 10.3 Mise en service (une fois)
+
+1. Sara ouvre la règle SSH temporaire (`autoriser-ssh-temporaire`, une seule IP).
+2. Sur la VM, depuis un clone de `main` à jour : `sudo bash deploy/gitops/installer-flux.sh staging`.
+3. Vérifier la reprise de la release : `sudo k3s kubectl -n staging get helmreleases` → `READY True`.
+   Si Flux refuse de reprendre la release installée à la main : **ne rien désinstaller**, prévenir l'équipe.
+4. Lancer le workflow **Test après déploiement** (`staging`).
+5. Promouvoir la même version vers demo (section 10.4), fusionner, puis `sudo bash deploy/gitops/installer-flux.sh demo`.
+6. Sara referme la règle SSH.
+
+Variables du dépôt (Settings > Variables, pas des secrets) : `STAGING_URL` et `DEMO_URL`
+(ex. `http://staging.<IP>.nip.io`). Le nom d'hôte de l'Ingress vient de la ConfigMap `bloodlink-hote`
+créée sur la VM : l'IP n'est jamais commitée.
+
+### 10.4 Déployer une version
+
+1. Actions > **Promotion** > version `vX.Y.Z`, environnement `staging`.
+2. Ouvrir la PR proposée dans le résumé du workflow ; attendre **GitOps verify** ; faire approuver par une autre personne ; fusionner.
+3. **Test après déploiement** se lance tout seul (environ 10 à 15 min). Vert : staging est validé.
+4. Même chose avec l'environnement `demo` (refusé tant que la version n'est pas en staging sur `main`).
+
+Si une mise à jour échoue (pods non prêts), Flux revient **automatiquement** à la version précédente
+(`upgrade.remediation.strategy: rollback`).
+
+### 10.5 Revenir à la version précédente
+
+| Cas | Procédure |
+| --- | --- |
+| Recommandé | Workflow **Promotion** avec la version précédente (pour demo : une version qu'elle a déjà eue) ; PR, approbation, fusion |
+| Rapide | `git revert` de la PR de promotion, dans une PR approuvée (le check accepte une version déjà déployée) |
+| Automatique | Échec d'une mise à jour : Flux revient seul à la version précédente |
+
+Limite : un retour arrière remet les **images et le chart** de la version précédente, **pas la base de
+données**. Une migration de schéma déjà appliquée reste en place.
+
+Preuve du test de retour arrière (à compléter après la mise en service) : capture de la PR de promotion
+vers la version précédente, de `helm history bloodlink -n staging` et du test après déploiement vert.
+
+### 10.6 Mettre demo en pause
+
+Flux remet le cluster dans l'état de `main` : un `kubectl scale --replicas=0` seul serait annulé.
+
+```bash
+# Pause (sur la VM)
+sudo k3s kubectl -n demo patch kustomization bloodlink --type=merge -p '{"spec":{"suspend":true}}'
+sudo k3s kubectl -n demo patch helmrelease bloodlink --type=merge -p '{"spec":{"suspend":true}}'
+sudo k3s kubectl -n demo scale deployment,statefulset --all --replicas=0
+# Reprise : Flux remet les replicas du chart
+sudo k3s kubectl -n demo patch helmrelease bloodlink --type=merge -p '{"spec":{"suspend":false}}'
+sudo k3s kubectl -n demo patch kustomization bloodlink --type=merge -p '{"spec":{"suspend":false}}'
+```
+
+### 10.7 Mettre à jour Flux
+
+Changer ensemble, dans une PR relue, les 3 valeurs épinglées en tête de `deploy/gitops/installer-flux.sh`
+(version, somme de la CLI, somme des manifestes générés), puis relancer le script sur la VM.
+
+## 11. Hors périmètre
+
+HTTPS : N-9.
