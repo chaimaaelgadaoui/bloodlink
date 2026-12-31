@@ -11,15 +11,15 @@
 
 ## 2. Synthèse
 
-**43 menaces** : 10 élevées, 30 moyennes, 3 faibles.
+**44 menaces** : 10 élevées, 31 moyennes, 3 faibles.
 
 | Catégorie STRIDE | S | T | R | I | D | E |
 | --- | --- | --- | --- | --- | --- | --- |
-| Nombre | 8 | 8 | 3 | 13 | 6 | 5 |
+| Nombre | 8 | 9 | 3 | 13 | 6 | 5 |
 
 | Responsable | Menaces | Élevées |
 | --- | --- | --- |
-| Chaimaa (CE) | 11 | 2 |
+| Chaimaa (CE) | 12 | 2 |
 | Kaoutar (KK) | 13 | 2 |
 | Sara (SE) | 9 | 3 |
 | Soukaina (B) | 10 | 3 |
@@ -28,7 +28,7 @@
 
 | N° | Menace | Plan | Ticket |
 | --- | --- | --- | --- |
-| CE-7 | Le donor-service est en panne : aucun donneur trouvé pour une demande urgente, sans alerte | Réduire : alerte de supervision sur l'ouverture du circuit | — |
+| CE-7 | Le donor-service est en panne : aucun donneur trouvé pour une demande urgente, sans alerte | Réduire : alerte de supervision sur l'ouverture du circuit (règles en place : « CE-7 donor-service arrêté » et « CE-7 Circuit ouvert », métriques Java après la v1.0.4) | SCRUM-270 |
 | CE-8 | Un service compromis utilise le même compte de base et lit aussi `auth_db` | Réduire : un compte par base, droits minimaux | — |
 | KK-1 | Appel direct à un service avec un faux en-tête `X-User-Role: CENTRE` | Réduire : NetworkPolicy (même risque que SE-2) | SCRUM-261 |
 | KK-8 | Enregistrer un faux donor-service dans Eureka pour détourner le trafic | Réduire : NetworkPolicy, puis authentification Eureka | SCRUM-261 |
