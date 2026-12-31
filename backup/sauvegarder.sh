@@ -15,6 +15,14 @@ set -o pipefail
 : "${PGHOST:?PGHOST manquant}" "${BASES:?BASES manquant}" "${AGE_CLE_PUBLIQUE:?AGE_CLE_PUBLIQUE manquant}" "${SAS_CONTENEUR_URL:?SAS_CONTENEUR_URL manquant}"
 PGPORT="${PGPORT:-5432}"
 export PGHOST PGPORT
+# Le pare-feu des pods (NetworkPolicy) n'autorise un pod neuf qu'apres quelques secondes : le tout premier
+# essai de connexion est refuse. On attend donc que PostgreSQL reponde (60 s au plus) avant de commencer [SCRUM-266].
+attente=0
+until pg_isready --host "$PGHOST" --port "$PGPORT" --timeout 2 >/dev/null 2>&1; do
+  attente=$((attente + 2))
+  if [ "$attente" -ge 60 ]; then echo "ERREUR : PostgreSQL ne repond pas sur $PGHOST:$PGPORT apres 60 s" >&2; exit 3; fi
+  sleep 2
+done
 
 case "$SAS_CONTENEUR_URL" in https://*\?*) ;; *) echo "ERREUR : SAS_CONTENEUR_URL doit etre une URL https avec jeton" >&2; exit 2 ;; esac
 url_base="${SAS_CONTENEUR_URL%%\?*}"
