@@ -35,6 +35,8 @@ helm upgrade --install grafana grafana/grafana --version "$VERSION_GRAFANA" \
 
 # Tableau de bord « BloodLink - sante et securite » (charge automatiquement par Grafana)
 $KUBECTL apply -f "$DOSSIER/tableau-bord-bloodlink.yaml"
+# Regles de detection reliees au registre des risques [SCRUM-270]
+$KUBECTL apply -f "$DOSSIER/alertes-securite.yaml"
 
 echo "== Apres installation"; free -m | head -2; $KUBECTL describe node | grep -E "^  (cpu|memory) "
 $KUBECTL -n monitoring get pods

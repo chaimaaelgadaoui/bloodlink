@@ -1,0 +1,76 @@
+{{- /*
+Sauvegarde quotidienne chiffree des bases PostgreSQL [SCRUM-266].
+CronJob : pg_dump de chaque base -> chiffrement age -> stockage Blob Azure (jeton SAS en ecriture seule).
+Desactive par defaut : l'image bloodlink-backup doit etre publiee et le Secret bloodlink-sauvegarde cree
+(voir docs/sauvegarde.md). La cle PRIVEE age n'est jamais sur le cluster.
+*/ -}}
+{{- $paires := list }}
+{{- range .Values.postgres.databases }}{{- $paires = append $paires (printf "%s:%s" .name .user) }}{{- end }}
+{{- with .Values.sauvegarde }}{{- if .enabled }}
+{{ include "bloodlink.serviceAccount" (list $ "sauvegarde") }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sauvegarde
+  labels:
+    {{- include "bloodlink.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: sauvegarde
+    app.kubernetes.io/component: backup
+spec:
+  schedule: {{ .schedule | quote }}
+  timeZone: {{ $.Values.java.timezone | quote }}
+  # Jamais deux sauvegardes en meme temps
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  # Les Jobs en echec restent visibles : kubectl get jobs -n <ns>
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ .delaiMaxSecondes }}
+      template:
+        metadata:
+          labels:
+            {{- include "bloodlink.labels" $ | nindent 12 }}
+            app.kubernetes.io/name: sauvegarde
+            app.kubernetes.io/component: backup
+        spec:
+          restartPolicy: Never
+          serviceAccountName: sauvegarde
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            {{- toYaml $.Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: sauvegarde
+              image: {{ include "bloodlink.image" (list $ "backup" .) }}
+              imagePullPolicy: {{ $.Values.image.pullPolicy }}
+              securityContext:
+                {{- toYaml $.Values.containerSecurityContext | nindent 16 }}
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGPORT, value: "5432" }
+                - name: BASES
+                  value: {{ join " " $paires | quote }}
+                {{- range $.Values.postgres.databases }}
+                - name: {{ printf "DB_PASSWORD_%s" (.user | upper) }}
+                  valueFrom:
+                    secretKeyRef: { name: bloodlink-secrets, key: {{ printf "db-password-%s" .user }} }
+                {{- end }}
+                # Secret propre a la sauvegarde : cle PUBLIQUE age et URL du conteneur avec jeton SAS (ecriture seule)
+                - name: AGE_CLE_PUBLIQUE
+                  valueFrom:
+                    secretKeyRef: { name: bloodlink-sauvegarde, key: age-cle-publique }
+                - name: SAS_CONTENEUR_URL
+                  valueFrom:
+                    secretKeyRef: { name: bloodlink-sauvegarde, key: sas-conteneur-url }
+              resources:
+                {{- toYaml .resources | nindent 16 }}
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: {{ .espaceTemporaire }}
+{{- end }}{{- end }}

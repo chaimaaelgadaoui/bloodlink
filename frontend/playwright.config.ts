@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 // Première fois : npx playwright install chromium
 export default defineConfig({
   testDir: "./e2e",
+  // Tests de sécurité des API (SCRUM-255) : pile réelle, voir playwright.api.config.ts
+  testIgnore: "securite-api.spec.ts",
   timeout: 60_000,
   use: {
     baseURL: "http://localhost:5173",

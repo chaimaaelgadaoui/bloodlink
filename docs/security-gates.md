@@ -14,7 +14,7 @@ Les délais et les exceptions suivent la [politique de gestion des vulnérabilit
 | `SAST SonarQube` | SonarQube Cloud, `sast.yml` | Nouvelle vulnérabilité ou Security Hotspot non revu | Condition de sécurité en échec | Statut dans Sonar avec justification, voir [sast-sonarqube.md](sast-sonarqube.md) |
 | `DAST staging` | OWASP ZAP, `dast.yml` (appelé par `deploy.yml`) | Promotion vers la demo si une alerte HIGH est trouvée sur le staging | 1 alerte HIGH | `.zap/rules.tsv` + registre, voir [dast-zap.md](dast-zap.md) |
 | `Analyse des dépendances` | Trivy, `sca.yml` | Dépendance Maven ou npm avec une faille connue | CRITICAL (variable `SCA_SEUIL_BLOQUANT`) | `.trivyignore` avec justification et date de révision |
-| Tests de sécurité des API | À créer [SCRUM-255] | IDOR, jetons, rôles, limitation de débit | 1 test en échec | Aucune : on corrige |
+| `Tests de sécurité des API` | Playwright (mode API), `securite-api.yml` [SCRUM-255], voir [tests-securite-api.md](tests-securite-api.md) | IDOR, jetons, rôles, limitation de débit | 1 test en échec | Aucune : on corrige |
 | Relecture | GitHub, `CODEOWNERS` | Fusion sans approbation d'un propriétaire du code | 1 approbation | Aucune |
 | `Sécurité des images` | Trivy, `images.yml` [SCRUM-274], voir [images-docker.md](images-docker.md) | Dockerfile ou infrastructure mal configurés (HIGH/CRITICAL), image en root ou avec JDK/Maven/code source, CVE CRITICAL dans une image | 1 alerte | `.trivyignore` avec justification et date de révision |
 
@@ -42,7 +42,7 @@ Dans GitHub : **Settings → Branches** (ou **Rules → Rulesets**).
 - [ ] **Relecture des propriétaires du code** exigée (*Require review from Code Owners*).
 - [ ] Branche **à jour** avec `main` avant la fusion (*Require branches to be up to date*).
 - [ ] Checks obligatoires : `backend`, `frontend`, `Détection de secrets`, `SAST SonarQube`, `Analyse des dépendances`.
-- [ ] Ajouter les tests de sécurité des API aux checks obligatoires quand SCRUM-255 est fusionné.
+- [ ] Ajouter `Tests de sécurité des API` aux checks obligatoires (SCRUM-255 fusionné).
 - [ ] **Aucun contournement**, administratrices comprises (*Do not allow bypassing the above settings*).
 - [ ] Force push et suppression de `main` interdits.
 - [ ] Ajouter `Sécurité des images` aux checks obligatoires (SCRUM-274 fusionné).
