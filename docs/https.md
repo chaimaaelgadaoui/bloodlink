@@ -52,3 +52,11 @@ Problèmes rencontrés au déploiement, corrigés : la ConfigMap `bloodlink-hote
 - Un second nom exigerait un vrai nom de domaine payant, hors du budget du projet.
 - Staging est un environnement de test : il ne contient aucune donnée réelle, et ses mots de passe et clés sont générés sur la VM (jamais ceux de demo).
 - Le HTTPS est donc démontré sur demo, avec exactement le même chart (`ingress.tls.enabled`). Si un nom de domaine est ajouté plus tard, staging l'active avec la même valeur, sans autre changement.
+
+### Écart accepté au critère 5 du ticket (31/12/2026)
+
+Le critère 5 dit « seul le namespace demo est exposé sur Internet ; le staging n'est jamais exposé ». **Ce n'est pas respecté à la lettre** : staging a un Ingress sur `staging.<IP>.nip.io`, donc il répond sur les ports 80 et 443 de la même adresse publique que demo.
+
+- **Pourquoi** : une seule adresse publique pour le projet, et les tests automatiques après déploiement (`STAGING_URL`) joignent staging par cette adresse.
+- **Ce qui limite le risque** : staging ne contient aucune donnée réelle ; ses secrets sont générés sur la VM et ne sont jamais ceux de demo ; il est protégé par les NetworkPolicy et par le WAF (N-24).
+- **Décision** : écart accepté par l'équipe (Chaimaa, 31/12/2026) et documenté ici. Pour le supprimer : retirer l'Ingress de staging, ou lui donner un vrai nom de domaine et le protéger.
