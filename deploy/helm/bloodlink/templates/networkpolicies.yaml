@@ -30,6 +30,10 @@ Un flux = une regle de SORTIE chez l'appelant + une regle d'ENTREE chez l'appele
 {{- range .Values.networkPolicy.appels }}
 {{- $flux = append $flux (dict "de" .de "vers" .vers "port" (index $.Values.services .vers).port) }}
 {{- end }}
+{{- /* Sauvegarde [SCRUM-266] : le CronJob lit PostgreSQL ; son envoi vers le stockage Blob (HTTPS) est ajoute plus bas */}}
+{{- if .Values.sauvegarde.enabled }}
+{{- $flux = append $flux (dict "de" "sauvegarde" "vers" "postgres" "port" 5432) }}
+{{- end }}
 {{- /* WAF (N-24) : seul le WAF atteint la gateway ; Traefik ne peut plus la joindre directement */}}
 {{- if .Values.waf.enabled }}
 {{- $flux = append $flux (dict "de" "waf" "vers" "api-gateway" "port" 8080) }}
@@ -218,6 +222,16 @@ spec:
             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
       ports:
         - { protocol: TCP, port: 587 }
+    {{- end }}
+    {{- if eq $source "sauvegarde" }}
+    # Stockage Blob Azure (HTTPS 443) : Internet, hors reseaux privés. Le pare-feu du compte de stockage
+    # n'accepte de toute facon que l'IP publique de la VM.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }
     {{- end }}
 {{- end }}
 {{- end }}

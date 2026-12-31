@@ -1,0 +1,540 @@
+# Regles de detection reliees au registre des risques [SCRUM-270]
+# Alertes Grafana fournies par fichier : ConfigMap chargee par le sidecar de Grafana (etiquette grafana_alert=1, values-grafana.yaml).
+# Chaque regle porte l'identifiant du risque (etiquette risque) ; tableau complet et tests : docs/detection.md.
+# Appliquee par installer-monitoring.sh. Visible dans Grafana : Alerting > Alert rules > dossier BloodLink.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertes-securite-bloodlink
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  alertes-securite.yaml: |
+    apiVersion: 1
+    groups:
+    - orgId: 1
+      name: Detection - registre des risques
+      folder: BloodLink
+      interval: 1m
+      rules:
+      - uid: kk4-force-brute
+        title: KK-4 Force brute sur la connexion
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="staging", app="waf"} |~ `"POST /api/auth/(login|verify-otp|2fa/[a-z-]+)[^"]* HTTP/1\.[01]" 429 ` [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 3
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: KK-4
+          severity: warning
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Plus de 3 refus 429 sur la connexion en 5 min : force brute probable'
+          description: 'La limite de 5 tentatives/min sur login, OTP et 2FA (PR #95) se déclenche en série. Vérifier l''adresse d''origine dans Loki (Explore, même requête sans sum).'
+          registre: docs/registre-risques.md (KK-4)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: kk2-faux-jeton
+        title: KK-2 Jetons refusés en série (faux JWT)
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="staging", app="waf"} |~ `HTTP/1\.[01]" 401 ` [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 10
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: KK-2
+          severity: warning
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Plus de 10 réponses 401 en 5 min : jetons absents, expirés ou falsifiés'
+          description: 'Signature RS256 refusée à la gateway (faux jeton, alg none, HS256). Le test après déploiement en produit 2 à 3 : seuil 10.'
+          registre: docs/registre-risques.md (KK-2)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: kk5-admin-refuse
+        title: KK-5 Accès refusé à l'administration
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="staging", app="waf"} |~ `"[A-Z]+ /api/admin[^"]* HTTP/1\.[01]" 403 ` [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 3
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: KK-5
+          severity: warning
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Plus de 3 refus 403 sur /api/admin en 5 min : élévation de privilèges tentée'
+          description: Un compte sans le rôle ADMIN appelle /api/admin/** (refusé par la gateway et l'auth-service).
+          registre: docs/registre-risques.md (KK-5)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: kk3-inondation
+        title: KK-3 / SE-6 Inondation de requêtes
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="staging", app="waf"} |~ `HTTP/1\.[01]" 429 ` [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 50
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: KK-3, SE-6
+          severity: warning
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Plus de 50 réponses 429 en 5 min : inondation de l''API'
+          description: 'Limitation 100/min par utilisateur (PR #95). Une inondation durable menace la disponibilité de la VM unique (SE-6).'
+          registre: docs/registre-risques.md (KK-3, SE-6)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: ce12-attaque-web
+        title: CE-12 / B-1 Attaque web bloquée par le WAF
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="staging", app="waf"} |= "Access denied with code 403" [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: CE-12, B-1
+          severity: warning
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: Attaque bloquée par le WAF (injection SQL, XSS...)
+          description: 'ModSecurity + OWASP CRS a refusé une requête (score d''anomalie). Détail : tableau de bord « BloodLink - santé et sécurité », panneau « Dernières attaques bloquées ».'
+          registre: docs/registre-risques.md (CE-12, B-1)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: ce7-donor-arrete
+        title: CE-7 donor-service arrêté
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(kube_deployment_status_replicas_available{namespace="staging", deployment="donor-service"})
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels:
+          risque: CE-7
+          severity: critical
+          source: prometheus
+          projet: bloodlink
+        annotations:
+          summary: donor-service n'a plus aucun pod disponible depuis 2 min
+          description: Sans donor-service, le matching ne trouve aucun donneur pour une demande urgente (repli liste vide), sans erreur visible.
+          registre: docs/registre-risques.md (CE-7)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: ce7-circuit-ouvert
+        title: CE-7 Circuit ouvert vers donor-service
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max(resilience4j_circuitbreaker_state{job="bloodlink", state=~"open|forced_open"}) or vector(0)
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels:
+          risque: CE-7
+          severity: critical
+          source: prometheus
+          projet: bloodlink
+        annotations:
+          summary: Un circuit breaker est ouvert depuis 1 min
+          description: Le matching-service n'appelle plus le donor-service (repli liste vide). Mesure demandée par le registre pour CE-7. Métriques Java visibles après la promotion v1.0.4 (#231).
+          registre: docs/registre-risques.md (CE-7)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: falco-shell
+        title: CE-8 Shell ouvert dans un conteneur (Falco)
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="falco"} |= "BloodLink - Shell lance dans un conteneur" [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: CE-8, CE-1
+          severity: critical
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Falco : shell lancé dans un conteneur BloodLink'
+          description: 'Signe d''un pod compromis (CE-8 : lecture des autres bases ; CE-1 : faux messages Kafka). Règle Falco de SCRUM-269.'
+          registre: docs/registre-risques.md (CE-8, CE-1)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: falco-fichier
+        title: CE-8 Lecture d'un fichier sensible (Falco)
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="falco"} |= "BloodLink - Lecture d'un fichier sensible" [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: CE-8, KK-6
+          severity: critical
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Falco : lecture d''un fichier sensible dans un conteneur'
+          description: Tentative de récupérer des secrets (comptes, clés). Règle Falco de SCRUM-269.
+          registre: docs/registre-risques.md (CE-8, KK-6)
+          procedure: docs/detection.md
+        isPaused: false
+      - uid: falco-sortie
+        title: CE-5 Connexion sortante inattendue (Falco)
+        condition: C
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum(count_over_time({namespace="falco"} |= "BloodLink - Connexion sortante inattendue" [5m]))
+            instant: true
+            range: false
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          model:
+            refId: B
+            type: reduce
+            expression: A
+            reducer: last
+            settings:
+              mode: replaceNN
+              replaceWithValue: 0
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: B
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          risque: CE-5
+          severity: warning
+          source: loki
+          projet: bloodlink
+        annotations:
+          summary: 'Falco : connexion sortante inattendue depuis un conteneur'
+          description: Exfiltration possible (identifiants et positions des donneurs, CE-5). Règle Falco de SCRUM-269.
+          registre: docs/registre-risques.md (CE-5)
+          procedure: docs/detection.md
+        isPaused: false
