@@ -48,11 +48,13 @@ resource "azurerm_storage_account" "sauvegardes" {
     }
   }
 
-  # Refus par defaut : seule la VM (IP publique de sortie) peut ecrire. Les services Azure de confiance restent admis.
+  # Refus par defaut : seule la VM peut ecrire, reconnue par son sous-reseau (la VM et le stockage sont dans la meme
+  # region, donc l'IP publique seule ne suffit pas). Les services Azure de confiance restent admis.
   network_rules {
-    default_action = "Deny"
-    bypass         = ["AzureServices"]
-    ip_rules       = [azurerm_public_ip.application.ip_address]
+    default_action             = "Deny"
+    bypass                     = ["AzureServices"]
+    ip_rules                   = [azurerm_public_ip.application.ip_address]
+    virtual_network_subnet_ids = [azurerm_subnet.application.id]
   }
 
   tags = local.balises
