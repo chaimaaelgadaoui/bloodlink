@@ -1,0 +1,63 @@
+# Indicateurs de securite [SCRUM-272] : boucle de feedback DevSecOps.
+# Chaque lundi (ou a la demande), mesure l'etat de la securite du depot et le publie dans la page du run :
+#   - alertes Dependabot ouvertes par gravite, corrigees, justifiees, delai moyen de correction ;
+#   - vulnerabilites et Security Hotspots ouverts dans SonarQube Cloud (branche main) ;
+#   - issues « securite » ouvertes et fermees, delai moyen de traitement.
+# Chaque indicateur est donne pour deux dates : "avant" (par defaut la veille de N-22, 30/12/2026)
+# et "maintenant", pour voir l'evolution. Methode et lecture : docs/indicateurs.md.
+#
+# Lecture seule : aucun droit d'ecriture, rien n'est modifie. Le run ne bloque rien.
+# Jeton : le jeton automatique ne lit pas toujours les alertes Dependabot. Si la ligne Dependabot
+# indique "non disponible", ajouter le secret INDICATEURS_TOKEN : jeton fine-grained limite a ce depot,
+# en LECTURE SEULE (Dependabot alerts, Issues, Metadata), avec une date d'expiration (docs/indicateurs.md).
+# Securite : aucun secret dans ce fichier ; le script n'affiche jamais les jetons.
+name: Indicateurs de sécurité
+
+on:
+  schedule:
+    - cron: '17 7 * * 1'   # chaque lundi, apres le scan SCA de 6 h
+  workflow_dispatch:
+    inputs:
+      date_avant:
+        description: "Date de l'etat « avant » (ISO 8601, UTC)"
+        type: string
+        default: "2026-12-30T23:59:59Z"
+
+permissions:
+  contents: read
+  issues: read
+  security-events: read
+
+concurrency:
+  group: indicateurs-securite
+  cancel-in-progress: true
+
+jobs:
+  indicateurs:
+    name: Indicateurs de sécurité
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Calculer les indicateurs
+        env:
+          GH_TOKEN: ${{ secrets.INDICATEURS_TOKEN || github.token }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: chaimaaelgadaoui_bloodlink
+          DATE_AVANT: ${{ inputs.date_avant || '2026-12-30T23:59:59Z' }}
+        run: python3 .github/scripts/indicateurs-securite.py | tee indicateurs.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Conserver les indicateurs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: indicateurs-securite
+          path: |
+            indicateurs.json
+            indicateurs.md
+          if-no-files-found: ignore
+          retention-days: 90
