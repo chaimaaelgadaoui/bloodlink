@@ -42,7 +42,7 @@ for paire in $BASES; do
   taille="$(wc -c < "$fichier")"
 
   # Envoi : --fail fait echouer curl sur un code HTTP >= 400 ; l'URL (avec le jeton) n'est jamais affichee
-  if ! curl --silent --show-error --fail --retry 3 --retry-delay 5 \
+  if ! curl --proto '=https' --tlsv1.2 --silent --show-error --fail --retry 3 --retry-delay 5 \
         --request PUT --header "x-ms-blob-type: BlockBlob" --header "x-ms-version: 2022-11-02" \
         --upload-file "$fichier" "${url_base}/${jour}/${base}-${heure}.dump.age?${jeton}" >/dev/null; then
     echo "ECHEC $base : envoi impossible" >&2; echec=1; rm -f "$fichier"; continue

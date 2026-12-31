@@ -39,7 +39,7 @@ if [ -z "$existe" ]; then
 fi
 
 # Telechargement -> dechiffrement -> restauration, sans fichier en clair sur disque
-curl --silent --show-error --fail --retry 3 "${url_base}/${blob}?${jeton}" \
+curl --proto '=https' --tlsv1.2 --silent --show-error --fail --retry 3 "${url_base}/${blob}?${jeton}" \
   | age --decrypt --identity "$AGE_CLE_PRIVEE_FICHIER" \
   | PGPASSWORD="$PGPASSWORD_ADMIN" pg_restore --username postgres --dbname "$cible" --no-owner --role "$utilisateur" --exit-on-error
 
