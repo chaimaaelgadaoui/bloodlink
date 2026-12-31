@@ -221,14 +221,14 @@ Flux (v2.10.2) tourne **dans** K3s et lit lui-même le dépôt public, sans iden
 envoyée à la VM, GitHub n'a aucun accès à Azure, et rien n'est ouvert en plus des ports 80 et 443.
 
 ```text
-Workflow Promotion (manuel) ──► cosign verify des 11 images ──► branche promotion/<env>-<vX.Y.Z>
+Workflow Promotion (manuel) ──► cosign verify des images ──► branche promotion/<env>-<vX.Y.Z>
         ──► PR ouverte par une personne ──► check GitOps verify ──► approbation d'une AUTRE personne
         ──► fusion sur main ──► Flux applique sur la VM ──► Test apres deploiement (200 / 401 / JWKS)
 ```
 
 | Élément | Où | Rôle |
 | --- | --- | --- |
-| État voulu | `deploy/gitops/<env>/` | Chart **figé au tag** de la release et 11 images **par digest** (`digests.txt`) |
+| État voulu | `deploy/gitops/<env>/` | Chart **figé au tag** de la release et images **par digest** (`digests.txt`) |
 | Promotion | `.github/workflows/promote.yml` | Vérifie les images (signature, SBOM, provenance) et pousse une branche ; ne fusionne rien |
 | Check obligatoire | `.github/workflows/gitops-verify.yml` | Sur toute PR : digests de la release, cosign avec la clé de `main`, contenu **exact** des dossiers, demo après staging |
 | Test après déploiement | `.github/workflows/post-deploy.yml` | Après la fusion : attend Flux, puis accueil et `/api/public/reserves` en 200, JWKS RS256, route protégée et faux jetons en 401 |
