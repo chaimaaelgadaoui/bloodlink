@@ -18,22 +18,23 @@ Une seule commande démarre l'infrastructure (PostgreSQL, Kafka, config-server, 
 | `COMPOSE_PROFILES` | Oui | `full,request,matching,center,loyalty,notification` (ajouter `monitoring` pour Prometheus et Grafana) |
 | `POSTGRES_PASSWORD` | Oui | Mot de passe du serveur PostgreSQL partagé (auth, donor, request, matching) |
 | `CENTER_DB_PASSWORD`, `LOYALTY_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD` | Oui | Mots de passe des serveurs PostgreSQL dédiés de center, loyalty et notification. Si vides, ces bases redémarrent en boucle (« You must specify POSTGRES_PASSWORD ») |
-| `JWT_SECRET` | Oui | Clé de signature des jetons, en Base64, identique pour l'auth-service, la gateway et le request-service |
+| `JWT_CLE_PRIVEE` | Oui | Clé **privée** RSA (PKCS#8, Base64) qui signe les jetons (RS256). **auth-service uniquement**. Générée avec `java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env` (jamais affichée) |
+| `JWT_CLE_PUBLIQUE` | Oui | Clé **publique** correspondante (X.509, Base64) : la gateway et le request-service vérifient les jetons avec elle. Générée par la même commande |
 | `TOTP_CLE_CHIFFREMENT` | Oui | Clé AES-256 (32 octets en Base64) qui chiffre les secrets de double authentification dans `auth_db`. **Ne jamais la changer** une fois des comptes configurés (voir section 4) |
 | `TOTP_OBLIGATOIRE` | Non | `true` par défaut : connexion toujours avec une application d'authentification. `false` : application facultative, code par e-mail pour les autres |
 | `GRAFANA_ADMIN_PASSWORD` | Avec `monitoring` | Mot de passe de l'administrateur Grafana |
-| `OTP_CODE_FIXE` | Non | Code de connexion par e-mail fixe (par ex. `246810`), utile seulement si `TOTP_OBLIGATOIRE=false` ; **vide en production** |
+| `OTP_CODE_FIXE` | Non | Code de connexion par e-mail fixe (par ex. `246810`), utile seulement si `TOTP_OBLIGATOIRE=false` ; exige aussi `OTP_CODE_FIXE_AUTORISE=true`, sinon l'auth-service refuse de démarrer ; **vide en production** |
 | `REQUEST_SPRING_PROFILES` | Non | `demo` pour activer le bouton « Lancer la démo » (SCRUM-93) |
 | `MAIL_HOST`, `MAIL_PORT` | Non | Par défaut (vides), les e-mails vont dans **Mailpit**. Pour de vrais envois : voir section 1 bis |
 
 Ces mots de passe sont **locaux** : ils protègent des bases qui n'existent que sur votre PC. Chacun peut donc choisir les siens, sans rien partager. Pour les générer sans les afficher (à faire une seule fois, sur un `.env` neuf) :
 ```powershell
-foreach ($k in "POSTGRES_PASSWORD", "CENTER_DB_PASSWORD", "LOYALTY_DB_PASSWORD", "NOTIFICATION_DB_PASSWORD", "JWT_SECRET") {
+foreach ($k in "POSTGRES_PASSWORD", "CENTER_DB_PASSWORD", "LOYALTY_DB_PASSWORD", "NOTIFICATION_DB_PASSWORD") {
   if (-not (Select-String -Path .env -Pattern "^$k=.+" -Quiet)) {
     $o = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($o)
     $v = [Convert]::ToBase64String($o)
-    # Mots de passe de base : sans + / = (genants dans une URL) ; JWT_SECRET : Base64 complet
-    if ($k -ne "JWT_SECRET") { $v = $v -replace '[+/=]', '' }
+    # Mots de passe de base : sans + / = (genants dans une URL) (cles des jetons : java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env)
+    $v = $v -replace '[+/=]', ''
     $l = @(Get-Content .env | Where-Object { $_ -notmatch "^$k=" }) + "$k=$v"
     $l | Set-Content .env -Encoding utf8
   }
@@ -94,7 +95,7 @@ Tous les services doivent être `Up`, et ceux qui ont un contrôle de santé `(h
 | http://localhost:8761 | Tableau de bord **Eureka** : tous les services doivent y être `UP` |
 | http://localhost:8025 | **Mailpit** : tous les e-mails envoyés (codes d'activation du compte, alertes ; codes de connexion seulement si `TOTP_OBLIGATOIRE=false`) |
 | http://localhost:8090 | **Kafka UI** : topics `demande-creee`, `donneurs-trouves`, `don-valide`, `points-credites` |
-| http://localhost:8082/swagger-ui.html | Swagger du request-service (depuis ce PC uniquement) |
+| http://localhost:8082/swagger-ui.html | Swagger du request-service (depuis ce PC uniquement) — **actuellement non joignable**, voir le constat C-11 de [docs/tests/scrum-256-test-integration.md](../docs/tests/scrum-256-test-integration.md) |
 | http://localhost:3000 | Grafana (profil `monitoring`) |
 
 Les autres microservices **ne sont pas joignables depuis le PC** : ils ne parlent qu'à travers la gateway, sur le réseau Docker interne. C'est volontaire (sécurité).
@@ -155,3 +156,6 @@ Les mots de passe des comptes de démo sont communiqués par l'équipe. Ces adre
 | Plus personne ne peut se connecter après un changement de `TOTP_CLE_CHIFFREMENT` | Les secrets TOTP en base ne peuvent plus être déchiffrés | Remettre l'ancienne clé. Sinon, et seulement pour des données de développement : `docker compose down -v` (⚠️ efface toutes les bases) puis relancer |
 | Eureka n'affiche pas les 8 applications | Les services s'inscrivent 30 à 60 s après leur démarrage | Attendre puis rafraîchir http://localhost:8761 |
 | Le frontend affiche une erreur réseau | Gateway pas encore prête | Attendre `api-gateway (healthy)` dans `docker compose ps` |
+| Construction : `SSL peer shut down` ou `Premature end of Content-Length` | Plusieurs images téléchargent leurs dépendances en même temps sur une connexion instable | Construire une image à la fois : `foreach ($s in "config-server","eureka-server","api-gateway","auth-service","donor-service","center-service","request-service","matching-service","notification-service","loyalty-service","frontend") { docker compose build $s }`, puis relancer celle qui a échoué |
+| Le centre est déconnecté quand le donneur se connecte | Le jeton est stocké dans le navigateur : une seule session par navigateur | Utiliser deux navigateurs (ou une fenêtre de navigation privée) |
+| L'administrateur a perdu son application TOTP | Secret TOTP inutilisable | `ADMIN_REINITIALISER_2FA=true` dans `.env`, `docker compose up -d auth-service`, se reconnecter et scanner le nouveau QR code, puis **remettre `false`** et relancer l'auth-service (sinon la 2FA est effacée à chaque redémarrage) |

@@ -56,7 +56,8 @@ public class ConfirmationDonService {
         DonneurContact contact = null;
         MotifEchec motif = null;
         try {
-            Optional<DonneurContact> trouve = contactClient.trouver(event.donneurId());
+            // points-credites porte l'id du PROFIL donneur (voir docs/kafka-events.md)
+            Optional<DonneurContact> trouve = contactClient.trouverParProfil(event.donneurId());
             if (trouve.isPresent()) {
                 contact = trouve.get();
             } else {

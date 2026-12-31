@@ -21,6 +21,7 @@
 # Infrastructure et pipelines
 /infra/                             @chaimaaelgadaoui @EL-KISSANY-KAOUTAR
 /.github/                           @chaimaaelgadaoui @essaidisara
+/deploy/gitops/                     @EL-KISSANY-KAOUTAR @chaimaaelgadaoui
 
 # Outils de securite
 /.github/workflows/sca.yml          @essaidisara @chaimaaelgadaoui

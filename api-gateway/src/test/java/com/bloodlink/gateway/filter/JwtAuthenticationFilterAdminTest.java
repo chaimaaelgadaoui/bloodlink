@@ -2,10 +2,8 @@ package com.bloodlink.gateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
+import com.bloodlink.gateway.FabriqueJetons;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpStatus;
@@ -17,9 +15,9 @@ import reactor.core.publisher.Mono;
 /** La gateway reserve /api/admin/** au role ADMIN (403 sinon) et laisse l'activation publique [SCRUM-251]. */
 class JwtAuthenticationFilterAdminTest {
 
-    /** Cle generee pour le test : aucun secret ecrit dans le code. */
-    private static final SecretKey CLE = Jwts.SIG.HS256.key().build();
-    private final JwtAuthenticationFilter filtre = new JwtAuthenticationFilter(Encoders.BASE64.encode(CLE.getEncoded()));
+    /** Cles generees pour le test (RS256) : aucun secret ecrit dans le code. */
+    private final JwtAuthenticationFilter filtre =
+            new JwtAuthenticationFilter(FabriqueJetons.clePubliqueBase64(), FabriqueJetons.EMETTEUR);
 
     /** Chaine factice : retient la requete transmise au service (null = bloquee par la gateway). */
     private final AtomicReference<ServerWebExchange> transmis = new AtomicReference<>();
@@ -29,8 +27,7 @@ class JwtAuthenticationFilterAdminTest {
     };
 
     private static String jeton(String role) {
-        return "Bearer " + Jwts.builder().subject("17").claim("role", role).claim("email", "test@bloodlink.ma")
-                .signWith(CLE).compact();
+        return "Bearer " + FabriqueJetons.jeton("17", role);
     }
 
     private MockServerWebExchange appeler(MockServerHttpRequest requete) {

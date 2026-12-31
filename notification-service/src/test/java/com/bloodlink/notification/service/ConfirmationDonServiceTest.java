@@ -42,7 +42,7 @@ class ConfirmationDonServiceTest {
         emailSender = mock(EmailSender.class);
         repository = mock(NotificationRepository.class);
         service = new ConfirmationDonService(contactClient, emailSender, repository);
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParProfil(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
     }
 
     private PointsCreditesEvent evenement(boolean niveauChange, String niveau, String precedent, int gagnes, int actuels) {
@@ -104,6 +104,14 @@ class ConfirmationDonServiceTest {
     }
 
     @Test
+    void pointsCredites_chercheLeContactParProfil_jamaisParCompte() {
+        service.traiter(simple());
+
+        verify(contactClient).trouverParProfil(17L);
+        verify(contactClient, never()).trouverParCompte(any());
+    }
+
+    @Test
     void libellesDeNiveau() {
         assertThat(ConfirmationDonService.libelleNiveau("BRONZE")).isEqualTo("Bronze");
         assertThat(ConfirmationDonService.libelleNiveau("ARGENT")).isEqualTo("Argent");
@@ -135,10 +143,10 @@ class ConfirmationDonServiceTest {
 
     @Test
     void donneurIntrouvable_ouDonorServiceIndisponible_ouEmailAbsent_sontTraces() {
-        when(contactClient.trouver(18L)).thenReturn(Optional.empty());
-        when(contactClient.trouver(19L)).thenThrow(new DonneurServiceIndisponibleException("indisponible", null));
-        when(contactClient.trouver(20L)).thenThrow(new IllegalStateException("No instances available"));
-        when(contactClient.trouver(21L)).thenReturn(Optional.of(new DonneurContact(21L, "Omar", " ", null)));
+        when(contactClient.trouverParProfil(18L)).thenReturn(Optional.empty());
+        when(contactClient.trouverParProfil(19L)).thenThrow(new DonneurServiceIndisponibleException("indisponible", null));
+        when(contactClient.trouverParProfil(20L)).thenThrow(new IllegalStateException("No instances available"));
+        when(contactClient.trouverParProfil(21L)).thenReturn(Optional.of(new DonneurContact(21L, "Omar", " ", null)));
 
         for (long id : new long[] {18L, 19L, 20L, 21L}) {
             service.traiter(new PointsCreditesEvent("evt-" + id, 200L + id, 42L, id, 100, 100, 100, "BRONZE", "BRONZE", false, null));
@@ -174,7 +182,7 @@ class ConfirmationDonServiceTest {
 
     @Test
     void nomAvecRetourALaLigne_neCasseNiLeSujetNiLeCorps() {
-        when(contactClient.trouver(22L)).thenReturn(Optional.of(new DonneurContact(22L, "Eve\r\nBcc: x@y.z", "eve@example.com", null)));
+        when(contactClient.trouverParProfil(22L)).thenReturn(Optional.of(new DonneurContact(22L, "Eve\r\nBcc: x@y.z", "eve@example.com", null)));
 
         service.traiter(new PointsCreditesEvent("e", 300L, 42L, 22L, 100, 100, 100, "BRONZE", "BRONZE", false, null));
 

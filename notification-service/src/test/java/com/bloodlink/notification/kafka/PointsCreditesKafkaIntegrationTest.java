@@ -74,7 +74,7 @@ class PointsCreditesKafkaIntegrationTest {
 
     @Test
     void pointsCredites_envoieLEmailDeConfirmation_etTraceLaNotification() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParProfil(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
 
         kafkaTemplate.send("points-credites", "17", evenement("evt-a", 9001, 17, 100, 500, true));
 
@@ -96,13 +96,13 @@ class PointsCreditesKafkaIntegrationTest {
 
     @Test
     void memeEvenementRejoue_ouMemeDonAvecUnAutreEventId_neRenvoieQuUnSeulEmail() {
-        when(contactClient.trouver(18L)).thenReturn(Optional.of(new DonneurContact(18L, "Omar", "omar@example.com", null)));
+        when(contactClient.trouverParProfil(18L)).thenReturn(Optional.of(new DonneurContact(18L, "Omar", "omar@example.com", null)));
         String message = evenement("evt-b", 9002, 18, 100, 200, false);
 
         kafkaTemplate.send("points-credites", "18", message);
         kafkaTemplate.send("points-credites", "18", message);                                         // rejeu a l'identique
         kafkaTemplate.send("points-credites", "18", evenement("autre-id", 9002, 18, 100, 200, false)); // meme don, autre eventId
-        when(contactClient.trouver(19L)).thenReturn(Optional.of(new DonneurContact(19L, "Lina", "lina@example.com", null)));
+        when(contactClient.trouverParProfil(19L)).thenReturn(Optional.of(new DonneurContact(19L, "Lina", "lina@example.com", null)));
         kafkaTemplate.send("points-credites", "19", evenement("evt-repere", 9003, 19, 100, 100, false)); // repere (meme partition)
 
         await().atMost(Duration.ofSeconds(30)).until(() -> confirmations(9003).size() == 1);
@@ -115,8 +115,8 @@ class PointsCreditesKafkaIntegrationTest {
 
     @Test
     void smtpEnPanne_donneUnEchecTrace_donneurInconnu_aussi_et_leConsommateurContinue() {
-        when(contactClient.trouver(20L)).thenReturn(Optional.of(new DonneurContact(20L, "Karim", "karim@example.com", null)));
-        when(contactClient.trouver(21L)).thenReturn(Optional.empty());
+        when(contactClient.trouverParProfil(20L)).thenReturn(Optional.of(new DonneurContact(20L, "Karim", "karim@example.com", null)));
+        when(contactClient.trouverParProfil(21L)).thenReturn(Optional.empty());
         doThrow(new org.springframework.mail.MailSendException("550 5.7.0 Too many emails per second"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
 

@@ -66,8 +66,8 @@ class NotificationServiceTest {
 
     @Test
     void chaqueDonneurRecoitUnEmailEtUnSms_etChaqueNotificationEstTracee() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
-        when(contactClient.trouver(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", "+212611987654")));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParCompte(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", "+212611987654")));
 
         service.traiter(evenement(17L, 25L));
 
@@ -88,8 +88,8 @@ class NotificationServiceTest {
 
     @Test
     void emailEnEchec_estTraceEnEchecSansArreterLesAutresDonneurs() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
-        when(contactClient.trouver(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", "+212611987654")));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParCompte(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", "+212611987654")));
         doThrow(new MailSendException("SMTP refuse sara@example.com")).when(emailSender)
                 .envoyer(eq("sara@example.com"), anyString(), anyString());
 
@@ -108,8 +108,8 @@ class NotificationServiceTest {
 
     @Test
     void donneurIntrouvable_ouDonorServiceIndisponible_sontTracesEnEchecSurLesDeuxCanaux() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.empty());
-        when(contactClient.trouver(25L)).thenThrow(new DonneurServiceIndisponibleException("donor-service indisponible", null));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.empty());
+        when(contactClient.trouverParCompte(25L)).thenThrow(new DonneurServiceIndisponibleException("donor-service indisponible", null));
 
         service.traiter(evenement(17L, 25L));
 
@@ -124,13 +124,24 @@ class NotificationServiceTest {
 
     @Test
     void erreurInattendueSurLeContact_estTraceeEnEchecAuLieuDEtrePerdue() {
-        when(contactClient.trouver(17L)).thenThrow(new IllegalStateException("No instances available"));
+        when(contactClient.trouverParCompte(17L)).thenThrow(new IllegalStateException("No instances available"));
 
         service.traiter(evenement(17L));
 
         List<Notification> traces = enregistrees(2);
         assertThat(traces).extracting(Notification::getMotifEchec).containsOnly(MotifEchec.CONTACT_INDISPONIBLE);
         assertThat(traces).extracting(Notification::getStatut).containsOnly(StatutNotification.ECHEC);
+    }
+
+    @Test
+    void donneursTrouves_chercheLeContactParCompte_jamaisParProfil() {
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(5L, "Sara", "sara@example.com", null)));
+
+        service.traiter(evenement(17L));
+
+        verify(contactClient).trouverParCompte(17L);
+        verify(contactClient, never()).trouverParProfil(any());
+        verify(emailSender).envoyer(eq("sara@example.com"), anyString(), anyString());
     }
 
     @Test
@@ -144,8 +155,8 @@ class NotificationServiceTest {
 
     @Test
     void emailOuTelephoneAbsent_donneUnEchecSurCeCanalSeulement() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", " ", "+212600123456")));
-        when(contactClient.trouver(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", null)));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", " ", "+212600123456")));
+        when(contactClient.trouverParCompte(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", null)));
 
         service.traiter(evenement(17L, 25L));
 
@@ -176,7 +187,7 @@ class NotificationServiceTest {
     @Test
     void canalDejaTraite_neRenvoiePasLEmailMaisEnvoieLeSmsManquant() {
         when(repository.existsByEventIdAndDonneurIdAndCanal("evt-1", 17L, Canal.EMAIL)).thenReturn(true);
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
 
         service.traiter(evenement(17L));
 
@@ -187,7 +198,7 @@ class NotificationServiceTest {
 
     @Test
     void traitementConcurrent_uniciteViolee_estIgnoreSansException() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
         when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("doublon"));
 
         service.traiter(evenement(17L));
@@ -214,7 +225,7 @@ class NotificationServiceTest {
 
     @Test
     void groupeAvecRetourALaLigne_nePeutPasInjecterDansLeSujet() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", null)));
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", null)));
         DonneursTrouvesEvent event = new DonneursTrouvesEvent("evt-1", 42L, "O_NEGATIF\r\nBcc: x@y.z",
                 List.of(new DonneurTrouve(17L, null)), null);
 
