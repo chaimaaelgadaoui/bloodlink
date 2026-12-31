@@ -1,5 +1,5 @@
 # Valeurs Helm de Falco pour BloodLink [SCRUM-269]
-# Chart falcosecurity/falco 9.2.2 (Falco 0.45.2), namespace "security".
+# Chart falcosecurity/falco 9.2.2 (Falco 0.45.2), namespace "falco".
 # Installation : voir docs/falco.md.
 
 # Sonde eBPF moderne : noyau Linux standard de la VM Azure (pas de module noyau a compiler).
@@ -24,6 +24,9 @@ resources:
     cpu: 500m
     memory: 512Mi
 
+# Alertes en JSON sur la sortie standard du pod : Alloy lit les journaux du namespace "falco"
+# (deploy/monitoring/alloy.yaml) et les envoie a Loki, ou les alertes Grafana les cherchent
+# par nom de regle (champ "rule", SCRUM-270).
 falco:
   json_output: true
   json_include_output_property: true
@@ -33,11 +36,6 @@ falco:
 # Regles BloodLink : infra/falco/bloodlink-rules.yaml, passe a l'installation avec
 # --set-file (voir docs/falco.md) et monte dans /etc/falco/rules.d.
 
-# Falcosidekick : relaie les alertes de Falco vers Loki (critere 4).
+# Falcosidekick inutile : Alloy transmet deja la sortie de Falco a Loki (un pod de moins sur la VM).
 falcosidekick:
-  enabled: true
-  config:
-    loki:
-      # Service Loki de la pile d'observabilite (N-13) : a aligner sur son nom reel.
-      hostport: http://loki.monitoring.svc.cluster.local:3100
-      minimumpriority: notice
+  enabled: false

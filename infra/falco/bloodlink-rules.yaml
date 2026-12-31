@@ -2,10 +2,13 @@
 # Chargees apres les regles par defaut. Valide avec Falco 0.42.1 et 0.45.2 (falco -V).
 
 # --- Perimetre ---------------------------------------------------------
-# Namespace Kubernetes de l'application BloodLink (a adapter si different).
+# Namespaces Kubernetes de l'application BloodLink (deploy/helm : staging et demo).
+- list: bl_namespaces
+  items: [staging, demo]
+
 - macro: bl_container
   condition: >
-    container.id != host and k8s.ns.name = "bloodlink"
+    container.id != host and k8s.ns.name in (bl_namespaces)
 
 - list: bl_shell_binaries
   items: [sh, bash, dash, ash, zsh, ksh, csh, tcsh]
