@@ -50,11 +50,11 @@ PostgreSQL ──pg_dump──▶ age (clé PUBLIQUE) ──▶ fichier .age ─
    être ni affiché dans un terminal partagé, ni collé dans un message ou un ticket.
 4. **Créer le Secret sur la VM** (par SSH temporaire, voir `docs/azure.md`) :
    `sudo bash deploy/helm/creer-secret-sauvegarde.sh staging` (la clé publique et l'URL sont saisies au clavier).
-5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release) :
-   ```bash
-   helm upgrade bloodlink deploy/helm/bloodlink -n staging --reuse-values \
-     --set sauvegarde.enabled=true --set sauvegarde.tag=<tag-de-la-release>
-   ```
+5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release et le Secret créé à l'étape 4).
+   Sur **staging**, Flux annule les changements manuels (`helm upgrade --set` ne tient pas) : passer par une PR qui met
+   `sauvegarde.enabled: true` dans `deploy/helm/bloodlink/values-staging.yaml`, puis par une release et une promotion.
+   L'image est celle de la release promue (son digest figure dans `digests.txt`). **Créer le Secret avant la promotion** :
+   sans lui, le Job reste en erreur `CreateContainerConfigError`.
 6. **Premier essai à la main**, sans attendre 2 h :
    ```bash
    kubectl create job --from=cronjob/sauvegarde sauvegarde-essai -n staging
