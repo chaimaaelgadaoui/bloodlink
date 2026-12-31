@@ -254,7 +254,13 @@ Workflow Promotion (manuel) ──► cosign verify des 11 images ──► bran
    La première synchronisation change une étiquette sur tous les objets : tout l'environnement redémarre (environ 7 min).
    Si Flux refuse de reprendre la release installée à la main : **ne rien désinstaller**, prévenir l'équipe.
 4. Lancer le workflow **Test après déploiement** (`staging`).
-5. Promouvoir la même version vers demo (section 10.4), fusionner, puis `sudo bash deploy/gitops/installer-flux.sh demo`.
+5. Promouvoir la même version vers demo (section 10.4), fusionner, puis
+   `sudo bash deploy/gitops/installer-flux.sh demo bloodlink-demo.<region>.cloudapp.azure.com`
+   (nom d'hôte en 2ᵉ argument : sans lui, le script reprend celui de l'Ingress actuel, qui peut être ancien).
+   Fait le 31/12 : v1.0.4 sur demo, 14 pods prêts, CPU réservé 74 % (1 485m), certificat `letsencrypt-prod`,
+   test après déploiement vert (run n°9). Deux corrections pendant la mise en service : le Role
+   `flux-deployer-traefik` (Middlewares Traefik du HTTPS, non couverts par `edit`) et le nom d'hôte
+   (la ConfigMap avait repris l'adresse nip.io d'avant le HTTPS, d'où un 404).
 6. Sara referme la règle SSH.
 
 Variables du dépôt (Settings > Variables, pas des secrets) : `STAGING_URL` et `DEMO_URL`
