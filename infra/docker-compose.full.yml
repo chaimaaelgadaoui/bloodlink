@@ -90,13 +90,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
       SPRING_DATASOURCE_USERNAME: bloodlink
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
-      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:?JWT_CLE_PRIVEE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
       # E-mails : Mailpit par defaut ; MAIL_HOST=smtp.gmail.com et MAIL_PORT=587 dans infra/.env pour de vrais envois
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
       GMAIL_ADRESSE: ${GMAIL_ADRESSE:-no-reply@bloodlink.local}
       GMAIL_MOT_DE_PASSE_APP: ${GMAIL_MOT_DE_PASSE_APP:-mailpit}
       OTP_CODE_FIXE: ${OTP_CODE_FIXE:-}
+      OTP_CODE_FIXE_AUTORISE: ${OTP_CODE_FIXE_AUTORISE:-false}
       TOTP_CLE_CHIFFREMENT: ${TOTP_CLE_CHIFFREMENT:?TOTP_CLE_CHIFFREMENT manquante dans infra/.env}
       TOTP_OBLIGATOIRE: ${TOTP_OBLIGATOIRE:-true}
     ports: !reset []
@@ -137,7 +138,7 @@ services:
       <<: *reseau-interne
       EUREKA_INSTANCE_HOSTNAME: request-service
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans infra/.env}
-      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:?JWT_CLE_PUBLIQUE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
       # "demo" active le bouton de demo (SCRUM-93) ; vide en production
       SPRING_PROFILES_ACTIVE: ${REQUEST_SPRING_PROFILES:-}
     ports: !reset
@@ -187,6 +188,38 @@ services:
     ports: !reset []
 
   # ---------- Porte d'entree ----------
+  # ---------- Redis : compteurs du rate limiting de la gateway [SCRUM-104] ----------
+  # Securise :
+  # - AUCUN port publie : joignable seulement par la gateway, sur le reseau Docker ;
+  # - utilisateur "default" desactive ; utilisateur ACL "gateway" limite aux commandes du rate limiting,
+  #   avec le mot de passe REDIS_GATEWAY_PASSWORD de infra/.env (le fichier ACL est cree au demarrage
+  #   dans le conteneur, le mot de passe n'apparait jamais dans la ligne de commande) ;
+  # - sans persistance : pas de volume, ni sauvegarde RDB ni AOF (les compteurs sont temporaires).
+  # Les memes regles ACL sont testees dans api-gateway/.../RateLimitingTest.
+  redis:
+    image: redis:7.4-alpine
+    container_name: bloodlink-redis
+    profiles: ["full"]
+    user: redis
+    # /data en memoire : sinon l'image Redis cree un volume sur le disque (meme vide)
+    tmpfs:
+      - /data
+    environment:
+      REDIS_GATEWAY_PASSWORD: ${REDIS_GATEWAY_PASSWORD:?definir REDIS_GATEWAY_PASSWORD dans infra/.env}
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        printf 'user default off\nuser gateway on >%s ~request_rate_limiter.* resetchannels -@all +@connection +eval +evalsha +get +setex +time\n' "$$REDIS_GATEWAY_PASSWORD" > /tmp/users.acl
+        exec redis-server --aclfile /tmp/users.acl --save "" --appendonly no
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_GATEWAY_PASSWORD\" redis-cli --no-auth-warning --user gateway ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   api-gateway:
     build:
       context: ../api-gateway
@@ -196,10 +229,13 @@ services:
     depends_on:
       eureka-server: { condition: service_healthy }
       auth-service: { condition: service_healthy }
+      redis: { condition: service_healthy }
     environment:
       <<: *reseau-interne
       EUREKA_INSTANCE_HOSTNAME: api-gateway
-      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET dans infra/.env}
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:?JWT_CLE_PUBLIQUE manquante dans infra/.env - java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env}
+      REDIS_HOST: redis
+      REDIS_GATEWAY_PASSWORD: ${REDIS_GATEWAY_PASSWORD:?definir REDIS_GATEWAY_PASSWORD dans infra/.env}
     ports:
       - "8080:8080"
     healthcheck:

@@ -12,9 +12,10 @@ export function LogoMark({ className = "brand-mark" }: { className?: string }) {
         stroke="currentColor"
         strokeWidth="2.6"
       />
-      <text x="20" y="34.5" textAnchor="middle" fontSize="13" fontWeight="800" fill="currentColor">
-        ⵣ
-      </text>
+      <path
+        d="M20 34l-5.2-5a3 3 0 0 1 4.2-4.2l1 1 1-1a3 3 0 0 1 4.2 4.2L20 34Z"
+        fill="currentColor"
+      />
     </svg>
   );
 }

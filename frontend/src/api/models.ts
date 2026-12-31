@@ -122,3 +122,31 @@ export interface DocumentDonneur {
   taille: number;
   dateDepot: string;
 }
+
+/** Compte d'un centre vu par l'administrateur (GET /api/admin/centres). */
+export interface CompteCentre {
+  id: number;
+  nom: string;
+  email: string;
+  ville: string | null;
+  adresse: string | null;
+  actif: boolean;
+  emailVerifie: boolean;
+}
+
+/** Une ligne du journal d'audit des accès aux données donneur. */
+export interface AuditAcces {
+  id: number;
+  acteurId: number;
+  acteurRole: string;
+  action: string;
+  donneurId: number;
+  dateAcces: string;
+}
+
+export interface AuditPage {
+  contenu: AuditAcces[];
+  page: number;
+  taille: number;
+  total: number;
+}

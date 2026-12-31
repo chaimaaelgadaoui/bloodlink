@@ -110,7 +110,11 @@ function VerifyOtpPage() {
     return (
       <>
         <SiteHeader />
-        <AuthLayout title={t("twoFactorBackupTitle")} description={t("twoFactorBackupHelp")}>
+        <AuthLayout
+          illustrated
+          title={t("twoFactorBackupTitle")}
+          description={t("twoFactorBackupHelp")}
+        >
           <BackupCodesPanel
             codes={done.codes}
             doneLabel={t("otpContinue")}
@@ -126,7 +130,7 @@ function VerifyOtpPage() {
   return (
     <>
       <SiteHeader />
-      <AuthLayout title={t("otpTitle")} description={t("otpDescription")}>
+      <AuthLayout illustrated title={t("otpTitle")} description={t("otpDescription")}>
         {totp ? (
           <Smartphone size={36} aria-hidden style={{ color: "var(--primary)" }} />
         ) : (

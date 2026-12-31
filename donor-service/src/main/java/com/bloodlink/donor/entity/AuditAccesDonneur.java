@@ -10,9 +10,9 @@ import java.time.LocalDateTime;
  * uniquement des identifiants, pour ne pas contourner le chiffrement des donnees [SCRUM-102].
  */
 @Entity
-@Table(name = "audit_acces_donneur", indexes = {
-        @Index(name = "idx_audit_donneur", columnList = "donneurId"),
-        @Index(name = "idx_audit_date", columnList = "dateAcces")
+@Table(name = "journal_audit_donneur", indexes = {
+        @Index(name = "idx_journal_donneur", columnList = "donneurId"),
+        @Index(name = "idx_journal_date", columnList = "dateAcces")
 })
 public class AuditAccesDonneur {
 
@@ -31,9 +31,20 @@ public class AuditAccesDonneur {
     @Column(nullable = false, length = 50)
     private String action;
 
-    /** Id du profil donneur (Donneur.id) dont les donnees ont ete lues. */
-    @Column(nullable = false)
+    /** Type de donnee concernee : PROFIL, DOCUMENT, HISTORIQUE, MATCHING. */
+    @Column(length = 20)
+    private String typeDonnee;
+
+    /** Id du profil donneur (Donneur.id) concerne. Vide pour un acces refuse sans donneur identifie. */
     private Long donneurId;
+
+    /** Adresse IP du client (donnee personnelle). Vide tant que la gateway ne fournit pas un en-tete fiable. */
+    @Column(length = 45)
+    private String adresseIp;
+
+    /** AUTORISE ou REFUSE. */
+    @Column(nullable = false, length = 10)
+    private String resultat;
 
     @Column(nullable = false)
     private LocalDateTime dateAcces;
@@ -41,11 +52,15 @@ public class AuditAccesDonneur {
     public AuditAccesDonneur() {
     }
 
-    public AuditAccesDonneur(Long acteurId, String acteurRole, String action, Long donneurId, LocalDateTime dateAcces) {
+    public AuditAccesDonneur(Long acteurId, String acteurRole, String action, String typeDonnee, Long donneurId,
+                             String adresseIp, String resultat, LocalDateTime dateAcces) {
         this.acteurId = acteurId;
         this.acteurRole = acteurRole;
         this.action = action;
+        this.typeDonnee = typeDonnee;
         this.donneurId = donneurId;
+        this.adresseIp = adresseIp;
+        this.resultat = resultat;
         this.dateAcces = dateAcces;
     }
 
@@ -53,6 +68,9 @@ public class AuditAccesDonneur {
     public Long getActeurId() { return acteurId; }
     public String getActeurRole() { return acteurRole; }
     public String getAction() { return action; }
+    public String getTypeDonnee() { return typeDonnee; }
     public Long getDonneurId() { return donneurId; }
+    public String getAdresseIp() { return adresseIp; }
+    public String getResultat() { return resultat; }
     public LocalDateTime getDateAcces() { return dateAcces; }
 }

@@ -63,20 +63,21 @@ public class ProfilService {
     }
 
     /** GET /api/donors/me : le profil du compte connecte. Acces trace [SCRUM-109]. */
-    @AuditAcces(action = "PROFIL_CONSULTE", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
+    @AuditAcces(action = "PROFIL_CONSULTE", type = "PROFIL", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
     @Transactional(readOnly = true)
     public ProfilResponse consulter(Long utilisateurId) {
         return ProfilResponse.from(trouver(utilisateurId));
     }
 
     /** GET /api/donors/me/eligibility : eligibilite calculee a la date du jour [SCRUM-72]. */
-    @AuditAcces(action = "ELIGIBILITE_CONSULTEE", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
+    @AuditAcces(action = "ELIGIBILITE_CONSULTEE", type = "PROFIL", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
     @Transactional(readOnly = true)
     public EligibiliteCalculateur.Resultat consulterEligibilite(Long utilisateurId) {
         return eligibiliteCalculateur.calculer(trouver(utilisateurId), LocalDate.now());
     }
 
     /** PUT /api/donors/me : cree le profil s'il n'existe pas, sinon le modifie. */
+    @AuditAcces(action = "PROFIL_MODIFIE", type = "PROFIL", cible = AuditAcces.Cible.COMPTE_EN_ARGUMENT)
     @Transactional
     public Resultat enregistrer(Long utilisateurId, ProfilRequest request) {
         String email = request.email().trim().toLowerCase();

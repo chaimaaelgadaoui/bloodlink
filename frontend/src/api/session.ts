@@ -31,7 +31,11 @@ export function saveToken(token: string) {
   window.dispatchEvent(new Event("bloodlink-session"));
 }
 export function roleHome(role: Role) {
-  return role === "CENTRE" ? "/center/dashboard" : role === "DONNEUR" ? "/donor/profile" : "/";
+  return role === "CENTRE"
+    ? "/center/dashboard"
+    : role === "DONNEUR"
+      ? "/donor/profile"
+      : "/admin/centres";
 }
 export function canAccess(actual: Role | null, required: Role) {
   return actual === required;

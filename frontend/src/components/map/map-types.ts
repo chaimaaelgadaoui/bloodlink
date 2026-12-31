@@ -9,6 +9,7 @@ export interface MapMarker {
 
 export interface MapViewProps {
   center: [number, number];
+  focus?: [number, number] | undefined;
   zoom?: number;
   markers: MapMarker[];
   large?: boolean;

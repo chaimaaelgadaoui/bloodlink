@@ -69,7 +69,7 @@ export function SiteFooter() {
   const [dialog, setDialog] = useState<"privacy" | "contact" | null>(null);
 
   return (
-    <footer className="footer">
+    <footer className="footer public-pattern">
       <div className="container-id">
         <div
           style={{
@@ -80,7 +80,7 @@ export function SiteFooter() {
             alignItems: "center",
           }}
         >
-          <Brand light />
+          <Brand />
           <div className="footer-links">
             <button type="button" className="language-select" onClick={() => setDialog("privacy")}>
               {t("privacy")}

@@ -1,0 +1,16 @@
+# Copier en terraform.tfvars (ignore par Git) puis remplir. Aucun secret ici.
+region    = "<region-autorisee>"
+taille_vm = "<taille-de-vm>"
+etiquette_dns = "<nom-unique>"
+owner     = "<responsable>"
+env       = "<environnement>"
+sprint    = "<sprint>"
+
+# Contenu du fichier .pub (cle PUBLIQUE uniquement), par exemple ~/.ssh/id_ed25519.pub
+cle_ssh_publique = "ssh-ed25519 AAAA... sara@pc"
+
+# Seulement le temps d'une intervention SSH, puis retirer la ligne et relancer apply.
+# ip_ssh = "<votre-ip-publique>"
+
+# VM Wazuh (mini-SOC) : false par defaut
+# activer_wazuh = true

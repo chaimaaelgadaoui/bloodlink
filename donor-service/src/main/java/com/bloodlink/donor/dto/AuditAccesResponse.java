@@ -10,11 +10,21 @@ public record AuditAccesResponse(
         Long acteurId,
         String acteurRole,
         String action,
+        String typeDonnee,
         Long donneurId,
+        String adresseIp,
+        String resultat,
         LocalDateTime dateAcces) {
 
     public static AuditAccesResponse from(AuditAccesDonneur a) {
         return new AuditAccesResponse(a.getId(), a.getActeurId(), a.getActeurRole(),
-                a.getAction(), a.getDonneurId(), a.getDateAcces());
+                a.getAction(), a.getTypeDonnee(), a.getDonneurId(), a.getAdresseIp(), a.getResultat(),
+                a.getDateAcces());
+    }
+
+    /** Vue montree au donneur : sans l'adresse IP de la personne qui a consulte. */
+    public AuditAccesResponse sansAdresseIp() {
+        return new AuditAccesResponse(id, acteurId, acteurRole, action, typeDonnee, donneurId, null, resultat,
+                dateAcces);
     }
 }

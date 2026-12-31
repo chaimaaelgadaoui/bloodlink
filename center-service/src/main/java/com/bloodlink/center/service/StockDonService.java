@@ -61,7 +61,9 @@ public class StockDonService {
             log.warn("don-valide ignore : quantite invalide (donId={}, centreId={})", donId, centreId);
             return false;
         }
-        if (!centreRepository.existsById(centreId)) {
+        // request-service publie l'identifiant utilisateur du centre connecte (Centre.utilisateurId)
+        Long centrePk = centreRepository.findByUtilisateurId(centreId).map(c -> c.getId()).orElse(null);
+        if (centrePk == null) {
             log.warn("don-valide ignore : centre inconnu (donId={}, centreId={})", donId, centreId);
             return false;
         }
@@ -71,7 +73,7 @@ public class StockDonService {
         }
 
         try {
-            transaction.executeWithoutResult(status -> appliquer(event, groupe, quantite));
+            transaction.executeWithoutResult(status -> appliquer(event, centrePk, groupe, quantite));
         } catch (DataIntegrityViolationException e) {
             // deux traitements simultanes du meme don : l'unicite de donId n'en laisse passer qu'un (rollback complet)
             if (donRepository.existsByDonId(donId)) {
@@ -84,17 +86,17 @@ public class StockDonService {
         return true;
     }
 
-    private void appliquer(DonValideEvent event, GroupeSanguin groupe, int quantite) {
+    private void appliquer(DonValideEvent event, Long centrePk, GroupeSanguin groupe, int quantite) {
         Instant maintenant = Instant.now().truncatedTo(ChronoUnit.MICROS);
         DonComptabilise trace = new DonComptabilise();
         trace.setDonId(event.donId());
         trace.setEventId(event.eventId());
-        trace.setCentreId(event.centreId());
+        trace.setCentreId(centrePk);
         trace.setGroupeSanguin(groupe);
         trace.setQuantite(quantite);
         trace.setDateTraitement(maintenant);
         donRepository.saveAndFlush(trace);
-        stockRepository.ajouterPoches(event.centreId(), groupe.name(), quantite, maintenant);
+        stockRepository.ajouterPoches(centrePk, groupe.name(), quantite, maintenant);
     }
 
     private static GroupeSanguin groupe(String valeur) {

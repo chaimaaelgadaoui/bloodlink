@@ -5,7 +5,7 @@ test.skip(!!process.env["E2E_REEL"], "tests en mode mock");
 test("connexion en deux étapes : mot de passe puis code OTP", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill("salma.bennani@exemple.ma");
-  await page.getByLabel("Mot de passe").fill("Motdepasse2026!");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("Motdepasse2026!");
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
 
   // Le mot de passe seul ne suffit pas : on arrive sur la page du code.

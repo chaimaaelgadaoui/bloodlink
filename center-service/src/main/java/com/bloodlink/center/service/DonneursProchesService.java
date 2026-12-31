@@ -1,5 +1,6 @@
 package com.bloodlink.center.service;
 
+import com.bloodlink.center.client.Appelant;
 import com.bloodlink.center.client.DonneurProche;
 import com.bloodlink.center.client.DonneursProchesClient;
 import com.bloodlink.center.dto.CentreResponse;
@@ -27,12 +28,14 @@ public class DonneursProchesService {
 
     /** 400 si le rayon est hors limites, 404 si le compte n'a pas encore de fiche centre. */
     public List<DonneurProche> donneursProches(Long utilisateurId, double rayonKm,
-                                               GroupeSanguin groupeReceveur, boolean eligiblesSeulement) {
+                                               GroupeSanguin groupeReceveur, boolean eligiblesSeulement,
+                                               String adresseIp) {
         if (rayonKm <= 0 || rayonKm > RAYON_MAX_KM) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Le rayon doit etre compris entre 0 et " + (int) RAYON_MAX_KM + " km");
         }
         CentreResponse centre = centreService.maFiche(utilisateurId);
-        return client.trouver(centre.latitude(), centre.longitude(), rayonKm, groupeReceveur, eligiblesSeulement);
+        return client.trouver(centre.latitude(), centre.longitude(), rayonKm, groupeReceveur, eligiblesSeulement,
+                new Appelant(utilisateurId, adresseIp));
     }
 }

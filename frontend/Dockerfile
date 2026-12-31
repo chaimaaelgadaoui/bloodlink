@@ -4,7 +4,7 @@
 #   Étape 2 « runtime » : Nginx sert uniquement dist/, sans Node ni code source.
 
 # ---------- Étape 1 : build ----------
-FROM node:22-alpine AS build
+FROM node:22.24.0-alpine3.25 AS build
 WORKDIR /app
 
 # Les dépendances d'abord : cette couche reste en cache tant que package*.json ne change pas.
@@ -23,7 +23,7 @@ RUN npm run build
 
 # ---------- Étape 2 : runtime ----------
 # Image Nginx « unprivileged » : le processus ne tourne pas en root et écoute sur 8080.
-FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24 AS runtime
 
 # [SCRUM-108] Correctifs de securite Alpine (brotli, OpenSSL...) installes au build, puis retour
 # a l'utilisateur non-root de l'image (UID 101) : Nginx ne tourne jamais en root.

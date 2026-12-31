@@ -43,7 +43,11 @@ function CenterDashboardPage() {
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const [c, s, r] = await Promise.all([centerApi.me().catch(() => null), centerApi.stock().catch(() => []), requestApi.list()]);
+      const [c, s, r] = await Promise.all([
+        centerApi.me().catch(() => null),
+        centerApi.stock().catch(() => []),
+        requestApi.list(),
+      ]);
       const active = r.filter((d) => !isRequestExpired(d));
       // Donors who confirmed and still have to be validated at the center.
       const responses = await Promise.all(
@@ -79,20 +83,12 @@ function CenterDashboardPage() {
   return (
     <AppShell
       space="center"
+      featured
       title={center?.nom ?? t("dashboard")}
       intro={center ? `${center.adresse} · ${t("centerIntro")}` : t("centerIntro")}
-      actions={
-        <Link to="/center/requests" className="btn btn-primary">
-          <Plus size={16} aria-hidden /> {t("newRequest")}
-        </Link>
-      }
-    >
-      {state === "loading" && <PageLoading />}
-      {state === "error" && <PageError message={error} onRetry={() => void load()} />}
-
-      {state === "ready" && (
-        <>
-          <div className="kpi-grid">
+      summary={
+        state === "ready" && (
+          <div className="stat-grid portal-kpis">
             <Kpi icon={<Droplets size={20} />} tone="info" value={total} label={t("totalBags")} />
             <Kpi
               icon={<AlertTriangle size={20} />}
@@ -113,9 +109,22 @@ function CenterDashboardPage() {
               label={t("toValidate")}
             />
           </div>
+        )
+      }
+      actions={
+        <Link to="/center/requests" className="btn btn-primary">
+          <Plus size={16} aria-hidden /> {t("newRequest")}
+        </Link>
+      }
+    >
+      {state === "loading" && <PageLoading />}
+      {state === "error" && <PageError message={error} onRetry={() => void load()} />}
 
+      {state === "ready" && (
+        <>
           {below.some((s) => stockLevel(s) === "critical") && (
-            <div className="alert-banner" role="status">
+            <div className="alert-banner portal-critical" role="status">
+              <AlertTriangle size={17} aria-hidden />
               <strong>{t("criticalAlert")}</strong>{" "}
               <bdi dir="ltr">
                 {below
@@ -126,7 +135,7 @@ function CenterDashboardPage() {
             </div>
           )}
 
-          <div className="dash-grid">
+          <div className="dash-grid portal-overview">
             <section className="surface">
               <div className="surface-head">
                 <h2 className="surface-title">{t("stockLevels")}</h2>
@@ -275,13 +284,13 @@ function Kpi({
   label: string;
 }) {
   return (
-    <div className="kpi">
+    <div className="stat-item">
       <div className={`kpi-icon ${tone}`} aria-hidden>
         {icon}
       </div>
       <div>
-        <strong>{value}</strong>
-        <span>{label}</span>
+        <strong className="stat-number">{value}</strong>
+        <span className="stat-label">{label}</span>
       </div>
     </div>
   );

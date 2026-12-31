@@ -1,0 +1,57 @@
+# Controle de l'infrastructure Terraform (SCRUM-258, DevSecOps).
+# A chaque PR : format, validation et analyse Trivy (echec sur HIGH et CRITICAL).
+# Pas de "terraform plan" ni d'"apply" ici : ils demandent le compte Azure et l'etat distant.
+# Pas de filtre sur les chemins : un check obligatoire filtre resterait "en attente" sur les autres PR.
+# Securite : aucun secret dans ce fichier, aucun acces a Azure.
+name: Terraform
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TERRAFORM_IMAGE: hashicorp/terraform:1.14
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+  controle:
+    name: Controle Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Format
+        run: docker run --rm -v "$PWD/infra/terraform:/src" -w /src "$TERRAFORM_IMAGE" fmt -check -diff
+
+      - name: Validation (sans acces a Azure)
+        run: |
+          docker run --rm -v "$PWD/infra/terraform:/src" -w /src --entrypoint sh "$TERRAFORM_IMAGE" -c \
+            'terraform init -backend=false -lockfile=readonly -input=false && terraform validate'
+
+      # Valeurs fictives : elles activent la VM Wazuh et la regle SSH pour qu'elles soient aussi analysees.
+      - name: Analyse Trivy
+        run: |
+          cat > "$RUNNER_TEMP/analyse.tfvars" <<'VARS'
+          region           = "francecentral"
+          taille_vm        = "Standard_E2as_v5"
+          etiquette_dns    = "analyse"
+          owner            = "ci"
+          env              = "analyse"
+          sprint           = "ci"
+          cle_ssh_publique = "ssh-ed25519 AAAAfictive ci"
+          ip_ssh           = "203.0.113.10"
+          activer_wazuh    = true
+          VARS
+          docker run --rm -v "$PWD/infra/terraform:/src:ro" -v "$RUNNER_TEMP:/vars:ro" "$TRIVY_IMAGE" \
+            config --severity HIGH,CRITICAL --exit-code 1 --tf-vars /vars/analyse.tfvars /src

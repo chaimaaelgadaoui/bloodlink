@@ -76,6 +76,8 @@ public class FrontApiController {
                 }
             }
             LocalDateTime maintenant = LocalDateTime.now();
+            // Une seule requete par centre, meme s'il a plusieurs demandes ouvertes
+            Map<Long, Optional<CentreClient.Fiche>> fiches = new HashMap<>();
             List<DemandeFront> resultat = new ArrayList<>();
             demandeRepository.findAll().stream()
                     .filter(d -> mesReponses.containsKey(d.getId())
@@ -85,7 +87,10 @@ public class FrontApiController {
                             Comparator.nullsLast(Comparator.reverseOrder())))
                     .forEach(d -> {
                         try {
-                            resultat.add(FrontMapper.demande(d, mesReponses.get(d.getId())));
+                            CentreClient.Fiche fiche = fiches
+                                    .computeIfAbsent(d.getCentreId(), centreClient::ficheDuCentre)
+                                    .orElse(null);
+                            resultat.add(FrontMapper.demande(d, mesReponses.get(d.getId()), fiche));
                         } catch (RuntimeException e) {
                             System.err.println("Demande " + d.getId() + " ignoree : " + e);
                         }

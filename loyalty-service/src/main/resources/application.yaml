@@ -30,6 +30,12 @@ loyalty:
   outbox:
     actif: ${LOYALTY_OUTBOX_ACTIF:true}
     intervalle-ms: ${LOYALTY_OUTBOX_INTERVALLE_MS:2000}
+  # reprise des messages don-valide en echec (donor-service indisponible), puis topic don-valide.DLT
+  kafka:
+    reprise:
+      intervalle-initial-ms: ${LOYALTY_REPRISE_INITIAL_MS:1000}
+      intervalle-max-ms: ${LOYALTY_REPRISE_MAX_MS:60000}
+      duree-max-ms: ${LOYALTY_REPRISE_DUREE_MAX_MS:1800000}
   points-par-don: ${LOYALTY_POINTS_PAR_DON:100}
   niveaux:
     argent-seuil: ${LOYALTY_SEUIL_ARGENT:500}   # 5 dons avec 100 points par don

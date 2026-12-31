@@ -87,6 +87,11 @@ class DonValideKafkaIntegrationTest {
         return centreRepository.saveAndFlush(centre).getId();
     }
 
+    /** L'evenement don-valide porte l'id du COMPTE du centre (auth-service), pas l'id de la fiche centre. */
+    private Long compte(Long centreId) {
+        return centreRepository.findById(centreId).orElseThrow().getUtilisateurId();
+    }
+
     private void stock(Long centreId, GroupeSanguin groupe, int quantite, int seuil) {
         Centre centre = centreRepository.findById(centreId).orElseThrow();
         StockSang s = new StockSang();
@@ -116,7 +121,7 @@ class DonValideKafkaIntegrationTest {
     private void attendreTraitementDuRepere() {
         Long centreRepere = nouveauCentre();
         long donRepere = SEQUENCE.incrementAndGet();
-        publier(json("evt-repere-" + donRepere, donRepere, centreRepere, "A_POSITIF", 1));
+        publier(json("evt-repere-" + donRepere, donRepere, compte(centreRepere), "A_POSITIF", 1));
         await().atMost(Duration.ofSeconds(30)).until(() -> donRepository.existsByDonId(donRepere));
     }
 
@@ -126,7 +131,7 @@ class DonValideKafkaIntegrationTest {
         stock(centreId, GroupeSanguin.O_NEGATIF, 5, 10);
         long donId = SEQUENCE.incrementAndGet();
 
-        publier(json("evt-" + donId, donId, centreId, "O_NEGATIF", 1));
+        publier(json("evt-" + donId, donId, compte(centreId), "O_NEGATIF", 1));
 
         await().atMost(Duration.ofSeconds(30))
                 .until(() -> lire(centreId, GroupeSanguin.O_NEGATIF).orElseThrow().getQuantitePoches() == 6);
@@ -141,7 +146,7 @@ class DonValideKafkaIntegrationTest {
         Long centreId = nouveauCentre();
         long donId = SEQUENCE.incrementAndGet();
 
-        publier(json("evt-" + donId, donId, centreId, "AB_NEGATIF", 1));
+        publier(json("evt-" + donId, donId, compte(centreId), "AB_NEGATIF", 1));
 
         await().atMost(Duration.ofSeconds(30)).until(() -> lire(centreId, GroupeSanguin.AB_NEGATIF).isPresent());
         StockSang cree = lire(centreId, GroupeSanguin.AB_NEGATIF).orElseThrow();
@@ -154,11 +159,11 @@ class DonValideKafkaIntegrationTest {
         Long centreId = nouveauCentre();
         stock(centreId, GroupeSanguin.B_POSITIF, 0, 3);
         long donId = SEQUENCE.incrementAndGet();
-        String message = json("evt-" + donId, donId, centreId, "B_POSITIF", 1);
+        String message = json("evt-" + donId, donId, compte(centreId), "B_POSITIF", 1);
 
         publier(message);
         publier(message);                                                        // rejeu a l'identique
-        publier(json("autre-event-id", donId, centreId, "B_POSITIF", 1));         // meme don republie, autre eventId
+        publier(json("autre-event-id", donId, compte(centreId), "B_POSITIF", 1));         // meme don republie, autre eventId
         attendreTraitementDuRepere();
 
         assertThat(lire(centreId, GroupeSanguin.B_POSITIF).orElseThrow().getQuantitePoches()).isEqualTo(1);
@@ -173,7 +178,7 @@ class DonValideKafkaIntegrationTest {
         long donGroupeInvalide = SEQUENCE.incrementAndGet();
 
         publier(json("evt-a", donInconnu, 987654L, "O_POSITIF", 1));              // centre inconnu
-        publier(json("evt-b", donGroupeInvalide, centreId, "O+", 1));             // groupe invalide
+        publier(json("evt-b", donGroupeInvalide, compte(centreId), "O+", 1));             // groupe invalide
         publier("{message illisible");
         attendreTraitementDuRepere();
 
@@ -185,6 +190,7 @@ class DonValideKafkaIntegrationTest {
     @Test
     void vingtDonsSimultanes_ajoutentExactementVingtPoches() throws Exception {
         Long centreId = nouveauCentre();                      // aucun stock : la premiere ecriture le cree (course sur la creation)
+        Long compteCentre = compte(centreId);
         int nombre = 20;
         ExecutorService pool = Executors.newFixedThreadPool(nombre);
         CountDownLatch depart = new CountDownLatch(1);
@@ -193,7 +199,7 @@ class DonValideKafkaIntegrationTest {
             long donId = SEQUENCE.incrementAndGet();
             resultats.add(pool.submit(() -> {
                 depart.await();
-                return stockDonService.traiter(new DonValideEvent("evt-" + donId, donId, 42L, 17L, centreId,
+                return stockDonService.traiter(new DonValideEvent("evt-" + donId, donId, 42L, 17L, compteCentre,
                         "A_NEGATIF", 1, null));
             }));
         }
@@ -210,6 +216,7 @@ class DonValideKafkaIntegrationTest {
     @Test
     void memeDonTraiteParPlusieursThreads_neCompteQuUneFois() throws Exception {
         Long centreId = nouveauCentre();
+        Long compteCentre = compte(centreId);
         long donId = SEQUENCE.incrementAndGet();
         int nombre = 8;
         ExecutorService pool = Executors.newFixedThreadPool(nombre);
@@ -218,7 +225,7 @@ class DonValideKafkaIntegrationTest {
         for (int i = 0; i < nombre; i++) {
             resultats.add(pool.submit(() -> {
                 depart.await();
-                return stockDonService.traiter(new DonValideEvent("evt-x", donId, 42L, 17L, centreId, "AB_POSITIF", 1, null));
+                return stockDonService.traiter(new DonValideEvent("evt-x", donId, 42L, 17L, compteCentre, "AB_POSITIF", 1, null));
             }));
         }
         depart.countDown();

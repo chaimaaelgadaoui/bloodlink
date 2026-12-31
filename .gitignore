@@ -36,3 +36,16 @@ build-*.txt
 
 # SonarQube scanner (SCRUM-105)
 .scannerwork/
+
+# Terraform : etat, plans et valeurs reelles jamais dans Git [SCRUM-258]
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+
+# Cle privee Cosign : ne jamais committer [SCRUM-260]
+cosign.key
+
+# Secrets locaux du chart Helm (kind) : jamais commites [SCRUM-107]
+deploy/helm/values-secrets*.yaml

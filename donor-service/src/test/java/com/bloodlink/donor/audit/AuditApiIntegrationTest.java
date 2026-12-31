@@ -127,6 +127,56 @@ class AuditApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("Une modification du profil est tracee, avec le type et le resultat")
+    void modificationTracee() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/donors/me")
+                        .header("X-User-Id", "5").header("X-User-Role", "DONNEUR")
+                        .contentType("application/json")
+                        .content("""
+                                {"nom":"Test Donneur","email":"audit@test.ma","telephone":"0600000000",
+                                 "groupeSanguin":"O+","dateNaissance":"1995-01-01","poids":70,
+                                 "latitude":33.57,"longitude":-7.59}"""))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/audit/donneurs")
+                        .header("X-User-Id", "1").header("X-User-Role", "ADMIN"))
+                .andExpect(jsonPath("$.contenu[0].action").value("PROFIL_MODIFIE"))
+                .andExpect(jsonPath("$.contenu[0].typeDonnee").value("PROFIL"))
+                .andExpect(jsonPath("$.contenu[0].resultat").value("AUTORISE"));
+    }
+
+    @Test
+    @DisplayName("Un acces refuse (403) est trace avec le resultat REFUSE")
+    void refusTrace() throws Exception {
+        mockMvc.perform(get("/api/donors/me").header("X-User-Id", "7").header("X-User-Role", "CENTRE"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/audit/donneurs")
+                        .header("X-User-Id", "1").header("X-User-Role", "ADMIN"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.contenu[0].action").value("ACCES_REFUSE"))
+                .andExpect(jsonPath("$.contenu[0].resultat").value("REFUSE"))
+                .andExpect(jsonPath("$.contenu[0].acteurRole").value("CENTRE"))
+                .andExpect(jsonPath("$.contenu[0].acteurId").value(7));
+    }
+
+    @Test
+    @DisplayName("Le donneur voit les acces a SES donnees ; un autre role est refuse")
+    void donneurVoitSesAcces() throws Exception {
+        mockMvc.perform(get("/internal/donors/nearby")
+                        .param("latitude", "33.57").param("longitude", "-7.59").param("rayonKm", "10"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/donors/me/audit").header("X-User-Id", "5").header("X-User-Role", "DONNEUR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.contenu[0].acteurRole").value("SERVICE"))
+                .andExpect(jsonPath("$.contenu[0].adresseIp").doesNotExist());
+        mockMvc.perform(get("/api/donors/me/audit").header("X-User-Id", "7").header("X-User-Role", "CENTRE"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Consulter l'audit : refuse (403) aux non-admin, 401 sans identite")
     void consultationReserveeAdmin() throws Exception {
         mockMvc.perform(get("/api/admin/audit/donneurs")

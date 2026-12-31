@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * A poser sur une methode de service qui LIT des donnees de donneur [SCRUM-109].
+ * A poser sur une methode de service qui lit ou modifie des donnees de donneur [SCRUM-109].
  * Apres un retour normal (pas d'exception), l'aspect {@link AuditAccesAspect} ajoute une ligne
  * au journal d'audit : qui (en-tetes de la gateway), quoi ({@link #action()}), quel donneur, quand.
  */
@@ -18,6 +18,9 @@ public @interface AuditAcces {
 
     /** Nom de l'action tracee, ex. PROFIL_CONSULTE. */
     String action();
+
+    /** Type de donnee concernee : PROFIL, DOCUMENT, HISTORIQUE, MATCHING. */
+    String type();
 
     /** Comment retrouver le ou les donneurs concernes. */
     Cible cible();

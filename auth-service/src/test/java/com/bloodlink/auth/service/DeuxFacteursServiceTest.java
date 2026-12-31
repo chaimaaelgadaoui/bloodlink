@@ -29,7 +29,7 @@ class DeuxFacteursServiceTest {
     private final UtilisateurRepository utilisateurs = mock(UtilisateurRepository.class);
     private final CodeSecoursRepository codes = mock(CodeSecoursRepository.class);
     private final TotpService totp = new TotpService();
-    private final ChiffrementService chiffrement = new ChiffrementService("", "test");
+    private final ChiffrementService chiffrement = new ChiffrementService(ChiffrementServiceTest.cleAleatoire());
     private final DeuxFacteursService service =
             new DeuxFacteursService(utilisateurs, codes, totp, chiffrement, "BloodLink");
     private Utilisateur u;
