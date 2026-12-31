@@ -1,0 +1,119 @@
+# Boucle de feedback DevSecOps et indicateurs de sécurité [SCRUM-272]
+
+Détecter ne suffit pas : une alerte que personne ne traite ne protège rien. Cette page décrit comment les alertes de sécurité de BloodLink **deviennent des tâches** du backlog, et comment on **mesure** dans le temps que la sécurité s'améliore.
+
+```
+ détecter  ──►  créer une tâche  ──►  corriger ou justifier  ──►  mesurer  ──►  (recommencer)
+ ZAP, Dependabot,   issue « securite »     PR « Closes #n », ou        workflow hebdomadaire
+ SonarQube, WAF,    (automatique pour ZAP)  exception tracée            « Indicateurs de sécurité »
+ Falco, Wazuh
+```
+
+## 1. Les indicateurs
+
+Le workflow [`indicateurs-securite.yml`](../.github/workflows/indicateurs-securite.yml) tourne **chaque lundi à 7 h 17 UTC** (après le scan SCA) et à la demande (*Actions > Indicateurs de sécurité > Run workflow*). Il est en **lecture seule** : il ne modifie rien et ne bloque rien. Le résultat est publié dans la page du run (*Summary*) et conservé 90 jours (artefact `indicateurs-securite`, JSON et Markdown).
+
+| Indicateur | Source | Calcul | Objectif |
+| --- | --- | --- | --- |
+| Alertes Dependabot ouvertes, par gravité | API GitHub (Dependabot alerts) | alertes créées avant la date et pas encore corrigées ni justifiées | 0 CRITICAL, 0 HIGH |
+| Alertes Dependabot corrigées / justifiées | API GitHub | `fixed_at` / `dismissed_at` avant la date | chaque alerte fermée est l'un des deux |
+| Délai moyen de correction (Dependabot) | API GitHub | moyenne de `fixed_at − created_at` | dans les délais de la politique (§ 4) |
+| Vulnérabilités ouvertes (SAST) | SonarQube Cloud, branche `main` | métrique `vulnerabilities` de la dernière analyse avant la date | 0 |
+| Security Hotspots | SonarQube Cloud | métrique `security_hotspots` | tous revus |
+| Note de sécurité | SonarQube Cloud | `security_rating` (A à E) | A |
+| Issues « securite » ouvertes / fermées | API GitHub (issues avec l'étiquette `securite`) | état à la date | pas d'issue ouverte hors délai |
+| Délai moyen de traitement des issues | API GitHub | moyenne de `closed_at − created_at` | dans les délais de la politique (§ 4) |
+
+**Avant / maintenant.** Chaque indicateur est donné pour deux dates. L'état « avant » n'est pas une valeur notée à la main : il est **recalculé** à partir des dates de création et de fermeture de chaque alerte (Dependabot, issues) et de l'historique des analyses de SonarQube Cloud. On peut donc mesurer n'importe quelle date passée (champ `date_avant` du lancement manuel).
+
+**Une source illisible** (API en panne, jeton sans le droit) est marquée « non disponible » dans le tableau, avec un avertissement dans le run ; les autres indicateurs restent publiés.
+
+## 2. Valeurs relevées : avant et après
+
+N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR #240 et #242). L'état « avant » est celui du **30/12/2026** (pour le workflow : 23 h 59 UTC, sa valeur par défaut).
+
+| Indicateur | Avant (30/12/2026) | Après | Où relever la valeur |
+| --- | --- | --- | --- |
+| **Vulnérabilités Dependabot** | **15** (2 critiques, 7 élevées, 5 moyennes, 1 faible), puis **18** le 31/12 | **0** (PR #240 et #242, 31/12/2026) | workflow « Indicateurs de sécurité », lignes Dependabot |
+| Vulnérabilités SonarQube Cloud, Security Hotspots, note de sécurité | *à relever* | *à relever* | workflow « Indicateurs de sécurité », lignes SonarQube Cloud |
+| Issues « securite » ouvertes / fermées | 0 / 0 | *à relever* | workflow « Indicateurs de sécurité » |
+| Vérifications obligatoires sur `main` | 8 | *à relever* | *Settings > Rules* (règles de `main`), liste des vérifications requises |
+| Alertes ZAP sur staging | 0 | *à relever* | résumé du job DAST, tableau de la barrière ([dast-zap.md](dast-zap.md)) |
+| Attaques de test bloquées par le WAF | 2/2 (403) | *à relever* | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
+| Flux interdits refusés par les NetworkPolicies | 14/14, et 7/7 entre namespaces | *à relever* | tests de [kubernetes.md](kubernetes.md) § NetworkPolicies (SCRUM-261) |
+
+**La baisse est visible** : 15 vulnérabilités Dependabot le 30/12 (18 le 31/12, avec 3 nouvelles alertes publiées ce jour-là), **0** après N-22. Le workflow recalcule ces chiffres à partir des dates de chaque alerte : son premier run doit retrouver **15** pour le 30/12 et **0** pour aujourd'hui.
+
+> Le premier run se lance à la main après la fusion (*Run workflow*, date par défaut). Ses chiffres complètent les cases *à relever* ; ensuite, le run du lundi suit l'évolution.
+
+## 3. Alertes ZAP → issues « securite »
+
+Le scan DAST OWASP ZAP ([dast-zap.md](dast-zap.md), SCRUM-263) produit un rapport JSON par cible. Le script [`zap-vers-issues.py`](../.github/scripts/zap-vers-issues.py) le lit et crée **une issue par alerte**, avec l'étiquette `securite` :
+
+| Situation au scan | Action |
+| --- | --- |
+| Nouvelle alerte | issue créée : règle ZAP, gravité, CWE, URL, description, correction proposée, délai de correction |
+| Alerte déjà suivie par une issue ouverte | rien (**pas de doublon**) |
+| Issue fermée comme **corrigée** et alerte revenue | issue **rouverte** avec un commentaire (régression) |
+| Issue fermée comme **non planifiée** (*Close as not planned*) | rien : le risque est accepté et justifié |
+| Alerte en `IGNORE` dans `.zap/rules.tsv` | rien : exception déjà tracée (même règle que la barrière HIGH) |
+
+**Pas de doublon** : chaque issue contient une empreinte cachée `<!-- zap-empreinte: <règle>:<cible>:<rapport> -->`, retrouvée au scan suivant. Les alertes INFO sont ignorées (seuil `ZAP_RISQUE_MIN`, LOW par défaut).
+
+**Pas de fuite** : l'issue contient la règle, l'URL, la méthode et le paramètre, **jamais** la preuve (*evidence*), les en-têtes ou les cookies vus par ZAP.
+
+**Traiter une issue** (délais du § 4) :
+- **corriger** : la PR de correction contient `Closes #<numéro>` ; au scan suivant, l'alerte a disparu ;
+- **justifier** (faux positif ou risque accepté) : ligne `IGNORE` dans `.zap/rules.tsv` et au registre de [gestion-vulnerabilites.md](gestion-vulnerabilites.md), dans la même PR, puis *Close as not planned* avec la justification.
+
+**Branchement dans `dast.yml`** (job `dast-demo`, après la barrière, quand la PR #142 est fusionnée) :
+
+```yaml
+  dast-demo:
+    permissions:
+      contents: read
+      issues: write          # creer les issues « securite »
+    steps:
+      # ... scan baseline et barriere ...
+      - name: Alertes ZAP vers issues « securite »
+        if: always()          # meme si la barriere HIGH echoue : surtout dans ce cas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CIBLE: demo
+          LIEN_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/zap-vers-issues.py rapport-dast/*.json >> "$GITHUB_STEP_SUMMARY"
+```
+
+Pour vérifier sans rien créer : `SIMULATION=1` affiche les issues qui seraient créées.
+
+## 4. Délais de traitement
+
+Les délais sont ceux de la politique de [gestion-vulnerabilites.md](gestion-vulnerabilites.md), § 1 : **CRITICAL 3 jours, HIGH 7 jours, MEDIUM 30 jours, LOW 90 jours**. Le délai moyen mesuré (Dependabot, issues) se compare à ces valeurs.
+
+## 5. Tableau de bord Grafana « Sécurité »
+
+Décision d'équipe (31/12/2026) :
+
+| Source | Où la voir | État |
+| --- | --- | --- |
+| **WAF** (attaques bloquées 403 par jour, refus 401, dernières attaques) | Grafana, tableau de bord de [detection.md](detection.md) | en place (Chaimaa) |
+| **Falco** (alertes par jour) | Grafana, même tableau de bord | panneau ajouté quand Falco est installé (SCRUM-269) |
+| **Wazuh** (alertes de l'agent) | tableau de bord Wazuh, sur sa VM privée ([azure.md](azure.md) § 9) | Wazuh n'envoie pas ses alertes à Loki : on garde son tableau de bord, plutôt que d'ouvrir un flux entre les deux VM |
+
+## 6. Jeton du workflow
+
+Le workflow utilise d'abord le jeton automatique du run (`contents`, `issues` et `security-events` en lecture). Si la ligne Dependabot affiche « non disponible (HTTP 403) », ce jeton ne lit pas les alertes Dependabot : l'administratrice du dépôt ajoute le secret **`INDICATEURS_TOKEN`** :
+
+1. *Settings > Developer settings > Fine-grained tokens > Generate new token* ;
+2. **Repository access** : uniquement `chaimaaelgadaoui/bloodlink` ; **expiration** : 90 jours maximum ;
+3. **Permissions** en **lecture seule** : *Dependabot alerts*, *Issues*, *Metadata* ;
+4. dans le dépôt : *Settings > Secrets and variables > Actions > New repository secret*, nom `INDICATEURS_TOKEN`.
+
+Le jeton n'est jamais affiché ni écrit dans le dépôt ; à son expiration, le run affiche de nouveau « non disponible » pour Dependabot.
+
+## 7. Critères d'acceptation
+
+- [ ] Au moins **1 issue « securite » créée automatiquement** à partir d'une alerte ZAP, puis **traitée** (corrigée ou justifiée).
+- [ ] Indicateurs mesurés **avant et après N-22** (SCRUM-283) : la baisse des vulnérabilités est visible (§ 2).
+- [ ] Le tableau Grafana affiche les **attaques bloquées par le WAF** et les **alertes Falco par jour** (§ 5).
+- [ ] Workflow « Indicateurs de sécurité » fusionné, premier run vert, cases *à relever* du § 2 complétées.
