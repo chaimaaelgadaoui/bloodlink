@@ -107,6 +107,10 @@ jobs:
     if: inputs.cible == 'demo'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # issues: write uniquement pour creer les issues « securite » des alertes (SCRUM-272)
+    permissions:
+      contents: read
+      issues: write
     env:
       DEMO_URL: ${{ vars.DEMO_URL }}
     steps:
@@ -125,6 +129,16 @@ jobs:
 
       - name: Barriere (alerte HIGH = echec)
         run: .zap/run-dast.sh barriere | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Boucle de feedback [SCRUM-272] : une issue « securite » par alerte, sans doublon (docs/indicateurs.md, section 3).
+      # always() : meme si la barriere HIGH echoue, c'est surtout dans ce cas qu'il faut une issue.
+      - name: Alertes ZAP vers issues « securite »
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CIBLE: demo
+          LIEN_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/zap-vers-issues.py | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Joindre le rapport HTML au run
         if: always()
