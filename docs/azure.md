@@ -160,6 +160,7 @@ privilèges, rootkit) que les outils de l'application (WAF, Falco, Prometheus) n
 | Agent | Sur la VM K3s, relié au manager par le **réseau privé** (`10.10.2.x`, ports 1514 et 1515) |
 | Inscription | Protégée par mot de passe (`authd.pass`, généré sur le manager, jamais affiché ni commité) |
 | Configuration des agents | Centralisée et versionnée : `deploy/wazuh/agent.conf` (groupe `default`) |
+| Règles locales | `deploy/wazuh/local_rules.xml` (SCRUM-270, une règle par risque du registre), copiées par `installer-manager.sh` et vérifiées par `wazuh-analysisd -t` |
 | Surveillé | Journaux SSH et système (`/var/log/auth.log`, `syslog`) ; intégrité de `/etc` (temps réel : `/etc/ssh`, comptes, `sudoers`, `/etc/rancher/k3s`) et des binaires ; rootkits (toutes les 12 h) |
 | Accès au tableau de bord | **Tunnel SSH uniquement** : aucun port Wazuh ouvert sur Internet |
 

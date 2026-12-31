@@ -6,6 +6,7 @@
 #   - branche 4.14 epinglee ; paquets signes (depot Wazuh) puis bloques (apt-mark hold) : aucune mise a jour surprise ;
 #   - les mots de passe generes ne sont JAMAIS affiches : journal complet dans /root/wazuh-install.log (lisible par root seul) ;
 #   - inscription des agents protegee par un mot de passe (authd.pass, genere ici, jamais affiche) ;
+#   - regles locales (deploy/wazuh/local_rules.xml, SCRUM-270) verifiees par wazuh-analysisd -t avant le redemarrage ;
 #   - aucun port ouvert sur Internet : le pare-feu Azure du sous-reseau Wazuh refuse toute entree depuis Internet.
 set -euo pipefail
 
@@ -16,6 +17,7 @@ JOURNAL=/root/wazuh-install.log
 [[ "$(id -u)" -eq 0 ]] || { echo "A lancer avec sudo"; exit 1; }
 grep -q 'VERSION_ID="24.04"' /etc/os-release || { echo "Ubuntu 24.04 attendu"; exit 1; }
 [[ -s "$DOSSIER/agent.conf" ]] || { echo "agent.conf introuvable a cote du script"; exit 1; }
+[[ -s "$DOSSIER/local_rules.xml" ]] || { echo "local_rules.xml introuvable a cote du script"; exit 1; }
 if [[ -d /var/ossec ]]; then echo "Wazuh semble deja installe (/var/ossec existe) : rien n'a ete fait"; exit 1; fi
 
 TMP="$(mktemp -d)"
@@ -50,6 +52,10 @@ grep -q "<use_password>yes</use_password>" /var/ossec/etc/ossec.conf || { echo "
 echo "== Configuration centralisee des agents (groupe default)"
 install -o wazuh -g wazuh -m 660 "$DOSSIER/agent.conf" /var/ossec/etc/shared/default/agent.conf
 /var/ossec/bin/verify-agent-conf -f /var/ossec/etc/shared/default/agent.conf
+
+echo "== Regles de detection reliees au registre des risques (SCRUM-270)"
+install -o wazuh -g wazuh -m 660 "$DOSSIER/local_rules.xml" /var/ossec/etc/rules/local_rules.xml
+/var/ossec/bin/wazuh-analysisd -t || { echo "ECHEC : local_rules.xml refuse par wazuh-analysisd"; exit 1; }
 
 systemctl restart wazuh-manager
 sleep 5
