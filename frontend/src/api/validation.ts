@@ -24,7 +24,7 @@ export const profileSchema = z.object({
   nom: z.string().trim().min(2, "required").max(100, "invalid"),
   email: z.string().trim().email("invalidEmail").max(255),
   telephone: phone,
-  groupeSanguin: z.enum(bloodGroups, { errorMap: () => ({ message: "invalid" }) }),
+  groupeSanguin: z.enum(bloodGroups, { message: "invalid" }),
   dateNaissance: z.string().refine(isValidDonorBirthDate, "invalid"),
   poids: z.coerce.number().min(50, "invalid").max(500, "invalid"),
   latitude: z.coerce.number().min(-90).max(90),
