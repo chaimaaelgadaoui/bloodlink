@@ -48,7 +48,7 @@ N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR 
 
 ## 3. Alertes ZAP → issues « securite »
 
-Le scan DAST OWASP ZAP ([dast-zap.md](dast-zap.md), SCRUM-263) produit un rapport JSON par cible. Le script [`zap-vers-issues.py`](../.github/scripts/zap-vers-issues.py) le lit et crée **une issue par alerte**, avec l'étiquette `securite` :
+Le scan DAST OWASP ZAP ([dast-zap.md](dast-zap.md), SCRUM-263) écrit un rapport JSON par cible dans le dossier `rapport-dast/`. Le script [`zap-vers-issues.py`](../.github/scripts/zap-vers-issues.py) lit **uniquement ce dossier** (aucun chemin passé en argument) et crée **une issue par alerte**, avec l'étiquette `securite` :
 
 | Situation au scan | Action |
 | --- | --- |
@@ -81,7 +81,7 @@ Le scan DAST OWASP ZAP ([dast-zap.md](dast-zap.md), SCRUM-263) produit un rappor
           GH_TOKEN: ${{ github.token }}
           CIBLE: demo
           LIEN_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: python3 .github/scripts/zap-vers-issues.py rapport-dast/*.json >> "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/scripts/zap-vers-issues.py >> "$GITHUB_STEP_SUMMARY"
 ```
 
 Pour vérifier sans rien créer : `SIMULATION=1` affiche les issues qui seraient créées.

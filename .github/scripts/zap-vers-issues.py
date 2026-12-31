@@ -9,14 +9,17 @@
 #   - issue fermee comme justifiee (not planned) : risque accepte, rien a faire ;
 #   - les exceptions IGNORE de .zap/rules.tsv sont respectees (meme regle que la barriere).
 #
-# Usage (dans le job DAST, apres le scan) :
-#   python3 .github/scripts/zap-vers-issues.py rapport-dast/*.json
+# Usage (dans le job DAST, apres le scan, depuis la racine du depot) :
+#   python3 .github/scripts/zap-vers-issues.py
+# Le script lit les rapports JSON du dossier fixe rapport-dast/ (ecrit par .zap/run-dast.sh) et les
+# exceptions de .zap/rules.tsv : aucun chemin de fichier ne vient de l'exterieur.
 # Variables : GH_TOKEN (droit issues: write), GITHUB_REPOSITORY, CIBLE (staging|demo),
-#   ZAP_RISQUE_MIN (defaut 1 = LOW ; 0 inclut les alertes INFO), REGLES (defaut .zap/rules.tsv),
-#   LIEN_RUN (lien du run), SIMULATION=1 (affiche ce qui serait fait, sans rien creer).
+#   ZAP_RISQUE_MIN (defaut 1 = LOW ; 0 inclut les alertes INFO), LIEN_RUN (lien du run),
+#   SIMULATION=1 (affiche ce qui serait fait, sans rien creer).
 # Securite : l'issue ne contient ni preuve (evidence), ni en-tetes, ni cookie : seulement la regle,
 #   l'URL, la methode et le parametre. Le jeton n'est jamais affiche.
 
+import glob
 import html
 import json
 import os
@@ -32,6 +35,8 @@ RISQUES = {"3": "HIGH", "2": "MEDIUM", "1": "LOW", "0": "INFO"}
 # Delais de correction de docs/gestion-vulnerabilites.md, section 1.
 DELAIS = {"3": "7 jours", "2": "30 jours", "1": "90 jours", "0": "à l'occasion"}
 MAX_INSTANCES = 5
+DOSSIER_RAPPORTS = "rapport-dast"  # dossier fixe des rapports JSON de ZAP
+REGLES = os.path.join(".zap", "rules.tsv")
 CONFIANCES = {"0": "faux positif", "1": "faible", "2": "moyenne", "3": "haute", "4": "confirmée"}
 
 
@@ -87,10 +92,9 @@ def lire_regles(chemin):
     ignores = []
     if not os.path.exists(chemin):
         return ignores
-    for ligne in open(chemin, encoding="utf-8"):
-        if ligne.startswith("#") or not ligne.strip():
-            continue
-        champs = ligne.rstrip("\n").split("\t")
+    with open(chemin, encoding="utf-8") as f:
+        lignes = [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
+    for champs in (l.split("\t") for l in lignes):
         if len(champs) >= 2 and champs[1] == "IGNORE":
             ignores.append((champs[0], champs[2] if len(champs) > 2 and champs[2] else None))
     return ignores
@@ -99,9 +103,27 @@ def lire_regles(chemin):
 def texte_simple(valeur, limite=1500):
     """Le texte de ZAP contient du HTML : on garde le texte seul."""
     t = html.unescape(re.sub(r"<[^>]+>", " ", valeur or ""))
-    t = re.sub(r"[ \t]+", " ", t)
-    t = re.sub(r"\s*\n\s*", "\n", t).strip()
+    t = "\n".join(" ".join(morceau.split()) for morceau in t.splitlines() if morceau.strip())
     return t if len(t) <= limite else t[:limite] + " …"
+
+
+def ignoree(regle, instance, ignores):
+    """Instance couverte par une exception IGNORE (regle + regex d'URL facultative) ?"""
+    uri = instance.get("uri", "")
+    return any(r == regle and (rx is None or re.search(rx, uri)) for r, rx in ignores)
+
+
+def alertes_du_rapport(chemin, ignores, risque_min):
+    """(alerte, instances restantes) d'un rapport ZAP, au-dessus du seuil et hors exceptions."""
+    with open(chemin, encoding="utf-8") as f:
+        sites = json.load(f).get("site", [])
+    for site in sites:
+        for a in site.get("alerts", []):
+            if int(a.get("riskcode", "0")) < risque_min:
+                continue
+            instances = [i for i in a.get("instances", []) if not ignoree(a["pluginid"], i, ignores)]
+            if instances:
+                yield a, instances
 
 
 def alertes(rapports, ignores, risque_min, cible):
@@ -109,20 +131,12 @@ def alertes(rapports, ignores, risque_min, cible):
     trouvees = {}
     for chemin in rapports:
         nom_rapport = os.path.splitext(os.path.basename(chemin))[0]
-        for site in json.load(open(chemin, encoding="utf-8")).get("site", []):
-            for a in site.get("alerts", []):
-                if int(a.get("riskcode", "0")) < risque_min:
-                    continue
-                instances = [i for i in a.get("instances", [])
-                             if not any(r == a["pluginid"] and (rx is None or re.search(rx, i.get("uri", "")))
-                                        for r, rx in ignores)]
-                if not instances:
-                    continue
-                empreinte = f"{a['pluginid']}:{cible}:{nom_rapport}"
-                if empreinte in trouvees:
-                    trouvees[empreinte]["instances"] += instances
-                else:
-                    trouvees[empreinte] = dict(a, instances=instances, rapport=nom_rapport)
+        for a, instances in alertes_du_rapport(chemin, ignores, risque_min):
+            empreinte = f"{a['pluginid']}:{cible}:{nom_rapport}"
+            if empreinte in trouvees:
+                trouvees[empreinte]["instances"].extend(instances)
+            else:
+                trouvees[empreinte] = dict(a, instances=instances, rapport=nom_rapport)
     return trouvees
 
 
@@ -163,17 +177,16 @@ def corps(a, empreinte, cible, lien_run):
     return "\n".join(lignes)
 
 
-def main(rapports):
-    # Si le scan n'a rien produit, le shell passe le motif tel quel (rapport-dast/*.json) : on l'ignore.
-    rapports = [r for r in rapports if os.path.isfile(r)]
+def main():
+    rapports = sorted(glob.glob(os.path.join(DOSSIER_RAPPORTS, "*.json")))
     if not rapports:
-        print("Aucun rapport ZAP (JSON) : rien a faire.")
-        return 0
+        print(f"Aucun rapport ZAP (JSON) dans {DOSSIER_RAPPORTS}/ : rien a faire.")
+        return
     cible = os.environ.get("CIBLE", "staging")
     simulation = os.environ.get("SIMULATION") == "1"
     gh = Github(os.environ.get("GITHUB_REPOSITORY", "chaimaaelgadaoui/bloodlink"),
                 os.environ.get("GH_TOKEN", ""), simulation)
-    a_suivre = alertes(rapports, lire_regles(os.environ.get("REGLES", ".zap/rules.tsv")),
+    a_suivre = alertes(rapports, lire_regles(REGLES),
                        int(os.environ.get("ZAP_RISQUE_MIN", "1")), cible)
 
     gh.creer_etiquette()
@@ -209,12 +222,11 @@ def main(rapports):
     for cle, nom in noms.items():
         liste = ", ".join(f"#{n}" for n, _ in bilan[cle]) or "—"
         print(f"| {nom} | {liste} |")
-    return 0
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(main(sys.argv[1:]))
+        main()
     except RuntimeError as e:
         print(f"::error::{e}", file=sys.stderr)
         sys.exit(1)

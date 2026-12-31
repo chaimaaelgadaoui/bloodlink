@@ -10,7 +10,7 @@
 # L'etat "avant" est recalcule a partir des dates de creation et de fermeture de chaque alerte,
 # et de l'historique des mesures de SonarQube Cloud.
 #
-# Sorties : un tableau Markdown (sortie standard, pour la page du run) et un fichier JSON.
+# Sorties : un tableau Markdown (sortie standard, pour la page du run) et le fichier indicateurs.json.
 # Une source illisible (jeton sans le droit, API en panne) est signalee dans le tableau,
 # sans faire echouer le run : les autres indicateurs restent publies.
 #
@@ -20,7 +20,6 @@
 #   SONAR_PROJECT_KEY  cle du projet SonarQube Cloud
 #   SONAR_TOKEN        optionnel : le projet est public, l'API se lit sans jeton
 #   DATE_AVANT         date ISO 8601 de l'etat "avant" (ex. 2026-12-30T23:59:59Z)
-#   SORTIE_JSON        fichier JSON a ecrire (defaut : indicateurs.json)
 # Securite : aucun jeton n'est affiche ; les messages d'erreur ne reprennent pas les en-tetes.
 
 import json
@@ -36,6 +35,7 @@ from datetime import datetime, timezone
 API_GITHUB = os.environ.get("API_GITHUB_URL", "https://api.github.com")
 API_SONAR = os.environ.get("API_SONAR_URL", "https://sonarcloud.io")
 GRAVITES = ["critical", "high", "medium", "low"]
+SORTIE_JSON = "indicateurs.json"  # nom fixe, dans le dossier du run
 ETIQUETTE = "securite"
 
 
@@ -99,7 +99,7 @@ def fermeture_dependabot(alerte):
 
 
 def etat_dependabot(alertes, date):
-    ouvertes = {g: 0 for g in GRAVITES}
+    ouvertes = dict.fromkeys(GRAVITES, 0)
     corrigees = justifiees = 0
     delais = []
     for a in alertes:
@@ -138,6 +138,16 @@ METRIQUES_SONAR = ["vulnerabilities", "security_hotspots", "security_rating", "s
 NOTES = {"1.0": "A", "2.0": "B", "3.0": "C", "4.0": "D", "5.0": "E"}
 
 
+def valeur_sonar(metrique, historique, date):
+    """Valeur de la derniere analyse faite avant la date (None si aucune)."""
+    valeurs = [p["value"] for p in historique if "value" in p and date_iso(p["date"]) <= date]
+    if not valeurs:
+        return None
+    if metrique.endswith("_rating"):
+        return NOTES.get(valeurs[-1], valeurs[-1])
+    return int(float(valeurs[-1]))
+
+
 def sonar(cle, jeton, dates):
     entetes = {"Accept": "application/json"}
     if jeton:
@@ -150,22 +160,8 @@ def sonar(cle, jeton, dates):
     })
     donnees, _ = lire_json(f"{API_SONAR}/api/measures/search_history?{requete}", entetes)
     historique = {m["metric"]: m.get("history", []) for m in donnees.get("measures", [])}
-    etats = {}
-    for nom, date in dates.items():
-        etat = {}
-        for metrique in METRIQUES_SONAR:
-            # Derniere analyse faite avant la date.
-            valeur = None
-            for point in historique.get(metrique, []):
-                if date_iso(point["date"]) <= date and "value" in point:
-                    valeur = point["value"]
-            if valeur is not None and metrique.endswith("_rating"):
-                valeur = NOTES.get(valeur, valeur)
-            elif valeur is not None:
-                valeur = int(float(valeur))
-            etat[metrique] = valeur
-        etats[nom] = etat
-    return etats
+    return {nom: {m: valeur_sonar(m, historique.get(m, []), date) for m in METRIQUES_SONAR}
+            for nom, date in dates.items()}
 
 
 # ---------------------------------------------------------------- 3. Issues "securite"
@@ -213,6 +209,43 @@ def ligne(nom, avant, apres, suffixe=""):
     return f"| {nom} | {valeur(avant, suffixe)} | {valeur(apres, suffixe)} | {evolution(avant, apres)} |"
 
 
+def lignes_dependabot(a, m):
+    return [
+        ligne("**Dependabot : alertes ouvertes**", a["total_ouvertes"], m["total_ouvertes"]),
+        *[ligne(f"   dont {g.upper()}", a["ouvertes"][g], m["ouvertes"][g]) for g in GRAVITES],
+        ligne("Dependabot : alertes corrigées (total)", a["corrigees"], m["corrigees"]),
+        ligne("Dependabot : alertes justifiées (total)", a["justifiees"], m["justifiees"]),
+        ligne("Dependabot : délai moyen de correction", a["delai_moyen_correction_jours"],
+              m["delai_moyen_correction_jours"], " j"),
+    ]
+
+
+def lignes_sonar(a, m):
+    return [
+        ligne("**SonarQube Cloud : vulnérabilités ouvertes**", a["vulnerabilities"], m["vulnerabilities"]),
+        ligne("SonarQube Cloud : Security Hotspots", a["security_hotspots"], m["security_hotspots"]),
+        f"| SonarQube Cloud : note de sécurité | {valeur(a['security_rating'])} | {valeur(m['security_rating'])} | |",
+        f"| SonarQube Cloud : note de revue des Hotspots | {valeur(a['security_review_rating'])} | "
+        f"{valeur(m['security_review_rating'])} | |",
+    ]
+
+
+def lignes_issues(a, m):
+    return [
+        ligne(f"**Issues « {ETIQUETTE} » ouvertes**", a["ouvertes"], m["ouvertes"]),
+        ligne(f"Issues « {ETIQUETTE} » fermées (total)", a["fermees"], m["fermees"]),
+        ligne(f"Issues « {ETIQUETTE} » : délai moyen de traitement",
+              a["delai_moyen_traitement_jours"], m["delai_moyen_traitement_jours"], " j"),
+    ]
+
+
+SECTIONS = [
+    ("dependabot", "Dependabot", lignes_dependabot),
+    ("sonar", "SonarQube Cloud", lignes_sonar),
+    ("issues", f"Issues « {ETIQUETTE} »", lignes_issues),
+]
+
+
 def rapport(resultats, dates, erreurs, depot):
     av, ap = dates["avant"].strftime("%Y-%m-%d"), dates["maintenant"].strftime("%Y-%m-%d %H:%M UTC")
     lignes = [
@@ -221,44 +254,18 @@ def rapport(resultats, dates, erreurs, depot):
         f"| Indicateur | Avant ({av}) | Maintenant ({ap}) | Évolution |",
         "| --- | --- | --- | --- |",
     ]
-    d = resultats.get("dependabot")
-    if d:
-        a, m = d["avant"], d["maintenant"]
-        lignes.append(ligne("**Dependabot : alertes ouvertes**", a["total_ouvertes"], m["total_ouvertes"]))
-        for g in GRAVITES:
-            lignes.append(ligne(f"   dont {g.upper()}", a["ouvertes"][g], m["ouvertes"][g]))
-        lignes.append(ligne("Dependabot : alertes corrigées (total)", a["corrigees"], m["corrigees"]))
-        lignes.append(ligne("Dependabot : alertes justifiées (total)", a["justifiees"], m["justifiees"]))
-        lignes.append(ligne("Dependabot : délai moyen de correction", a["delai_moyen_correction_jours"],
-                            m["delai_moyen_correction_jours"], " j"))
-    else:
-        lignes.append(f"| Dependabot | non disponible ({erreurs.get('dependabot')}) | | |")
-    s = resultats.get("sonar")
-    if s:
-        a, m = s["avant"], s["maintenant"]
-        lignes.append(ligne("**SonarQube Cloud : vulnérabilités ouvertes**", a["vulnerabilities"], m["vulnerabilities"]))
-        lignes.append(ligne("SonarQube Cloud : Security Hotspots", a["security_hotspots"], m["security_hotspots"]))
-        lignes.append(f"| SonarQube Cloud : note de sécurité | {valeur(a['security_rating'])} | "
-                      f"{valeur(m['security_rating'])} | |")
-        lignes.append(f"| SonarQube Cloud : note de revue des Hotspots | {valeur(a['security_review_rating'])} | "
-                      f"{valeur(m['security_review_rating'])} | |")
-    else:
-        lignes.append(f"| SonarQube Cloud | non disponible ({erreurs.get('sonar')}) | | |")
-    i = resultats.get("issues")
-    if i:
-        a, m = i["avant"], i["maintenant"]
-        lignes.append(ligne(f"**Issues « {ETIQUETTE} » ouvertes**", a["ouvertes"], m["ouvertes"]))
-        lignes.append(ligne(f"Issues « {ETIQUETTE} » fermées (total)", a["fermees"], m["fermees"]))
-        lignes.append(ligne(f"Issues « {ETIQUETTE} » : délai moyen de traitement",
-                            a["delai_moyen_traitement_jours"], m["delai_moyen_traitement_jours"], " j"))
-    else:
-        lignes.append(f"| Issues « {ETIQUETTE} » | non disponible ({erreurs.get('issues')}) | | |")
-    lignes += [
+    for cle, nom, fabrique in SECTIONS:
+        r = resultats.get(cle)
+        if r:
+            lignes.extend(fabrique(r["avant"], r["maintenant"]))
+        else:
+            lignes.append(f"| {nom} | non disponible ({erreurs.get(cle)}) | | |")
+    lignes.extend([
         "",
         "Lecture seule. « Avant » est recalculé à partir des dates de création et de fermeture "
         "de chaque alerte (Dependabot, issues) et de l'historique des analyses (SonarQube Cloud). "
         f"Méthode : [docs/indicateurs.md](https://github.com/{depot}/blob/main/docs/indicateurs.md).",
-    ]
+    ])
     return "\n".join(lignes)
 
 
@@ -291,7 +298,7 @@ def main():
             erreurs[nom] = str(e)
             print(f"::warning::Indicateurs {nom} non disponibles : {e}", file=sys.stderr)
 
-    with open(os.environ.get("SORTIE_JSON", "indicateurs.json"), "w", encoding="utf-8") as f:
+    with open(SORTIE_JSON, "w", encoding="utf-8") as f:
         json.dump({"depot": depot,
                    "dates": {k: v.isoformat() for k, v in dates.items()},
                    "resultats": resultats, "erreurs": erreurs}, f, ensure_ascii=False, indent=2)
