@@ -1,5 +1,5 @@
 # Stockage des sauvegardes chiffrees des bases de donnees [SCRUM-266]
-# - acces prive : aucun acces anonyme, pare-feu du compte limite a l'IP publique de la VM ;
+# - acces prive : aucun acces anonyme, pare-feu du compte limite au sous-reseau de la VM (service endpoint) et a son IP publique ;
 # - suppression automatique des copies de plus de 7 jours (variable retention_sauvegardes_jours) ;
 # - suppression "douce" de 7 jours : un blob efface par erreur ou par un attaquant reste recuperable.
 # Les sauvegardes sont chiffrees AVANT d'arriver ici (age) : Azure ne voit que des fichiers illisibles.
