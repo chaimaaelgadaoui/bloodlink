@@ -11,15 +11,15 @@
 
 ## 2. Synthèse
 
-**43 menaces** : 10 élevées, 30 moyennes, 3 faibles.
+**44 menaces** : 10 élevées, 31 moyennes, 3 faibles.
 
 | Catégorie STRIDE | S | T | R | I | D | E |
 | --- | --- | --- | --- | --- | --- | --- |
-| Nombre | 8 | 8 | 3 | 13 | 6 | 5 |
+| Nombre | 8 | 9 | 3 | 13 | 6 | 5 |
 
 | Responsable | Menaces | Élevées |
 | --- | --- | --- |
-| Chaimaa (CE) | 11 | 2 |
+| Chaimaa (CE) | 12 | 2 |
 | Kaoutar (KK) | 13 | 2 |
 | Sara (SE) | 9 | 3 |
 | Soukaina (B) | 10 | 3 |
@@ -28,7 +28,7 @@
 
 | N° | Menace | Plan | Ticket |
 | --- | --- | --- | --- |
-| CE-7 | Le donor-service est en panne : aucun donneur trouvé pour une demande urgente, sans alerte | Réduire : alerte de supervision sur l'ouverture du circuit | — |
+| CE-7 | Le donor-service est en panne : aucun donneur trouvé pour une demande urgente, sans alerte | Réduire : alerte de supervision sur l'ouverture du circuit (règles en place : « CE-7 donor-service arrêté » et « CE-7 Circuit ouvert », métriques Java après la v1.0.4) | SCRUM-270 |
 | CE-8 | Un service compromis utilise le même compte de base et lit aussi `auth_db` | Réduire : un compte par base, droits minimaux | — |
 | KK-1 | Appel direct à un service avec un faux en-tête `X-User-Role: CENTRE` | Réduire : NetworkPolicy (même risque que SE-2) | SCRUM-261 |
 | KK-8 | Enregistrer un faux donor-service dans Eureka pour détourner le trafic | Réduire : NetworkPolicy, puis authentification Eureka | SCRUM-261 |
@@ -56,6 +56,7 @@
 | CE-9 | Déploiement GitOps (Flux, F15, F16) | T | Une image modifiée ou non signée est déployée | Signature Cosign des images (PR #141, #149) ; `cosign verify` **bloquant** avec la clé de `main` dans le workflow Promotion et dans le check obligatoire `GitOps verify` (signature, SBOM, provenance construite depuis le tag) ; images par digest ; contenu exact des dossiers GitOps contrôlé (PR #212, #214) | 1 | 3 | 3 🟠 Moyen | Accepter (mesure prouvée) : Flux actif sur staging, chaque promotion vérifiée par cosign (runs Promotion n°2, 4, 5) ; PR de test #230 (30/12) : l'image auth-service de la v1.0.1, **signée**, à la place de celle de la v1.0.3 → `GitOps verify` rouge en 7 s (« ne contient pas exactement les 11 digests de la release v1.0.3 »), fusion bloquée. Une signature valide ne suffit pas : il faut le digest exact de la release | SCRUM-262 |
 | CE-10 | API Kubernetes (F18) | E | L'outil de déploiement a trop de droits : sa compromission = contrôle du cluster | Plus aucun jeton hors de la VM : Flux lit le dépôt, rien n'entre. Compte `flux-deployer` limité à un namespace (rôle `edit`, sans RBAC) ; Flux verrouillé (`--default-service-account`, `--no-cross-namespace-refs`) ; ses droits ne sont appliqués que par un administrateur (PR #214) | 1 | 3 | 3 🟠 Moyen | Accepter (mesure prouvée) : `kubectl auth can-i --as=system:serviceaccount:staging:flux-deployer` sur la VM (31/12) : `create clusterrolebinding` → **no**, `create deployment -n staging` → yes, `create deployment -n demo` → **no**. Flux ne peut ni se donner des droits d'administrateur ni toucher un autre namespace | SCRUM-262 |
 | CE-11 | request-service (anciennes routes `/requests`, `/dons`) | S | Un appel direct au service (réseau interne) envoie le `centreId`, le `donneurId` ou le `validePar` d'un autre compte : fausse demande, fausse réponse ou faux don validé | Les routes du frontend (`/api/...`) vérifient la signature du JWT et le propriétaire ; les anciennes routes, sans chemin dans la gateway, font confiance au corps de la requête (signalé par Sara le 16/12) | 1 | 3 | 3 🟠 Moyen | Réduire : supprimer les anciennes routes ; NetworkPolicy | SCRUM-261 |
+| CE-12 | API publique (Traefik → WAF → gateway, F1) | T | Injection SQL ou de script (XSS) envoyée dans une requête à l'API | Requêtes paramétrées (JPA) ; WAF ModSecurity + OWASP CRS en blocage devant `/api` (N-24) ; journaux du WAF dans Loki | 1 | 3 | 3 🟠 Moyen | Accepter (mesure prouvée) : injection SQL et XSS → 403 sur staging (31/12) ; alerte « CE-12 / B-1 » dans Grafana (SCRUM-270) | SCRUM-285, SCRUM-270 |
 | KK-1 | Gateway → services (F5) | S | Appel direct à un service avec un faux en-tête `X-User-Role: CENTRE` | La gateway efface les faux en-têtes ; en local, ports des services encore publiés en mode hybride (`docker-compose.yml`), et PostgreSQL 5432 et Kafka 9092 publiés sur toutes les interfaces même en mode complet (à retirer) ; NetworkPolicy prévue | 2 | 3 | 6 🔴 Élevé | Réduire : NetworkPolicy (même risque que SE-2) | SCRUM-261 |
 | KK-2 | API Gateway | S | Faux jeton JWT pour se faire passer pour un administrateur | Signature **RS256** : clé privée (`JWT_CLE_PRIVEE`) uniquement dans l'auth-service ; la gateway et le request-service n'ont que la clé publique (`JWT_CLE_PUBLIQUE`) et refusent tout autre algorithme (HS256, `none`, RS512), un mauvais `kid` ou émetteur et un jeton sans expiration ; clés hors du code, générées sans être affichées ; clé publique publiée en JWKS | 1 | 3 | 3 🟠 Moyen | Accepter (mesure en place) | — |
 | KK-3 | API Gateway | D | Inonder la gateway de requêtes | Limitation 100/min par utilisateur, 429 + Retry-After (PR #95) | 2 | 2 | 4 🟠 Moyen | Accepter (mesure en place) | — |
@@ -97,6 +98,7 @@
 | B-2, CE-3, KK-3, KK-4 | Limitation de débit fusionnée (PR #95) | Mesure en place, plus « prévue » |
 | B-10, CE-9 | Signature Cosign et SBOM fusionnées (PR #141, #149) | Mesure en place ; reste la vérification bloquante au déploiement |
 | CE-11 | Nouvelle menace signalée par Sara en relisant la #136 : anciennes routes du request-service sans contrôle d'identité | Ajoutée (niveau 3) |
+| CE-12 | Nouvelle menace formalisée avec le WAF (N-24) : injections dans les requêtes à l'API ; bloquées et alertées (SCRUM-270) | Ajoutée (niveau 3, mesure prouvée) |
 | KK-1, SE-2 | Correction de Kaoutar : des ports de services restent publiés en local (vérifié dans les fichiers Compose : services en mode hybride, PostgreSQL 5432 et Kafka 9092 même en mode complet) | Mesure corrigée ; niveau inchangé |
 | B-9 | Historique complet analysé par Gitleaks avant le passage en public (232 commits) | Mesure confirmée |
 | CE-9, CE-10 | Déploiement continu par Flux (GitOps) au lieu d'un runner ou de `az vm run-command` : aucune commande envoyée à la VM, aucun identifiant Azure dans GitHub (PR #212, #214) | Mesures en place dans le code ; à confirmer sur la VM après l'installation de Flux |

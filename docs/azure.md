@@ -13,7 +13,7 @@
 | Pare-feu applicatif | Entrée Internet : 80 et 443 seulement. SSH : uniquement depuis `ip_ssh`, si renseignée |
 | Pare-feu Wazuh | Aucune entrée depuis Internet (règles Azure par défaut) |
 | VM BloodLink | Ubuntu 24.04, `E2s v5` (2 vCPU / 16 Go, taille réellement obtenue), K3s avec chiffrement des Secrets |
-| VM Wazuh | Ubuntu 24.04, `B2ms` (2 vCPU / 8 Go), créée seulement si `activer_wazuh = true` |
+| VM Wazuh | Ubuntu 24.04, `D2s_v5` (2 vCPU / 8 Go), créée seulement si `activer_wazuh = true`. `B2ms` prévue, mais refusée par Azure le 31/12 en Sweden Central (`SkuNotAvailable`) : `taille_vm_wazuh = "Standard_D2s_v5"` |
 | Adresse publique | `<etiquette_dns>.<region>.cloudapp.azure.com` |
 
 Hors périmètre de ce code : le déploiement de l'application (chart Helm, SCRUM-107), les
@@ -147,3 +147,68 @@ Après la soutenance, vérifier dans le portail qu'il ne reste aucune ressource.
 | Ports depuis Internet | 80 et 443 autorisés ; 22, 6443, 5432, 9092 et 8080 injoignables |
 | État Terraform | compte `rg-bloodlink-etat`, conteneur `etat`, clé `bloodlink.tfstate` |
 | Reste à faire | test `destroy` puis `apply`, en fin de projet seulement (capacité non garantie) |
+
+## 9. Wazuh : détection d'intrusion sur la VM (SCRUM-267)
+
+But : repérer une attaque contre **l'hôte** (connexion SSH forcée, fichier système modifié, élévation de
+privilèges, rootkit) que les outils de l'application (WAF, Falco, Prometheus) ne voient pas.
+
+| Élément | Choix |
+| --- | --- |
+| Version | Wazuh **4.14.12** (branche 4.x maintenue), paquets signés puis bloqués (`apt-mark hold`). Wazuh 5.0 (15/12/2026) change le format des règles : écarté pour ce sprint. Empreinte SHA-256 de l'assistant téléchargé le 31/12 : `4534ec91c5ec008ea3a3084f263509c747b1212a7e4d516a6b8d55d2cddf59fc` |
+| Manager | Tout-en-un (indexeur, serveur, tableau de bord) sur `vm-wazuh-<env>` (`D2s_v5`, 2 vCPU / 8 Go) : installé en 15 min |
+| Agent | Sur la VM K3s, relié au manager par le **réseau privé** (`10.10.2.x`, ports 1514 et 1515) |
+| Inscription | Protégée par mot de passe (`authd.pass`, généré sur le manager, jamais affiché ni commité) |
+| Configuration des agents | Centralisée et versionnée : `deploy/wazuh/agent.conf` (groupe `default`) |
+| Règles locales | `deploy/wazuh/local_rules.xml` (SCRUM-270, une règle par risque du registre), copiées par `installer-manager.sh` et vérifiées par `wazuh-analysisd -t` |
+| Surveillé | Journaux SSH et système (journald, lu par défaut par l'agent 4.14) ; intégrité de `/etc` (temps réel : `/etc/ssh`, comptes, `sudoers`, `/etc/rancher/k3s`) et des binaires ; rootkits (toutes les 12 h) |
+| Accès au tableau de bord | **Tunnel SSH uniquement** : aucun port Wazuh ouvert sur Internet |
+
+### 9.1 Mise en service (une fois, avec Sara)
+
+1. Sara : `activer_wazuh = true` dans `terraform.tfvars`, `plan`, `apply` (sortie `ip_privee_wazuh`),
+   et la règle SSH temporaire pour une seule IP.
+2. Sur la VM Wazuh (rebond par la VM BloodLink), depuis un clone du dépôt :
+   ```bash
+   ssh -J bloodlink@<etiquette_dns>.<region>.cloudapp.azure.com bloodlink@<ip_privee_wazuh>
+   sudo bash deploy/wazuh/installer-manager.sh
+   ```
+   Le script affiche la version installée et la commande de l'agent. Il n'affiche aucun mot de passe.
+   Avant : `sudo reboot` si la VM affiche « System restart required » (mises à jour du 1er démarrage),
+   `cloud-init status --wait`, puis `tmux new -s wazuh` (l'installation continue si SSH coupe).
+   Accès d'un autre membre : sa clé **publique** ajoutée à la fin de `~/.ssh/authorized_keys` de `bloodlink`.
+3. Sur la VM BloodLink : `sudo bash deploy/wazuh/installer-agent.sh <ip_privee_wazuh> <version>`.
+   Il vérifie l'empreinte de la clé de signature Wazuh, demande le mot de passe d'inscription sans
+   l'afficher, puis attend l'état `connected` (jusqu'à 1 min). Il relève aussi les limites inotify
+   (`/etc/sysctl.d/90-bloodlink-inotify.conf`) : avec K3s, les 128 instances par défaut sont déjà prises
+   (« Too many open files ») et le temps réel de Wazuh ne marcherait pas.
+4. Tableau de bord, depuis le PC (la règle SSH temporaire doit être active) :
+   ```bash
+   ssh -N -L 8443:<ip_privee_wazuh>:443 bloodlink@<etiquette_dns>.<region>.cloudapp.azure.com
+   ```
+   puis `https://localhost:8443` (certificat auto-signé de Wazuh). Compte `admin` : mot de passe lu sur
+   la VM Wazuh (commande affichée à la fin de l'installation), **jamais** collé dans un chat ni commité.
+5. Capture : *Agents* → l'agent de la VM K3s en **Active** (critère d'acceptation).
+
+### 9.2 Preuves
+
+Réalisées le 31/12 sur Azure (tableau de bord par tunnel SSH, captures dans le ticket SCRUM-267) :
+
+| Scénario | Action de test | Alerte obtenue |
+| --- | --- | --- |
+| Agent actif | Installation de l'agent | Agent `001 vm-bloodlink-staging` (10.10.1.4, groupe `default`, v4.14.12) : **Active** |
+| Tentatives SSH répétées | Depuis l'IP autorisée, 10 connexions avec l'utilisateur inexistant `pirate-test` | 20 alertes **5710** (utilisateur inexistant), puis 2 alertes **100100** « SE-7 : force brute SSH », niveau 12 (12:41:03 et 12:41:07) |
+| Fichier surveillé ajouté puis supprimé | Sur la VM K3s : `sudo touch /etc/ssh/sshd_config.d/99-test-wazuh.conf`, 15 s, puis `sudo rm` (fichier vide : SSH inchangé) | 2 alertes **100102** « SE-7 : configuration SSH modifiée », niveau 12, à 15 s d'écart (12:28:46 et 12:29:01) : temps réel |
+
+À rejouer pendant l'exercice commun (SCRUM-271), avec en plus l'élévation de privilèges : `sudo` avec un
+mauvais mot de passe (règles du groupe `sudo`, par exemple 5401).
+
+Aucune réponse active (blocage automatique d'IP) : elle pourrait couper l'accès SSH de l'équipe.
+
+### 9.3 Coûts et arrêt
+
+- `D2s_v5` : environ 0,10 $ par heure allumée en Europe (les 2 VM : environ 0,22 $/h), soit environ 30 $ sur 30 jours avec l'arrêt de
+  20 h (déjà compté dans les 83 $ de la section 6). L'arrêt automatique de 20 h s'applique aussi à cette VM.
+- **VM Wazuh désallouée en dehors des séances** : `az vm deallocate -g rg-bloodlink-<env> -n vm-wazuh-<env>`.
+  Redémarrage : `az vm start …`. Les alertes sont conservées sur son disque.
+- Quand la VM Wazuh est arrêtée, l'agent garde les événements en file d'attente puis se reconnecte seul.
