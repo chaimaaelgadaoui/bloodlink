@@ -10,7 +10,7 @@ spec:
   interval: 5m
   url: https://github.com/chaimaaelgadaoui/bloodlink
   ref:
-    tag: v1.0.4
+    tag: v1.0.5
   # Seul le chart est telecharge
   ignore: |
     /*
