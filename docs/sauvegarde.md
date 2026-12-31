@@ -145,6 +145,8 @@ de test**, vérifier, puis décider de remplacer la base en service.
 | **RPO** (perte de données maximale) | Écart entre deux sauvegardes réussies | **24 h au maximum** (une sauvegarde par jour). Pas de sauvegarde continue : tout ce qui est saisi après 2 h est perdu si la panne a lieu avant la sauvegarde suivante. |
 | **RTO** (temps de remise en service) | Durée de la restauration d'une base, mesurée | **À mesurer** sur staging (section 8) |
 
+**Sur staging, la sauvegarde est programmée à 19 h** (`values-staging.yaml`) et non à 2 h : la VM s'arrête à 20 h (arrêt automatique, `docs/azure.md`), donc un CronJob à 2 h ne s'exécuterait pas la nuit. Le RPO de 24 h suppose que la VM est allumée à 19 h : un jour où elle reste éteinte, il n'y a pas de sauvegarde (le CronJob manqué est rattrapé une fois au redémarrage). Le défaut du chart (2 h) convient à une VM qui tourne en continu.
+
 ## 7. Limites connues
 
 - **Une seule copie, dans une seule région** (stockage LRS, Sweden Central). Une perte de la région ou la
