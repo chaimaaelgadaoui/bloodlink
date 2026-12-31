@@ -30,21 +30,31 @@ Le workflow [`indicateurs-securite.yml`](../.github/workflows/indicateurs-securi
 
 ## 2. Valeurs relevées : avant et après
 
-N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR #240 et #242). L'état « avant » est celui du **30/12/2026** (pour le workflow : 23 h 59 UTC, sa valeur par défaut).
+N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR #240 et #242). Les chiffres de référence sont ceux du workflow : datés, et recalculables par n'importe qui (relancer avec le même `date_avant`).
 
 | Indicateur | Avant (30/12/2026) | Après | Où relever la valeur |
 | --- | --- | --- | --- |
-| **Vulnérabilités Dependabot** | **15** (2 critiques, 7 élevées, 5 moyennes, 1 faible), puis **18** le 31/12 | **0** (PR #240 et #242, 31/12/2026) | workflow « Indicateurs de sécurité », lignes Dependabot |
-| Vulnérabilités SonarQube Cloud, Security Hotspots, note de sécurité | *à relever* | *à relever* | workflow « Indicateurs de sécurité », lignes SonarQube Cloud |
-| Issues « securite » ouvertes / fermées | 0 / 0 | *à relever* | workflow « Indicateurs de sécurité » |
-| Vérifications obligatoires sur `main` | 8 | *à relever* | *Settings > Rules* (règles de `main`), liste des vérifications requises |
+| **Vulnérabilités Dependabot** | **17** à 0 h UTC (2 critiques, 9 élevées, 5 moyennes, 1 faible) ; **20** à 23 h 59 UTC (2 critiques, 12 élevées, 5 moyennes, 1 faible) | **0** le 31/12/2026 : 20 corrigées, 3 justifiées (exception jjwt, alertes #16, #17 et #18, § 4 de [gestion-vulnerabilites.md](gestion-vulnerabilites.md)) | workflow « Indicateurs de sécurité », lignes Dependabot |
+| Vulnérabilités SonarQube Cloud (branche `main`) | **3** (note de sécurité **D**), 0 Security Hotspot | *à relever* après la fusion de la #246 et l'acceptation de #249 et #250 dans SonarQube Cloud (attendu : 0, note A) | workflow « Indicateurs de sécurité », lignes SonarQube Cloud |
+| Issues « securite » ouvertes / fermées | 0 / 0 | 3 ouvertes le 31/12/2026 (#249, #250, #251) ; *à relever* quand elles sont traitées | workflow « Indicateurs de sécurité » |
+| Vérifications obligatoires sur `main` | 8 | 8 (PR #245, 31/12/2026) | *Settings > Rules* (règles de `main`), liste des vérifications requises |
 | Alertes ZAP sur staging | 0 | *à relever* | résumé du job DAST, tableau de la barrière ([dast-zap.md](dast-zap.md)) |
 | Attaques de test bloquées par le WAF | 2/2 (403) | *à relever* | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
 | Flux interdits refusés par les NetworkPolicies | 14/14, et 7/7 entre namespaces | *à relever* | tests de [kubernetes.md](kubernetes.md) § NetworkPolicies (SCRUM-261) |
 
-**La baisse est visible** : 15 vulnérabilités Dependabot le 30/12 (18 le 31/12, avec 3 nouvelles alertes publiées ce jour-là), **0** après N-22. Le workflow recalcule ces chiffres à partir des dates de chaque alerte : son premier run doit retrouver **15** pour le 30/12 et **0** pour aujourd'hui.
+**La baisse est visible** : 17 à 20 vulnérabilités Dependabot le 30/12 (3 alertes HIGH publiées dans la journée), **0** après N-22.
 
-> Le premier run se lance à la main après la fusion (*Run workflow*, date par défaut). Ses chiffres complètent les cases *à relever* ; ensuite, le run du lundi suit l'évolution.
+> **Comptage manuel de Jira : 15.** Ce chiffre (2 critiques, 7 élevées, 5 moyennes, 1 faible) vient du message affiché par GitHub lors d'un `git push` le 30/12, sans heure précise. Il n'est pas recalculable ; on garde donc les chiffres du workflow comme référence (décision d'équipe, 31/12/2026).
+
+### La boucle en pratique : les 3 vulnérabilités SonarQube Cloud du 31/12/2026
+
+Le premier run du workflow a montré **3 vulnérabilités ouvertes sur `main`** (note D), que la barrière SAST ne voyait pas : elle ne juge que le **nouveau code** de chaque PR. Chaque alerte est devenue une issue « securite », puis a été traitée :
+
+| Issue | Alerte | Décision | Comment elle se ferme |
+| --- | --- | --- | --- |
+| #249 | CSRF désactivé, `auth-service` `SecurityConfig.java` (High) | **justifiée** : API stateless, aucun cookie de session (registre, révision 31/03/2027) | *Close as not planned* + « Accepted » dans SonarQube Cloud |
+| #250 | `HmacSHA1`, `auth-service` `TotpService.java` (High) | **justifiée** : TOTP RFC 6238, HMAC non concerné par les collisions (registre, révision 31/03/2027) | *Close as not planned* + « Accepted » dans SonarQube Cloud |
+| #251 | `npm ci` sans `--ignore-scripts`, `frontend/Dockerfile` (Medium) | **corrigée** : PR #246 | automatiquement, à la fusion de la #246 (`Closes #251`) |
 
 ## 3. Alertes ZAP → issues « securite »
 
@@ -111,9 +121,12 @@ Le workflow utilise d'abord le jeton automatique du run (`contents`, `issues` et
 
 Le jeton n'est jamais affiché ni écrit dans le dépôt ; à son expiration, le run affiche de nouveau « non disponible » pour Dependabot.
 
+**État (31/12/2026)** : `INDICATEURS_TOKEN` créé par Chaimaa (bloodlink seulement, lecture seule : *Dependabot alerts*, *Issues*, *Metadata*), **expire le 31/03/2027** : à renouveler avant cette date.
+
 ## 7. Critères d'acceptation
 
 - [ ] Au moins **1 issue « securite » créée automatiquement** à partir d'une alerte ZAP, puis **traitée** (corrigée ou justifiée).
-- [ ] Indicateurs mesurés **avant et après N-22** (SCRUM-283) : la baisse des vulnérabilités est visible (§ 2).
+- [x] Indicateurs mesurés **avant et après N-22** (SCRUM-283) : la baisse des vulnérabilités est visible (§ 2 : Dependabot 17 à 20 → 0).
 - [ ] Le tableau Grafana affiche les **attaques bloquées par le WAF** et les **alertes Falco par jour** (§ 5).
-- [ ] Workflow « Indicateurs de sécurité » fusionné, premier run vert, cases *à relever* du § 2 complétées.
+- [x] Workflow « Indicateurs de sécurité » fusionné (PR #245), premier run vert, résumé publié.
+- [ ] Cases *à relever* du § 2 complétées.
