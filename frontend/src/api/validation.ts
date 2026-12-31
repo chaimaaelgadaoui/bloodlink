@@ -16,13 +16,13 @@ function isValidDonorBirthDate(v: string) {
 }
 
 export const loginSchema = z.object({
-  email: z.string().trim().email("invalidEmail").max(255, "invalidEmail"),
+  email: z.string().trim().pipe(z.email("invalidEmail").max(255, "invalidEmail")),
   password: z.string().min(8, "invalidPassword").max(128, "invalidPassword"),
 });
 
 export const profileSchema = z.object({
   nom: z.string().trim().min(2, "required").max(100, "invalid"),
-  email: z.string().trim().email("invalidEmail").max(255),
+  email: z.string().trim().pipe(z.email("invalidEmail").max(255)),
   telephone: phone,
   groupeSanguin: z.enum(bloodGroups, { message: "invalid" }),
   dateNaissance: z.string().refine(isValidDonorBirthDate, "invalid"),
@@ -49,7 +49,7 @@ export const stockSchema = z.object({
 /** Création d'un compte centre par l'administrateur (mêmes règles que CreationCentreRequest). */
 export const creationCentreSchema = z.object({
   nom: z.string().trim().min(1, "required").max(150, "tooLong"),
-  email: z.string().trim().email("invalidEmail").max(254, "invalidEmail"),
+  email: z.string().trim().pipe(z.email("invalidEmail").max(254, "invalidEmail")),
   adresse: z.string().trim().min(1, "required").max(255, "tooLong"),
   ville: z.string().trim().min(1, "required").max(100, "tooLong"),
   latitude: z.coerce
