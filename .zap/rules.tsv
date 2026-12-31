@@ -1,5 +1,8 @@
 # Regles ZAP (scans baseline et API) [SCRUM-263].
-# Format : <id de regle><TAB><IGNORE|WARN|FAIL><TAB><commentaire ou regex d'URL>
+# Format : <id de regle><TAB><IGNORE|WARN|FAIL><TAB><regex d'URL>
+# La 3e colonne est OBLIGATOIRE et jamais vide : ZAP retire les tabulations de fin de ligne, puis exige 3 colonnes
+# (sinon : "Failed to load config file ... expected 3, got 2", scan en erreur, code 3). Pour toutes les URL : .*
+# (.* = "partout" pour la barriere et pour zap-vers-issues.py, comme une colonne vide auparavant) [SCRUM-272].
 # Par defaut toute regle est en WARN : l'alerte est dans le rapport. La barriere (.zap/run-dast.sh barriere)
 # bloque sur les alertes HIGH.
 # Faux positif (politique docs/gestion-vulnerabilites.md, section 3) : ajouter une ligne IGNORE ci-dessous
@@ -15,11 +18,11 @@
 40018	IGNORE	/requests$
 # 10055 CSP style-src 'unsafe-inline' (MEDIUM) : risque accepte. Les graphiques et la carte Leaflet posent des
 # styles en ligne ; script-src reste 'self' (aucun script en ligne). Voir docs/securite-frontend.md. Revision : 2027-06-01.
-10055	IGNORE	
+10055	IGNORE	.*
 # 90003 Sub Resource Integrity absente (MEDIUM) sur la feuille Google Fonts : risque accepte. Google genere ce CSS
 # selon le navigateur, son empreinte change : un attribut integrity casserait l'affichage. La CSP limite les styles
 # et polices a fonts.googleapis.com et fonts.gstatic.com. C'est la seule ressource externe du site. Revision : 2027-06-01.
-90003	IGNORE	
+90003	IGNORE	.*
 # 10021 X-Content-Type-Options absent (LOW) sur les ports internes des services : faux positif pour un navigateur.
 # Le scan d'API interroge les services directement sur le reseau du staging ; tout ce qui sort vers un navigateur
 # passe par la gateway, qui ajoute nosniff a chaque reponse (route et refus 401/403). Revision : 2027-06-01.
