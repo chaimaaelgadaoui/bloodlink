@@ -39,7 +39,7 @@ N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR 
 | Issues « securite » ouvertes / fermées | 0 / 0 | **0 / 3** : #249 et #250 (*not planned*, justifiées), #251 (corrigée) ; délai moyen de traitement **0,1 jour** ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)) | workflow « Indicateurs de sécurité » |
 | Vérifications obligatoires sur `main` | 8 | 8 (PR #245, 31/12/2026) | *Settings > Rules* (règles de `main`), liste des vérifications requises |
 | Alertes ZAP sur staging | 0 | *à relever* | résumé du job DAST, tableau de la barrière ([dast-zap.md](dast-zap.md)) |
-| Attaques de test bloquées par le WAF | 2/2 (403) | *à relever* | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
+| Attaques de test bloquées par le WAF | 2/2 (403) | **2/2 (403)** le 31/12/2026, staging en v1.0.5 (requête normale : 200) | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
 | Flux interdits refusés par les NetworkPolicies | 14/14, et 7/7 entre namespaces | *à relever* | tests de [kubernetes.md](kubernetes.md) § NetworkPolicies (SCRUM-261) |
 
 **La baisse est visible** : 17 à 20 vulnérabilités Dependabot le 30/12 (3 alertes HIGH publiées dans la journée), **0** après N-22 ; 3 vulnérabilités SonarQube Cloud (note D), **0** (note A) le 31/12 après la boucle ci-dessous.
