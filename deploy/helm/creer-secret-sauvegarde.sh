@@ -22,7 +22,7 @@ read -rs -p "URL du conteneur avec jeton SAS (non affichee) : " SAS_URL; echo
 case "$SAS_URL" in https://*.blob.core.windows.net/*\?*) ;; *) echo "URL invalide (https://<compte>.blob.core.windows.net/<conteneur>?<jeton>)."; exit 1 ;; esac
 # Permissions du jeton (parametre sp) : exactement "cw" = creer et ecrire, rien d'autre
 PERMISSIONS="$(printf '%s' "$SAS_URL" | sed -n 's/.*[?&]sp=\([a-z]*\).*/\1/p')"
-if [ "$PERMISSIONS" != "cw" ]; then
+if [[ "$PERMISSIONS" != "cw" ]]; then
   echo "Le jeton doit avoir exactement les permissions cw (creer, ecrire) : ni lecture, ni suppression, ni liste."
   exit 1
 fi

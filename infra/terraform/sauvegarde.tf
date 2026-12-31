@@ -33,6 +33,11 @@ resource "azurerm_storage_account" "sauvegardes" {
   account_replication_type = "LRS"
   account_kind             = "StorageV2"
 
+  # Identite managee (sans aucun role : aucun droit tant qu'on n'en attribue pas)
+  identity {
+    type = "SystemAssigned"
+  }
+
   min_tls_version                 = "TLS1_2"
   https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = false
