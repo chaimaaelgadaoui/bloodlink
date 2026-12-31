@@ -27,9 +27,19 @@ datasources:
     datasources:
       - name: Prometheus
         type: prometheus
+        uid: prometheus       # identifiant fixe : utilise par les regles d'alerte (alertes-securite.yaml)
         url: http://prometheus-server.monitoring.svc.cluster.local
         isDefault: true
+      # Journaux de tous les pods (Loki + Alloy) [SCRUM-265]
+      - name: Loki
+        type: loki
+        uid: loki
+        url: http://loki.monitoring.svc.cluster.local:3100
 sidecar:
   dashboards:
     enabled: true         # charge les ConfigMap etiquetees grafana_dashboard=1 (tableau de bord exporte en JSON)
     label: grafana_dashboard
+  # Regles d'alerte fournies par fichier : ConfigMap etiquetee grafana_alert=1 (alertes-securite.yaml) [SCRUM-270]
+  alerts:
+    enabled: true
+    label: grafana_alert

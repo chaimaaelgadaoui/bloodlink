@@ -295,8 +295,25 @@ contenait la version telle quelle ; Flux construit le chart depuis Git en versio
 est interdit dans une étiquette : Kubernetes refuse alors toute la mise à jour (sans rien modifier). Ne pas
 revenir à v1.0.0 ou v1.0.1 avec Flux : le premier test de retour arrière se fait entre v1.0.3 et v1.0.2.
 
-Preuve du test de retour arrière (à compléter après la mise en service) : capture de la PR de promotion
-vers la version précédente, de `helm history bloodlink -n staging` et du test après déploiement vert.
+Preuve du test de retour arrière (30/12, staging, tout par Flux, aucune commande sur la VM) :
+
+| Étape | PR | Promotion | Test après déploiement |
+| --- | --- | --- | --- |
+| v1.0.2 → v1.0.3 (mise à jour) | #222 | n°2 | run n°3 vert |
+| v1.0.3 → v1.0.2 (**retour arrière**) | #227 | n°4 | run n°4 vert |
+| v1.0.2 → v1.0.3 (retour à la version actuelle) | #228 | n°5 | run n°5 vert |
+
+`helm history` : révision 15 en `deployed` (chart `0.1.0+e2a0ce9fa7ff` = tag v1.0.3). Le WAF a été testé
+entre les deux (requête normale 200, injection SQL et XSS 403).
+
+**Version intermédiaire** (risque KK-13) : à chaque promotion, Flux relit les digests (`bloodlink-etat`,
+toutes les 2 min) avant le chart au nouveau tag (`bloodlink-chart`, toutes les 5 min). Il fait donc une
+révision « images N + chart N−1 », puis la bonne (ici v14 puis v15). Sans effet quand le code ne change pas
+avec le chart ; sinon, courte panne possible, réparée seule à la révision suivante.
+
+**Branches de promotion** : le robot réutilise le nom `promotion/<env>-<version>`. Elles sont supprimées
+automatiquement après la fusion (réglage du dépôt « Automatically delete head branches ») ; sinon, une
+2ᵉ promotion de la même version (retour arrière) échoue : « la branche existe déjà ».
 
 ### 10.6 Mettre demo en pause
 
@@ -358,7 +375,7 @@ HTTPS : N-9.
 | Où | namespace `monitoring`, **hors du chart BloodLink et hors de Flux** (`deploy/monitoring/`) |
 | Installation | `sudo bash deploy/monitoring/installer-monitoring.sh` (versions des charts épinglées dans le script) |
 | Collecte | job `bloodlink` : `/actuator/prometheus` des pods étiquetés `part-of=bloodlink` dans `staging` et `demo` ; métriques du nœud par node-exporter ; état des pods par kube-state-metrics |
-| NetworkPolicy | `monitoring.enabled=true` dans le chart ajoute `autoriser-prometheus` (lecture seule, ports 8080 à 8087, depuis le seul pod Prometheus) |
+| NetworkPolicy | `monitoring.enabled=true` dans le chart ajoute `autoriser-prometheus` (lecture seule, ports des services Java lus dans `services.*` (dont 8888 et 8761), pods `component=backend`, depuis le seul pod Prometheus) |
 | Alertes | `ServiceArrete` (`up == 0` pendant 2 min), `DeploymentSansReplique` (staging : aucune réplique disponible ; couvre le pod qui disparaît, que `up` ne voit pas), `CpuReserveEleve` (requêtes CPU > 85 % de la VM pendant 5 min : l'incident du 30/12 était à 98 %) et `MemoireVmElevee` (mémoire > 85 % pendant 5 min), visibles dans Grafana (pas d'Alertmanager : rien à héberger en plus) |
 | Grafana | **non exposé** : pas d'Ingress ; accès par tunnel SSH puis `kubectl port-forward`. Mot de passe admin dans le Secret `grafana-admin`, généré sur la VM et jamais affiché |
 | Ressources | requêtes CPU totales ≈ 170 m (Prometheus 100 m, Grafana 50 m, exporters 20 m) : la VM n'a que 2 vCPU, à vérifier avec `describe node` avant installation |
@@ -368,3 +385,45 @@ Le namespace `monitoring` est en profil Pod Security `privileged` (et non `restr
 Le tableau de bord exporté (JSON) et les captures des 10 services viendront après le déploiement.
 
 Sur **staging**, la NetworkPolicy `autoriser-prometheus` (`monitoring.enabled=true`) est dans le chart : elle passe par une release puis une promotion Flux, car Flux annule les changements manuels. Sur demo (hors Flux), `--set monitoring.enabled=true` suffit.
+
+## Journaux : Loki et Grafana Alloy [SCRUM-265]
+
+Installés dans le namespace `monitoring`, à côté de Prometheus et Grafana (SCRUM-264), hors du chart et hors de Flux.
+
+| Composant | Rôle | Réservation |
+| --- | --- | --- |
+| Loki (un seul processus, disque de la VM) | stocke les journaux, **7 jours** puis suppression automatique | 25m CPU, 192 Mi |
+| Alloy | lit les journaux des pods de staging, demo, Traefik (kube-system) et Falco **par l'API Kubernetes** (pods/log), sans volume de l'hôte ni privilège | 10m CPU, 64 Mi |
+| Grafana | source de données « Loki » ajoutée dans `values-grafana.yaml` | — |
+
+Installation (après `installer-monitoring.sh`) :
+
+```bash
+sudo bash deploy/monitoring/installer-journaux.sh                       # Loki 7.8.0, Alloy 1.17.0 (épinglées)
+sudo bash deploy/monitoring/installer-monitoring.sh                     # Grafana reçoit la source Loki
+```
+
+**Données personnelles (loi 09-08, RGPD).** Avant stockage, Alloy masque les adresses e-mail (`***@domaine`), les jetons JWT et les codes à usage unique écrits en mode développement. Les journaux restent 7 jours, puis sont supprimés. Grafana n'est accessible que par tunnel SSH, avec le compte admin du Secret `grafana-admin`. Le code ne journalise ni mot de passe ni jeton : seuls l'identifiant de l'utilisateur et, à l'envoi d'un code, son e-mail (masqué).
+
+Requêtes de sécurité (Grafana → Explore → Loki) :
+
+| Question | Requête |
+| --- | --- |
+| Attaques bloquées par le WAF | `{namespace="staging", app="waf"} \|= "ruleId"` |
+| Connexions refusées | `{namespace="staging", app="auth-service"} \|~ "(?i)echec\|failed\|refus"` |
+| Alertes Falco | `{namespace="falco"} \|= "Priority"` |
+| Accès aux données d'un donneur (audit) | `{namespace="staging", app="donor-service"} \|= "audit"` |
+
+## Tableau de bord « BloodLink - santé et sécurité » [SCRUM-264, SCRUM-265]
+
+Fichier `deploy/monitoring/tableau-bord-bloodlink.yaml` (ConfigMap `grafana_dashboard=1`, chargée seule par Grafana, appliquée par `installer-monitoring.sh`). Grafana → Dashboards → « BloodLink - santé et sécurité ».
+
+| Panneau | Source | À quoi il sert |
+| --- | --- | --- |
+| Pods prêts par service | kube-state-metrics | un service à 0 = panne (alerte `DeploymentSansReplique`) |
+| CPU réservé, mémoire de la VM | kube-state-metrics, node-exporter | prévenir une panne comme celle du 30/12 (CPU réservé 98 %) |
+| Services Java joignables (`up`) | `/actuator/prometheus` | 1 = le service répond (alerte `ServiceArrete`) ; nécessite `monitoring.enabled=true` dans la release déployée |
+| Redémarrages de conteneurs | kube-state-metrics | crash ou manque de mémoire en boucle |
+| Attaques bloquées par le WAF (403) | Loki, journaux du WAF | injections SQL, XSS… bloquées par OWASP CRS |
+| Requêtes refusées (401) | Loki, journaux du WAF | jetons absents, expirés ou falsifiés ; un pic = tentative d'accès |
+| Dernières attaques bloquées | Loki | règle, URI et score de chaque blocage (e-mails et jetons masqués) |

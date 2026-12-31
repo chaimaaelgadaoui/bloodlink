@@ -47,6 +47,10 @@ extraScrapeConfigs: |
       - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_part_of]
         regex: bloodlink
         action: keep
+      # Services Java seulement : frontend, WAF et Mailpit n'ont pas /actuator/prometheus (sinon up=0 permanent)
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+        regex: backend
+        action: keep
       - source_labels: [__meta_kubernetes_pod_container_port_name]
         regex: http
         action: keep
