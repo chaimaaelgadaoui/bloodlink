@@ -1,6 +1,6 @@
 # Image Docker de l'auth-service [SCRUM-250] : meme modele que SCRUM-87
 # Etape 1 : compilation avec Maven (JDK 21)
-FROM eclipse-temurin:21.0.13_9-jdk-noble AS build
+FROM eclipse-temurin:24.0.2_12-jdk-noble AS build
 WORKDIR /build
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
@@ -10,7 +10,7 @@ COPY src ./src
 RUN ./mvnw -q -B package -DskipTests
 
 # Etape 2 : image d'execution legere (JRE 21), sans code source ni Maven
-FROM eclipse-temurin:21.0.13_9-jre-noble
+FROM eclipse-temurin:24.0.2_12-jre-noble
 WORKDIR /app
 # Heure du Maroc : les codes OTP (5 min) et les dates des logs sont a la bonne heure
 ENV TZ=Africa/Casablanca
