@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bloodlink
+description: BloodLink sur Kubernetes (K3s) - un chart unique pour les services, le frontend et l'infrastructure [SCRUM-107]
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

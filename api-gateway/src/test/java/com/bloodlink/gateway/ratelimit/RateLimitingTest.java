@@ -1,7 +1,6 @@
 package com.bloodlink.gateway.ratelimit;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
+import com.bloodlink.gateway.FabriqueJetons;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,10 +12,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.testcontainers.containers.GenericContainer;
 
-import javax.crypto.SecretKey;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Date;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -46,9 +42,6 @@ class RateLimitingTest {
                     "--user", "gateway", "on", ">" + MOT_DE_PASSE_REDIS, "~request_rate_limiter.*", "resetchannels",
                     "-@all", "+@connection", "+eval", "+evalsha", "+get", "+setex", "+time");
 
-    /** Cle JWT aleatoire, propre au test (aucun secret dans le code). */
-    static final SecretKey CLE = Jwts.SIG.HS512.key().build();
-
     static {
         REDIS.start();
     }
@@ -59,7 +52,8 @@ class RateLimitingTest {
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.data.redis.username", () -> "gateway");
         registry.add("spring.data.redis.password", () -> MOT_DE_PASSE_REDIS);
-        registry.add("jwt.secret", () -> Encoders.BASE64.encode(CLE.getEncoded()));
+        // [RS256] cle publique aleatoire, propre au test (aucun secret dans le code)
+        registry.add("jwt.cle-publique", FabriqueJetons::clePubliqueBase64);
     }
 
     @Value("${local.server.port}")
@@ -90,13 +84,7 @@ class RateLimitingTest {
     }
 
     private static String jeton(String userId) {
-        return Jwts.builder()
-                .subject(userId)
-                .claim("role", "DONNEUR")
-                .claim("email", "donneur" + userId + "@test.local")
-                .expiration(Date.from(Instant.now().plusSeconds(300)))
-                .signWith(CLE)
-                .compact();
+        return FabriqueJetons.jeton(userId, "DONNEUR");
     }
 
     @Test

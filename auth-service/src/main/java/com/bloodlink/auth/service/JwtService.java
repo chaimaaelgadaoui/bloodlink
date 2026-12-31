@@ -2,27 +2,40 @@ package com.bloodlink.auth.service;
 
 import com.bloodlink.auth.entity.Utilisateur;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import java.security.interfaces.RSAPrivateCrtKey;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.util.Date;
-
 /**
- * Genere les tokens JWT signes (HS256) apres un login reussi.
- * La cle secrete vient du config-server (jwt.secret), jamais du code.
+ * Genere les tokens JWT apres un login reussi, signes en RS256 (cle asymetrique).
+ * Seul l'auth-service possede la cle PRIVEE (JWT_CLE_PRIVEE, infra/.env) : la gateway et le
+ * request-service n'ont que la cle PUBLIQUE, qui permet de verifier un jeton mais pas d'en fabriquer.
+ * Chaque jeton porte le kid de la cle et l'emetteur (iss), verifies par les services.
+ * La cle publique est aussi publiee au format JWKS (RFC 7517), comme le fait un fournisseur OIDC.
  */
 @Service
 public class JwtService {
 
-    private final SecretKey key;
+    public static final String EMETTEUR_PAR_DEFAUT = "bloodlink-auth";
+
+    private final RSAPrivateCrtKey clePrivee;
+    private final RSAPublicKey clePublique;
+    private final String kid;
+    private final String emetteur;
     private final long expirationMs;
 
-    public JwtService(@Value("${jwt.secret}") String secret,
+    public JwtService(@Value("${jwt.cle-privee:}") String clePriveeBase64,
+                      @Value("${jwt.emetteur:" + EMETTEUR_PAR_DEFAUT + "}") String emetteur,
                       @Value("${jwt.expiration-ms}") long expirationMs) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.clePrivee = ClesRsa.lirePrivee(clePriveeBase64, "JWT_CLE_PRIVEE");
+        this.clePublique = ClesRsa.publiqueDe(clePrivee);
+        this.kid = ClesRsa.kid(clePublique);
+        this.emetteur = emetteur;
         this.expirationMs = expirationMs;
     }
 
@@ -31,13 +44,35 @@ public class JwtService {
         Date expiration = new Date(maintenant.getTime() + expirationMs);
 
         return Jwts.builder()
+                .header().keyId(kid).and()
+                .issuer(emetteur)
                 .subject(String.valueOf(utilisateur.getId()))
                 .claim("email", utilisateur.getEmail())
                 .claim("role", utilisateur.getRole().name())
                 .issuedAt(maintenant)
                 .expiration(expiration)
-                .signWith(key, Jwts.SIG.HS256)
+                .signWith(clePrivee, Jwts.SIG.RS256)
                 .compact();
+    }
+
+    /** Jeu de cles publiques (JWKS) : uniquement la partie publique, jamais la cle privee. */
+    public Map<String, Object> jwks() {
+        Map<String, Object> jwk = new LinkedHashMap<>();
+        jwk.put("kty", "RSA");
+        jwk.put("use", "sig");
+        jwk.put("alg", "RS256");
+        jwk.put("kid", kid);
+        jwk.put("n", ClesRsa.base64Url(clePublique.getModulus()));
+        jwk.put("e", ClesRsa.base64Url(clePublique.getPublicExponent()));
+        return Map.of("keys", List.of(jwk));
+    }
+
+    public String getKid() {
+        return kid;
+    }
+
+    public RSAPublicKey getClePublique() {
+        return clePublique;
     }
 
     public long getExpirationMs() {

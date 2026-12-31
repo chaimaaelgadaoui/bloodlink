@@ -1,7 +1,8 @@
 # Infrastructure Azure de BloodLink [SCRUM-258]
 
-> Statut : le code Terraform est écrit, validé et analysé. **Il n'a jamais été appliqué sur Azure** :
-> les commandes `plan`, `apply` et `destroy` ci-dessous restent à vérifier à la création du compte.
+> Statut : le code Terraform a été **appliqué une fois sur Azure** (décembre 2026) : VM `Standard_E2s_v5`
+> en **Sweden Central**, K3s actif, seuls les ports 80 et 443 ouverts depuis Internet.
+> Le cycle `destroy` puis `apply` n'a pas encore été rejoué : voir la section 8.
 
 ## 1. Architecture
 
@@ -11,7 +12,7 @@
 | Réseau | `10.10.0.0/16` ; sous-réseau applicatif `10.10.1.0/24` ; sous-réseau Wazuh `10.10.2.0/24` |
 | Pare-feu applicatif | Entrée Internet : 80 et 443 seulement. SSH : uniquement depuis `ip_ssh`, si renseignée |
 | Pare-feu Wazuh | Aucune entrée depuis Internet (règles Azure par défaut) |
-| VM BloodLink | Ubuntu 24.04, `E2as v5` (2 vCPU / 16 Go), K3s avec chiffrement des Secrets |
+| VM BloodLink | Ubuntu 24.04, `E2s v5` (2 vCPU / 16 Go, taille réellement obtenue), K3s avec chiffrement des Secrets |
 | VM Wazuh | Ubuntu 24.04, `B2ms` (2 vCPU / 8 Go), créée seulement si `activer_wazuh = true` |
 | Adresse publique | `<etiquette_dns>.<region>.cloudapp.azure.com` |
 
@@ -41,6 +42,15 @@ export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
 az vm list-skus --location <region> --resource-type virtualMachines -o table | grep -E "E2as_v5|B2ms"
 az vm list-usage --location <region> -o table
 ```
+
+Sous Git Bash (Windows), préfixer les commandes qui prennent un identifiant `/subscriptions/...`
+par `export MSYS_NO_PATHCONV=1`, sinon Git Bash transforme le chemin et Azure répond « MissingSubscription ».
+
+**Capacité des régions.** Avec le compte d'essai, la quota (4 vCPU) ne garantit pas la capacité :
+en France Central, `E2as_v5`, `E2s_v5`, `E2s_v6`, `E2ads_v6`, `E2as_v6` et `E2s_v4` ont été refusées
+(`SkuNotAvailable`), et West Europe renvoie `NotAvailableForSubscription`. **Sweden Central** a
+accepté `E2s_v5`. Un refus ne coûte rien. Ne pas détruire une VM qui fonctionne pour la recréer :
+la capacité n'est pas garantie au second essai.
 
 ## 4. État distant
 
@@ -74,6 +84,27 @@ terraform plan -out=bloodlink.tfplan            # relire le plan
 terraform apply bloodlink.tfplan                # toujours manuel
 ```
 
+**Erreur « Provider produced inconsistent result after apply … Root object was present, but now
+absent ».** Le fournisseur `azurerm` relit une ressource avant qu'Azure l'expose : la ressource
+existe bien dans Azure mais manque dans l'état. Ne rien supprimer : la rattacher puis recommencer.
+
+```bash
+export MSYS_NO_PATHCONV=1
+terraform import azurerm_network_interface.application \
+  /subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/rg-bloodlink-<env>/providers/Microsoft.Network/networkInterfaces/nic-bloodlink-<env>
+terraform plan -out=bloodlink.tfplan   # vérifier : 0 to destroy
+terraform apply bloodlink.tfplan
+```
+
+Constaté sur le réseau virtuel et la carte réseau ; même méthode pour toute autre ressource.
+
+Vérifier K3s sans ouvrir SSH (commande de lecture passant par Azure) :
+
+```bash
+az vm run-command invoke -g rg-bloodlink-<env> -n vm-bloodlink-<env> \
+  --command-id RunShellScript --scripts "k3s kubectl get nodes" --query "value[0].message" -o tsv
+```
+
 Accès SSH : renseigner `ip_ssh`, appliquer, intervenir, puis retirer la ligne et appliquer à nouveau.
 
 ```bash
@@ -105,3 +136,14 @@ az group delete -n rg-bloodlink-etat   # en dernier : supprime aussi l'etat Terr
 ```
 
 Après la soutenance, vérifier dans le portail qu'il ne reste aucune ressource.
+
+## 8. État réel du déploiement
+
+| Élément | Valeur |
+| --- | --- |
+| Région / taille | Sweden Central / `Standard_E2s_v5` |
+| Coût constaté | environ 0,12 à 0,13 $ par heure allumée, soit environ 50 $ sur 30 jours avec l'arrêt de 20 h |
+| Vérifié | VM allumée, K3s actif (nœud `Ready`, Traefik en marche), mot de passe SSH désactivé |
+| Ports depuis Internet | 80 et 443 autorisés ; 22, 6443, 5432, 9092 et 8080 injoignables |
+| État Terraform | compte `rg-bloodlink-etat`, conteneur `etat`, clé `bloodlink.tfstate` |
+| Reste à faire | test `destroy` puis `apply`, en fin de projet seulement (capacité non garantie) |

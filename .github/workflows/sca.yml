@@ -1,14 +1,11 @@
-# Analyse SCA : failles connues dans les dependances et les images Docker (SCRUM-108, DevSecOps).
+# Analyse SCA : failles connues dans les dependances Maven et npm (SCRUM-108, DevSecOps).
 # - Trivy (dependances) : lit les pom.xml (Maven) et package-lock.json (npm) du depot.
-# - Securite des images : construit puis scanne l'image Docker de chaque service. Sur main, chaque
-#                         lundi, et sur les PR qui modifient un Dockerfile ou des dependances
-#                         (economie de minutes). Pas un check obligatoire.
+# - Les images Docker sont analysees par images.yml [SCRUM-274].
 # - Dependency-Check    : second avis OWASP, chaque lundi ou a la demande (jamais sur les PR).
 #                         Base NVD. L'analyseur
 #   Sonatype OSS Index est desactive (il exige un compte, sans lequel il renvoie 401).
 # Regle (dependances) : le pipeline devient rouge si une faille CRITICAL est trouvee, avec ou sans
 # correctif. Les failles HIGH sont seulement listees dans le rapport. Seuil : variable SCA_SEUIL_BLOQUANT.
-# Regle (images) : rouge si une faille CRITICAL avec correctif disponible est trouvee.
 # Delais et exceptions : docs/gestion-vulnerabilites.md.
 # Faux positif ou faille sans correctif : l'ajouter dans .trivyignore avec une justification.
 # Securite : aucun secret dans ce fichier. La cle NVD (optionnelle) vient du secret GitHub NVD_API_KEY.
@@ -98,91 +95,7 @@ jobs:
           path: trivy-dependances.txt
           if-no-files-found: ignore
 
-  # 2. Sur une PR : un Dockerfile ou des dependances ont-ils change ?
-  perimetre-images:
-    name: Images concernees ?
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      images: ${{ steps.filtre.outputs.images }}
-    steps:
-      - id: filtre
-        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
-        with:
-          filters: |
-            images:
-              - '**/Dockerfile'
-              - '*/pom.xml'
-              - 'frontend/package.json'
-              - 'frontend/package-lock.json'
-              - '.github/workflows/sca.yml'
-
-  # 3. Images Docker : une par service (matrice).
-  trivy-images:
-    name: Sécurité des images (${{ matrix.service }})
-    needs: perimetre-images
-    # Hors PR le job precedent est ignore : on scanne toujours.
-    if: ${{ !cancelled() && needs.perimetre-images.outputs.images != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        service:
-          - api-gateway
-          - auth-service
-          - center-service
-          - config-server
-          - donor-service
-          - eureka-server
-          - frontend
-          - loyalty-service
-          - matching-service
-          - notification-service
-          - request-service
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Construire l'image (sans la publier)
-        run: docker build -t "bloodlink-${{ matrix.service }}:sca" "${{ matrix.service }}"
-
-      - name: Garder la base de failles de Trivy en cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/trivy
-          key: trivy-db-${{ github.run_id }}-${{ matrix.service }}
-          restore-keys: trivy-db-
-
-      - name: Rapport complet (HIGH et CRITICAL, ne bloque pas)
-        run: |
-          mkdir -p "$HOME/.cache/trivy"
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$GITHUB_WORKSPACE:/src" -w /src \
-            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
-            "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL \
-            --format table --output /src/trivy-image.txt "bloodlink-${{ matrix.service }}:sca"
-          cat trivy-image.txt
-
-      - name: Bloquer si faille critique corrigeable
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$GITHUB_WORKSPACE:/src" -w /src \
-            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
-            "$TRIVY_IMAGE" image --scanners vuln --severity CRITICAL --ignore-unfixed \
-            --exit-code 1 "bloodlink-${{ matrix.service }}:sca"
-
-      - name: Garder le rapport
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: rapport-trivy-image-${{ matrix.service }}
-          path: trivy-image.txt
-          if-no-files-found: ignore
-
-  # 4. OWASP Dependency-Check sur les microservices Java (hebdomadaire ou a la demande).
+  # 2. OWASP Dependency-Check sur les microservices Java (hebdomadaire ou a la demande).
   dependency-check:
     name: OWASP Dependency-Check
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
