@@ -35,26 +35,26 @@ N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR 
 | Indicateur | Avant (30/12/2026) | Après | Où relever la valeur |
 | --- | --- | --- | --- |
 | **Vulnérabilités Dependabot** | **17** à 0 h UTC (2 critiques, 9 élevées, 5 moyennes, 1 faible) ; **20** à 23 h 59 UTC (2 critiques, 12 élevées, 5 moyennes, 1 faible) | **0** le 31/12/2026 : 20 corrigées, 3 justifiées (exception jjwt, alertes #16, #17 et #18, § 4 de [gestion-vulnerabilites.md](gestion-vulnerabilites.md)) | workflow « Indicateurs de sécurité », lignes Dependabot |
-| Vulnérabilités SonarQube Cloud (branche `main`) | **3** (note de sécurité **D**), 0 Security Hotspot | *à relever* après la fusion de la #246 et l'acceptation de #249 et #250 dans SonarQube Cloud (attendu : 0, note A) | workflow « Indicateurs de sécurité », lignes SonarQube Cloud |
-| Issues « securite » ouvertes / fermées | 0 / 0 | 3 ouvertes le 31/12/2026 (#249, #250, #251) ; *à relever* quand elles sont traitées | workflow « Indicateurs de sécurité » |
+| Vulnérabilités SonarQube Cloud (branche `main`) | **3** (note de sécurité **D**), 0 Security Hotspot | **0** (note de sécurité **A**), 0 Security Hotspot : #251 corrigée (PR #246), #249 et #250 justifiées ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)) | workflow « Indicateurs de sécurité », lignes SonarQube Cloud |
+| Issues « securite » ouvertes / fermées | 0 / 0 | **0 / 3** : #249 et #250 (*not planned*, justifiées), #251 (corrigée) ; délai moyen de traitement **0,1 jour** ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)) | workflow « Indicateurs de sécurité » |
 | Vérifications obligatoires sur `main` | 8 | 8 (PR #245, 31/12/2026) | *Settings > Rules* (règles de `main`), liste des vérifications requises |
 | Alertes ZAP sur staging | 0 | *à relever* | résumé du job DAST, tableau de la barrière ([dast-zap.md](dast-zap.md)) |
 | Attaques de test bloquées par le WAF | 2/2 (403) | *à relever* | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
 | Flux interdits refusés par les NetworkPolicies | 14/14, et 7/7 entre namespaces | *à relever* | tests de [kubernetes.md](kubernetes.md) § NetworkPolicies (SCRUM-261) |
 
-**La baisse est visible** : 17 à 20 vulnérabilités Dependabot le 30/12 (3 alertes HIGH publiées dans la journée), **0** après N-22.
+**La baisse est visible** : 17 à 20 vulnérabilités Dependabot le 30/12 (3 alertes HIGH publiées dans la journée), **0** après N-22 ; 3 vulnérabilités SonarQube Cloud (note D), **0** (note A) le 31/12 après la boucle ci-dessous.
 
 > **Comptage manuel de Jira : 15.** Ce chiffre (2 critiques, 7 élevées, 5 moyennes, 1 faible) vient du message affiché par GitHub lors d'un `git push` le 30/12, sans heure précise. Il n'est pas recalculable ; on garde donc les chiffres du workflow comme référence (décision d'équipe, 31/12/2026).
 
 ### La boucle en pratique : les 3 vulnérabilités SonarQube Cloud du 31/12/2026
 
-Le premier run du workflow a montré **3 vulnérabilités ouvertes sur `main`** (note D), que la barrière SAST ne voyait pas : elle ne juge que le **nouveau code** de chaque PR. Chaque alerte est devenue une issue « securite », puis a été traitée :
+Le premier run du workflow a montré **3 vulnérabilités ouvertes sur `main`** (note D), que la barrière SAST ne voyait pas : elle ne juge que le **nouveau code** de chaque PR. Chaque alerte est devenue une issue « securite », puis a été traitée le jour même (délai moyen 0,1 jour). Résultat : **0 vulnérabilité, note A** ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)).
 
-| Issue | Alerte | Décision | Comment elle se ferme |
+| Issue | Alerte | Décision | Fermeture |
 | --- | --- | --- | --- |
-| #249 | CSRF désactivé, `auth-service` `SecurityConfig.java` (High) | **justifiée** : API stateless, aucun cookie de session (registre, révision 31/03/2027) | *Close as not planned* + « Accepted » dans SonarQube Cloud |
-| #250 | `HmacSHA1`, `auth-service` `TotpService.java` (High) | **justifiée** : TOTP RFC 6238, HMAC non concerné par les collisions (registre, révision 31/03/2027) | *Close as not planned* + « Accepted » dans SonarQube Cloud |
-| #251 | `npm ci` sans `--ignore-scripts`, `frontend/Dockerfile` (Medium) | **corrigée** : PR #246 | automatiquement, à la fusion de la #246 (`Closes #251`) |
+| #249 | CSRF désactivé, `auth-service` `SecurityConfig.java` (High) | **justifiée** : API stateless, aucun cookie de session (registre, révision 31/03/2027) | fermée *not planned* le 31/12 ; « False positive » dans SonarQube Cloud (Chaimaa), avec renvoi au registre |
+| #250 | `HmacSHA1`, `auth-service` `TotpService.java` (High) | **justifiée** : TOTP RFC 6238, HMAC non concerné par les collisions (registre, révision 31/03/2027) | fermée *not planned* le 31/12 ; « Accepted » dans SonarQube Cloud (Chaimaa), avec renvoi au registre |
+| #251 | `npm ci` sans `--ignore-scripts`, `frontend/Dockerfile` (Medium) | **corrigée** : PR #246 | fermée automatiquement à la fusion de la #246 (`Closes #251`), le 31/12 |
 
 ## 3. Alertes ZAP → issues « securite »
 
@@ -129,4 +129,5 @@ Le jeton n'est jamais affiché ni écrit dans le dépôt ; à son expiration, le
 - [x] Indicateurs mesurés **avant et après N-22** (SCRUM-283) : la baisse des vulnérabilités est visible (§ 2 : Dependabot 17 à 20 → 0).
 - [ ] Le tableau Grafana affiche les **attaques bloquées par le WAF** et les **alertes Falco par jour** (§ 5).
 - [x] Workflow « Indicateurs de sécurité » fusionné (PR #245), premier run vert, résumé publié.
+- [x] Boucle démontrée sur 3 alertes réelles (SonarQube Cloud, issues #249, #250, #251) : 2 justifiées, 1 corrigée, note de sécurité **D → A** le 31/12/2026 (§ 2).
 - [ ] Cases *à relever* du § 2 complétées.
