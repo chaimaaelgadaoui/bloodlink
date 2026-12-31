@@ -77,9 +77,9 @@ class DonneursTrouvesKafkaIntegrationTest {
 
     @Test
     void chaqueDonneurTrouveRecoitUnEmail_laNotificationEstTracee_et_unDoublonEstIgnore() {
-        when(contactClient.trouver(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
-        when(contactClient.trouver(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", "+212611987654")));
-        when(contactClient.trouver(31L)).thenReturn(Optional.empty());
+        when(contactClient.trouverParCompte(17L)).thenReturn(Optional.of(new DonneurContact(17L, "Sara", "sara@example.com", "+212600123456")));
+        when(contactClient.trouverParCompte(25L)).thenReturn(Optional.of(new DonneurContact(25L, "Omar", "omar@example.com", "+212611987654")));
+        when(contactClient.trouverParCompte(31L)).thenReturn(Optional.empty());
         String message = evenement("evt-kafka-1", 17, 25, 31);
 
         kafkaTemplate.send("donneurs-trouves", "42", message);
@@ -108,7 +108,7 @@ class DonneursTrouvesKafkaIntegrationTest {
         // meme evenement recu une 2e fois : aucun nouvel email, aucune nouvelle ligne
         kafkaTemplate.send("donneurs-trouves", "42", message);
         // puis un evenement different, qui sert de repere : quand il est traite, le doublon l'a ete aussi
-        when(contactClient.trouver(40L)).thenReturn(Optional.of(new DonneurContact(40L, "Lina", "lina@example.com", null)));
+        when(contactClient.trouverParCompte(40L)).thenReturn(Optional.of(new DonneurContact(40L, "Lina", "lina@example.com", null)));
         kafkaTemplate.send("donneurs-trouves", "43", evenement("evt-kafka-2", 40));
         await().atMost(Duration.ofSeconds(30)).until(() -> traces("evt-kafka-2").size() == 2);
         verify(mailSender, times(3)).send(any(SimpleMailMessage.class));
@@ -117,8 +117,8 @@ class DonneursTrouvesKafkaIntegrationTest {
 
     @Test
     void smtpEnPanne_donneUnEchecTrace_et_leConsommateurContinue() {
-        when(contactClient.trouver(50L)).thenReturn(Optional.of(new DonneurContact(50L, "Karim", "karim@example.com", "+212622000000")));
-        when(contactClient.trouver(51L)).thenReturn(Optional.of(new DonneurContact(51L, "Nora", "nora@example.com", "+212633000000")));
+        when(contactClient.trouverParCompte(50L)).thenReturn(Optional.of(new DonneurContact(50L, "Karim", "karim@example.com", "+212622000000")));
+        when(contactClient.trouverParCompte(51L)).thenReturn(Optional.of(new DonneurContact(51L, "Nora", "nora@example.com", "+212633000000")));
         doThrow(new org.springframework.mail.MailSendException("SMTP en panne")).when(mailSender)
                 .send(any(SimpleMailMessage.class));
 

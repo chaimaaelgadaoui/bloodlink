@@ -1,0 +1,44 @@
+# Installation de Flux durcie [SCRUM-262 (N-10), risque CE-10]
+# Appliquee UNE fois par un administrateur sur la VM (installer-flux.sh), jamais par Flux lui-meme :
+# une PR ne peut donc pas modifier les droits de Flux.
+# gotk-components.yaml n'est PAS commite : installer-flux.sh le genere sur la VM avec la CLI flux v2.10.2
+# (somme SHA-256 verifiee), puis verifie la somme SHA-256 du fichier genere avant de l'appliquer.
+# Ce sont les manifestes officiels de Flux (3 controleurs), avec leurs ClusterRoles sur les ressources Flux.
+# Durcissement "multi-tenant" recommande par Flux :
+#   --default-service-account=default : un objet Flux sans serviceAccountName n'a AUCUN droit
+#     (le compte "default" d'un namespace n'a ni Role ni RoleBinding) ;
+#   --no-cross-namespace-refs=true    : un objet ne peut utiliser qu'une source de son propre namespace ;
+#   --no-remote-bases=true            : kustomize ne telecharge rien en dehors de la source Git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gotk-components.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: "(kustomize-controller|helm-controller)"
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --no-cross-namespace-refs=true
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --default-service-account=default
+  - target:
+      kind: Deployment
+      name: kustomize-controller
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --no-remote-bases=true
+  # Les controleurs Flux respectent le profil Pod Security "restricted", comme l'application
+  - target:
+      kind: Namespace
+      name: flux-system
+    patch: |
+      - op: add
+        path: /metadata/labels/pod-security.kubernetes.io~1enforce
+        value: restricted
+      - op: add
+        path: /metadata/labels/pod-security.kubernetes.io~1warn
+        value: restricted

@@ -74,7 +74,8 @@ public class NotificationService {
         DonneurContact contact = null;
         MotifEchec motifContact = null;
         try {
-            Optional<DonneurContact> trouve = contactClient.trouver(id);
+            // donneurs-trouves porte l'id du COMPTE (voir docs/kafka-events.md)
+            Optional<DonneurContact> trouve = contactClient.trouverParCompte(id);
             if (trouve.isPresent()) {
                 contact = trouve.get();
             } else {

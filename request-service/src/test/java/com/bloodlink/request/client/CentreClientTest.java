@@ -42,4 +42,24 @@ class CentreClientTest {
         serveur.expect(requestTo("http://center-service/api/centers/me")).andRespond(withServerError());
         assertThat(client.positionDuCentre(1L)).isEmpty();
     }
+
+    @Test
+    void renvoieLaFicheCompleteDuCentre() {
+        serveur.expect(requestTo("http://center-service/api/centers/me"))
+                .andExpect(header("X-User-Id", "4"))
+                .andRespond(withSuccess("{\"id\":1,\"nom\":\"CRTS\",\"adresse\":\"Avenue Fictive 1\","
+                        + "\"latitude\":31.6295,\"longitude\":-7.9811,\"telephone\":null}", MediaType.APPLICATION_JSON));
+        assertThat(client.ficheDuCentre(4L)).hasValueSatisfying(f -> {
+            assertThat(f.id()).isEqualTo(1L);
+            assertThat(f.nom()).isEqualTo("CRTS");
+            assertThat(f.adresse()).isEqualTo("Avenue Fictive 1");
+        });
+        serveur.verify();
+    }
+
+    @Test
+    void ficheVideSiLeCenterServiceEstEnPanne() {
+        serveur.expect(requestTo("http://center-service/api/centers/me")).andRespond(withServerError());
+        assertThat(client.ficheDuCentre(4L)).isEmpty();
+    }
 }

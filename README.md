@@ -41,6 +41,10 @@ Quand un centre manque d'un groupe sanguin, il crée une **demande urgente** : l
 
 ## 🚀 Lancer le projet
 
+> **Pile complète (démo, test de bout en bout) :** suivre [infra/README-docker.md](infra/README-docker.md). La procédure de test d'intégration et ses résultats sont dans [docs/tests/scrum-256-test-integration.md](docs/tests/scrum-256-test-integration.md) [SCRUM-256].
+>
+> Les commandes ci-dessous décrivent le mode **hybride** (développement d'un service sur le PC).
+
 ```bash
 # 1. Cloner
 git clone <URL_DU_DEPOT>
@@ -111,7 +115,8 @@ Tous les secrets sont dans **`infra/.env`**, ignoré par Git, à créer à parti
 | Variable | Utilisée par | Remarque |
 |---|---|---|
 | `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | obligatoire |
-| `JWT_SECRET` | auth-service, api-gateway, request-service | obligatoire, **la même valeur** pour les trois (sinon 401) |
+| `JWT_CLE_PRIVEE` | auth-service uniquement (signe les jetons RS256) | obligatoire, **secrète** : ne jamais la donner aux autres services |
+| `JWT_CLE_PUBLIQUE` | api-gateway, request-service (vérifient les jetons) | obligatoire, doit correspondre à `JWT_CLE_PRIVEE` (sinon 401) ; pas secrète |
 | `TOTP_CLE_CHIFFREMENT` | auth-service (chiffre les secrets de la double authentification) | obligatoire, ne plus la changer ensuite (voir plus bas) |
 | `GRAFANA_ADMIN_PASSWORD` et les autres `*_PASSWORD` de `docker-compose.full.yml` | Grafana, bases et services de la stack complète | obligatoires pour le profil concerné |
 | `GMAIL_*`, `ADMIN_*`, `OTP_CODE_FIXE` | envoi d'e-mails, premier admin, tests locaux | facultatives, `OTP_CODE_FIXE` uniquement en local |
@@ -124,7 +129,7 @@ Si une variable obligatoire manque, Docker refuse de démarrer et affiche
 | Secret | Utilisé par | Stocké dans | Changer (rotation) |
 |---|---|---|---|
 | `POSTGRES_PASSWORD` | PostgreSQL, auth-service, donor-service, request-service | `infra/.env` | nouvelle valeur + `\password` dans la base (voir plus bas) |
-| `JWT_SECRET` | auth-service, api-gateway, request-service | `infra/.env` | nouvelle valeur, redémarrer les 3 services (tout le monde est déconnecté) |
+| `JWT_CLE_PRIVEE` + `JWT_CLE_PUBLIQUE` | auth-service (privée) ; api-gateway, request-service (publique) | `infra/.env` | `java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env --remplacer`, puis redémarrer les 3 services (tout le monde est déconnecté) |
 | `TOTP_CLE_CHIFFREMENT` | auth-service (secrets de la double authentification) | `infra/.env` | à éviter : chaque compte doit refaire sa 2FA |
 | `DONNEES_CLE_CHIFFREMENT` | donor-service (données des donneurs, SCRUM-102) | `infra/.env` | **ne jamais changer** une fois des données chiffrées (elles deviendraient illisibles) |
 | `NOTIFICATION_DB_PASSWORD`, `LOYALTY_DB_PASSWORD`, `CENTER_DB_PASSWORD` | bases de la stack complète | `infra/.env` | nouvelle valeur + `\password` dans la base concernée |
@@ -161,8 +166,26 @@ Le script suivant charge `infra/.env` puis lance le service :
    `docker exec -it bloodlink-postgres psql -U bloodlink -c "\password bloodlink"`
 3. Redémarrer les services concernés.
 
-Conséquences : changer `JWT_SECRET` déconnecte tout le monde (il faut se reconnecter).
+Conséquences : changer les clés JWT (`--remplacer`) déconnecte tout le monde (il faut se reconnecter).
 Changer `TOTP_CLE_CHIFFREMENT` rend illisibles les secrets 2FA déjà enregistrés : chaque compte doit refaire la configuration de la double authentification.
+
+### Clés des jetons (RS256)
+
+Les jetons de connexion sont signés en **RS256** (clé asymétrique) :
+
+- l'**auth-service** est le seul à avoir la clé **privée** (`JWT_CLE_PRIVEE`) : lui seul peut fabriquer un jeton ;
+- la **gateway** et le **request-service** n'ont que la clé **publique** (`JWT_CLE_PUBLIQUE`) : ils vérifient les jetons mais ne peuvent pas en fabriquer (voler la clé publique ne permet pas de créer un faux jeton ADMIN) ;
+- chaque jeton porte un `kid` (empreinte RFC 7638 de la clé) et un émetteur (`iss` = `bloodlink-auth`) ; tout autre algorithme (HS256, `none`, RS512...) est refusé, comme un jeton sans expiration ;
+- la clé publique est publiée au format JWKS (RFC 7517) : `GET /api/auth/.well-known/jwks.json`, sans connexion (aucun secret).
+
+Générer les clés (JDK 21) : elles sont écrites dans `infra/.env` **sans être affichées**.
+
+```powershell
+java auth-service/src/main/java/com/bloodlink/auth/outils/GenererClesJwt.java infra/.env
+```
+
+Le script ne remplace jamais des clés existantes (sauf avec `--remplacer`), ne touche jamais à une `TOTP_CLE_CHIFFREMENT` déjà présente (il la crée seulement si elle manque). L'ancienne ligne `JWT_SECRET` n'est plus utilisée : on peut la retirer de `infra/.env`.
+En mode hybride, un service lancé hors Docker (gateway, request-service) lit `JWT_CLE_PUBLIQUE` dans son environnement, comme avant `JWT_SECRET`.
 
 **CI (GitHub Actions)** : le mot de passe de la base de test est le secret GitHub `CI_DB_PASSWORD`
 (Settings → Secrets and variables → Actions). Il n'apparaît jamais dans `ci.yml`.
@@ -228,6 +251,10 @@ Chaque lecture de données d'un donneur par le donor-service est tracée dans la
 Chaque entrée porte aussi le **type de donnée** et le **résultat** (`AUTORISE` ou `REFUSE`) : les modifications (`PROFIL_MODIFIE`, `DOCUMENT_DEPOSE`) et les accès refusés par le donor-service (`ACCES_REFUSE`, 401 et 403) sont tracés. L'adresse IP reste vide tant que `bloodlink.audit.entete-ip` ne désigne pas un en-tête fiable posé par la gateway (`X-Forwarded-For` peut être falsifié).
 
 Le donneur voit qui a consulté ou modifié ses données avec `GET /api/donors/me/audit` (sans les adresses IP).
+
+**Conservation des adresses IP** [SCRUM-109, loi 09-08] : l'adresse IP est une donnée personnelle. Le donor-service l'efface (la ligne d'audit reste) après `bloodlink.audit.conservation-ip-jours` jours, **365 par défaut**, chaque nuit à 3 h 30 (heure du Maroc, `bloodlink.audit.purge-cron`) et au démarrage.
+
+**Ancienne table :** avant le 16/12/2026, le journal s'appelait `audit_acces_donneur`. Elle n'existe que dans les bases de développement locales créées avant cette date (aucune base n'est déployée) et ne contient que des données fictives, qui ne sont pas reprises dans `journal_audit_donneur`. Pour la retirer : `DROP TABLE IF EXISTS audit_acces_donneur;`.
 
 L'administrateur le consulte (lecture seule, la plus récente d'abord, 20 lignes par page, 100 au maximum) :
 

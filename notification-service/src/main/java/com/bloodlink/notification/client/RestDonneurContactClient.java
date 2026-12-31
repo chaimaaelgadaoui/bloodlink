@@ -18,10 +18,19 @@ public class RestDonneurContactClient implements DonneurContactClient {
     }
 
     @Override
-    public Optional<DonneurContact> trouver(Long donneurId) {
+    public Optional<DonneurContact> trouverParCompte(Long utilisateurId) {
+        return appeler("/internal/donors/by-user/{id}/contact", utilisateurId);
+    }
+
+    @Override
+    public Optional<DonneurContact> trouverParProfil(Long donneurId) {
+        return appeler("/internal/donors/{id}/contact", donneurId);
+    }
+
+    private Optional<DonneurContact> appeler(String chemin, Long id) {
         try {
             DonneurContact contact = restClient.get()
-                    .uri("/internal/donors/{id}/contact", donneurId)
+                    .uri(chemin, id)
                     .retrieve()
                     .body(DonneurContact.class);
             return Optional.ofNullable(contact);

@@ -52,7 +52,7 @@ public class DonneursProchesService {
                 .filter(d -> !eligiblesSeulement || EligibiliteCalculateur.ELIGIBLE.equals(d.getStatutEligibilite()))
                 // Le profil enregistre "O-", d'autres donnees "O_NEGATIF" : on compare les noms longs.
                 .filter(d -> compatibles == null || compatibles.contains(RechercheDonneurService.nomLong(d.getGroupeSanguin())))
-                .map(d -> new DonneurProcheResponse(d.getId(), d.getNom(), d.getTelephone(), d.getGroupeSanguin(),
+                .map(d -> new DonneurProcheResponse(d.getId(), d.getUtilisateurId(), d.getNom(), d.getTelephone(), d.getGroupeSanguin(),
                         d.getLatitude(), d.getLongitude(), d.getStatutEligibilite(),
                         arrondi(distanceKm(latitude, longitude, d.getLatitude(), d.getLongitude()))))
                 .filter(r -> r.distanceKm() <= rayonKm)
