@@ -1,6 +1,6 @@
 # Durcissement et scan des images Docker [SCRUM-274]
 
-Les 11 images de BloodLink (10 services Java et le frontend) sont durcies dans leur Dockerfile et contrôlées par `.github/workflows/images.yml`, avec Trivy (même outil que le SCA).
+Les 12 images de BloodLink (10 services Java, le frontend et l'outil de sauvegarde) sont durcies dans leur Dockerfile et contrôlées par `.github/workflows/images.yml`, avec Trivy (même outil que le SCA).
 
 ## Règles des Dockerfiles
 
