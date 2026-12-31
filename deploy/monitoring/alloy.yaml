@@ -54,9 +54,9 @@ alloy:
           expression = `(?:Code de connexion pour \S+ : |Code de verification \[DEV\] pour l'utilisateur \S+ : )(\d{4,8})`
           replace    = "******"
         }
-        // Jetons JWT (en-tete.charge.signature)
+        // Jetons JWT (en-tete.charge.signature), y compris sans signature (alg none)
         stage.replace {
-          expression = `(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)`
+          expression = `(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*)`
           replace    = "[jeton masque]"
         }
         // Adresses e-mail : seule la partie apres @ est conservee
