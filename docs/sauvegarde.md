@@ -1,0 +1,162 @@
+# Sauvegarde chiffrée et restauration des bases de données [SCRUM-266]
+
+> Statut : code écrit et validé (`helm lint`, syntaxe des scripts, `terraform validate` et `plan`).
+> **Rien n'a encore été déployé ni restauré.** Le RPO réel, le RTO mesuré et la preuve de restauration
+> (critères 4 et 5) restent à produire sur staging : voir la section 8.
+
+## 1. Principe
+
+```
+PostgreSQL ──pg_dump──▶ age (clé PUBLIQUE) ──▶ fichier .age ──HTTPS + jeton SAS──▶ Blob Azure privé
+   (chaque base)         chiffrement dans le pod                 écriture seule        rotation à 7 jours
+```
+
+- Un **CronJob** Kubernetes (`sauvegarde`) tourne chaque jour à 2 h (heure du Maroc) et sauvegarde **chaque base**
+  (6 bases : `auth_db`, `donor_db`, `request_db`, `center_db`, `loyalty_db`, `notification_db` ; le
+  matching-service n'a pas de base. Le ticket annonçait 7 bases).
+- Chaque base est sauvegardée avec **son propre compte** (moindre privilège), pas avec l'administrateur.
+- Le dump n'est **jamais écrit en clair** sur le disque : il passe par un tube direct vers `age`.
+- Seule la **clé publique** `age` est sur le cluster. La **clé privée** reste hors du cluster : même si la VM est
+  piratée, l'attaquant ne peut pas relire les anciennes sauvegardes.
+- Le jeton SAS du CronJob ne permet que **créer et écrire** (`cw`) : il ne permet ni de lire, ni de lister, ni de
+  supprimer. Un attaquant qui le vole ne peut pas effacer les sauvegardes existantes. Les noms de fichiers
+  contiennent la date et l'heure : une nouvelle sauvegarde n'écrase jamais l'ancienne.
+
+| Élément | Où |
+| --- | --- |
+| Stockage Blob (privé, pare-feu limité à l'IP de la VM, rotation 7 jours, suppression « douce » 7 jours) | `infra/terraform/sauvegarde.tf` |
+| CronJob | `deploy/helm/bloodlink/templates/sauvegarde.yaml` (désactivé par défaut) |
+| Image (`pg_dump`, `age`, `curl`) et scripts | `backup/` (image `bloodlink-backup`, construite par `release.yml` et `images.yml`) |
+| Secret `bloodlink-sauvegarde` (clé publique + URL avec jeton) | `deploy/helm/creer-secret-sauvegarde.sh`, saisie au clavier, jamais affiché |
+
+## 2. Mise en place (une seule fois)
+
+1. **Créer le stockage** (3 ressources Azure, quelques centimes par mois) : `terraform plan` puis `terraform apply`
+   dans `infra/terraform` (voir `docs/azure.md`). Le nom du compte s'affiche dans la sortie `stockage_sauvegardes`.
+2. **Créer la paire de clés `age`** sur **un PC de l'équipe, pas sur la VM** :
+   ```bash
+   age-keygen -o cle-privee-age.txt        # affiche la clé publique « age1... » : c'est la seule à partager
+   ```
+   Ranger `cle-privee-age.txt` dans un gestionnaire de mots de passe, **jamais dans Git ni sur la VM**.
+   **Perdre cette clé rend toutes les sauvegardes illisibles.** Garder au moins deux copies.
+3. **Créer le jeton SAS en écriture seule** (durée de 6 mois au plus, à renouveler avant l'échéance). Un jeton
+   signé par une identité (`--as-user`) expire au bout de 7 jours : pour un CronJob, il faut un jeton signé par
+   la clé du compte (`--auth-mode key`, réservé à la personne qui administre Azure) :
+   ```bash
+   az storage container generate-sas --account-name <compte> --name sauvegardes \
+     --permissions cw --https-only --expiry <AAAA-MM-JJTHH:MMZ> --auth-mode key -o tsv
+   ```
+   L'URL à fournir au script est `https://<compte>.blob.core.windows.net/sauvegardes?<jeton>`. Le jeton ne doit
+   être ni affiché dans un terminal partagé, ni collé dans un message ou un ticket.
+4. **Créer le Secret sur la VM** (par SSH temporaire, voir `docs/azure.md`) :
+   `sudo bash deploy/helm/creer-secret-sauvegarde.sh staging` (la clé publique et l'URL sont saisies au clavier).
+5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release) :
+   ```bash
+   helm upgrade bloodlink deploy/helm/bloodlink -n staging --reuse-values \
+     --set sauvegarde.enabled=true --set sauvegarde.tag=<tag-de-la-release>
+   ```
+6. **Premier essai à la main**, sans attendre 2 h :
+   ```bash
+   kubectl create job --from=cronjob/sauvegarde sauvegarde-essai -n staging
+   kubectl logs -n staging job/sauvegarde-essai       # une ligne « OK <base> » par base
+   ```
+
+## 3. Surveiller
+
+- `kubectl get jobs -n staging` : les Jobs en échec restent visibles (5 derniers) ; `kubectl logs job/<nom>` donne
+  la cause. Le message ne contient jamais le jeton.
+- Une sauvegarde incomplète fait échouer le Job entier (code 1), même si 5 bases sur 6 ont réussi.
+- **Alerte automatique (critère 6) : pas encore branchée.** Elle dépend du monitoring (SCRUM-264, N-15). Règles
+  prévues dès que Prometheus existe : `kube_job_status_failed{job_name=~"sauvegarde.*"} > 0` et
+  `time() - kube_cronjob_status_last_successful_time{cronjob="sauvegarde"} > 90000` (plus de 25 h sans succès).
+
+## 4. Isolation réseau
+
+Avec les NetworkPolicy (SCRUM-261), le pod `sauvegarde` doit pouvoir joindre `postgres` (5432) et Internet en HTTPS
+(443, vers le stockage Blob), et rien d'autre. Ces deux règles sont **générées par le chart quand
+`sauvegarde.enabled=true`** (`templates/networkpolicies.yaml`) : une entrée sur PostgreSQL pour `sauvegarde`, et une
+sortie vers Internet hors réseaux privés sur le port 443. Sans l'activation du CronJob, les 25 politiques existantes
+ne changent pas. Le pare-feu du compte de stockage n'accepte de toute façon que l'IP publique de la VM.
+
+⚠️ Le **pod de restauration** (section 5) a besoin des mêmes flux ; il porte l'étiquette `app.kubernetes.io/name:
+restauration`, qui n'est pas autorisée : pour une restauration, l'exécuter dans un namespace sans isolation de
+sortie, ou ajouter temporairement ces deux règles à la main.
+
+## 5. Restaurer pas à pas
+
+Quand : base corrompue, suppression par erreur, attaque (rançongiciel). **Toujours restaurer d'abord dans une base
+de test**, vérifier, puis décider de remplacer la base en service.
+
+1. **Choisir la sauvegarde** : portail Azure → compte de stockage → conteneur `sauvegardes` → dossier de la date
+   voulue → fichier `<base>-<heure>.dump.age`. Noter le chemin (ex. `2026-12-30/auth_db-000001.dump.age`).
+2. **Créer un jeton de LECTURE de courte durée** (1 heure) :
+   ```bash
+   az storage container generate-sas --account-name <compte> --name sauvegardes --permissions r --https-only \
+     --expiry <dans-une-heure> --auth-mode login --as-user -o tsv
+   ```
+3. **Fournir la clé privée** à un pod temporaire, sans l'écrire dans le dépôt :
+   `kubectl -n staging create secret generic restauration --from-file=cle=cle-privee-age.txt
+   --from-literal=sas-lecture-url='https://<compte>.blob.core.windows.net/sauvegardes?<jeton>'`
+4. **Lancer la restauration** dans un pod jetable de la même image (mêmes règles de sécurité que le chart) :
+   ```bash
+   kubectl -n staging apply -f - <<'EOF'
+   apiVersion: v1
+   kind: Pod
+   metadata: { name: restauration, labels: { app.kubernetes.io/name: restauration } }
+   spec:
+     restartPolicy: Never
+     automountServiceAccountToken: false
+     securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+     containers:
+       - name: restauration
+         image: ghcr.io/chaimaaelgadaoui/bloodlink-backup:<tag>
+         command: ["restaurer.sh", "<chemin-du-blob>", "restauration_auth", "auth"]
+         securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+         env:
+           - { name: PGHOST, value: postgres }
+           - { name: AGE_CLE_PRIVEE_FICHIER, value: /cle/cle }
+           - name: PGPASSWORD_ADMIN
+             valueFrom: { secretKeyRef: { name: bloodlink-secrets, key: postgres-admin-password } }
+           - name: SAS_LECTURE_URL
+             valueFrom: { secretKeyRef: { name: restauration, key: sas-lecture-url } }
+         volumeMounts: [ { name: cle, mountPath: /cle, readOnly: true }, { name: tmp, mountPath: /tmp } ]
+         resources: { requests: { cpu: 20m, memory: 64Mi, ephemeral-storage: 64Mi }, limits: { cpu: 500m, memory: 192Mi, ephemeral-storage: 320Mi } }
+     volumes:
+       - { name: cle, secret: { secretName: restauration, items: [ { key: cle, path: cle } ] } }
+       - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+   EOF
+   kubectl -n staging logs -f pod/restauration
+   ```
+   La base de test est créée sous un nom qui n'existe pas encore (`restauration_auth`) : le script **refuse**
+   d'écraser une base existante.
+5. **Vérifier que les données sont identiques** : comparer les nombres de lignes de chaque table entre la base
+   source et la base restaurée (`SELECT count(*) FROM <table>` pour chaque table de `\dt`), plus quelques
+   enregistrements connus. Faire des captures avant et après (preuve du ticket).
+6. **Nettoyer** : `kubectl -n staging delete pod restauration secret/restauration`, puis supprimer la base de test.
+   Le jeton de lecture expire seul après 1 heure.
+7. **Sinistre réel** (remplacer la base en service) : arrêter le service concerné
+   (`kubectl scale deploy/<service> --replicas=0`), restaurer avec `RESTAURATION_SUR_BASE_EXISTANTE=oui`,
+   redémarrer, puis vérifier le parcours dans l'application.
+
+## 6. RPO et RTO
+
+| Mesure | Définition | Valeur |
+| --- | --- | --- |
+| **RPO** (perte de données maximale) | Écart entre deux sauvegardes réussies | **24 h au maximum** (une sauvegarde par jour). Pas de sauvegarde continue : tout ce qui est saisi après 2 h est perdu si la panne a lieu avant la sauvegarde suivante. |
+| **RTO** (temps de remise en service) | Durée de la restauration d'une base, mesurée | **À mesurer** sur staging (section 8) |
+
+## 7. Limites connues
+
+- **Une seule copie, dans une seule région** (stockage LRS, Sweden Central). Une perte de la région ou la
+  suppression du groupe de ressources fait perdre les sauvegardes : `terraform destroy` les supprime aussi.
+- Le jeton SAS expire : prévoir son renouvellement (calendrier de l'équipe) et le recréer avec
+  `creer-secret-sauvegarde.sh`.
+- Pas de sauvegarde des documents des donneurs (volume du donor-service) : seules les bases PostgreSQL le sont.
+- Pas de sauvegarde de Kafka ni de Redis (données temporaires).
+
+## 8. Reste à faire pour fermer SCRUM-266
+
+1. Fusion de la PR, publication d'une release contenant l'image `bloodlink-backup` (tag `vX.Y.Z`).
+2. `terraform apply` du stockage, création des clés et du Secret, activation du CronJob sur staging.
+3. **Restauration complète chronométrée** sur staging (captures avant et après) : renseigner le RTO ci-dessus.
+4. Alerte (section 3) quand le monitoring SCRUM-264 existe. Les règles réseau (section 4) sont faites.

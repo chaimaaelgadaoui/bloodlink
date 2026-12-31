@@ -221,14 +221,14 @@ Flux (v2.10.2) tourne **dans** K3s et lit lui-même le dépôt public, sans iden
 envoyée à la VM, GitHub n'a aucun accès à Azure, et rien n'est ouvert en plus des ports 80 et 443.
 
 ```text
-Workflow Promotion (manuel) ──► cosign verify des 11 images ──► branche promotion/<env>-<vX.Y.Z>
+Workflow Promotion (manuel) ──► cosign verify des images ──► branche promotion/<env>-<vX.Y.Z>
         ──► PR ouverte par une personne ──► check GitOps verify ──► approbation d'une AUTRE personne
         ──► fusion sur main ──► Flux applique sur la VM ──► Test apres deploiement (200 / 401 / JWKS)
 ```
 
 | Élément | Où | Rôle |
 | --- | --- | --- |
-| État voulu | `deploy/gitops/<env>/` | Chart **figé au tag** de la release et 11 images **par digest** (`digests.txt`) |
+| État voulu | `deploy/gitops/<env>/` | Chart **figé au tag** de la release et images **par digest** (`digests.txt`) |
 | Promotion | `.github/workflows/promote.yml` | Vérifie les images (signature, SBOM, provenance) et pousse une branche ; ne fusionne rien |
 | Check obligatoire | `.github/workflows/gitops-verify.yml` | Sur toute PR : digests de la release, cosign avec la clé de `main`, contenu **exact** des dossiers, demo après staging |
 | Test après déploiement | `.github/workflows/post-deploy.yml` | Après la fusion : attend Flux, puis accueil et `/api/public/reserves` en 200, JWKS RS256, route protégée et faux jetons en 401 |
@@ -254,7 +254,13 @@ Workflow Promotion (manuel) ──► cosign verify des 11 images ──► bran
    La première synchronisation change une étiquette sur tous les objets : tout l'environnement redémarre (environ 7 min).
    Si Flux refuse de reprendre la release installée à la main : **ne rien désinstaller**, prévenir l'équipe.
 4. Lancer le workflow **Test après déploiement** (`staging`).
-5. Promouvoir la même version vers demo (section 10.4), fusionner, puis `sudo bash deploy/gitops/installer-flux.sh demo`.
+5. Promouvoir la même version vers demo (section 10.4), fusionner, puis
+   `sudo bash deploy/gitops/installer-flux.sh demo bloodlink-demo.<region>.cloudapp.azure.com`
+   (nom d'hôte en 2ᵉ argument : sans lui, le script reprend celui de l'Ingress actuel, qui peut être ancien).
+   Fait le 31/12 : v1.0.4 sur demo, 14 pods prêts, CPU réservé 74 % (1 485m), certificat `letsencrypt-prod`,
+   test après déploiement vert (run n°9). Deux corrections pendant la mise en service : le Role
+   `flux-deployer-traefik` (Middlewares Traefik du HTTPS, non couverts par `edit`) et le nom d'hôte
+   (la ConfigMap avait repris l'adresse nip.io d'avant le HTTPS, d'où un 404).
 6. Sara referme la règle SSH.
 
 Variables du dépôt (Settings > Variables, pas des secrets) : `STAGING_URL` et `DEMO_URL`
@@ -375,14 +381,16 @@ HTTPS : N-9.
 | Où | namespace `monitoring`, **hors du chart BloodLink et hors de Flux** (`deploy/monitoring/`) |
 | Installation | `sudo bash deploy/monitoring/installer-monitoring.sh` (versions des charts épinglées dans le script) |
 | Collecte | job `bloodlink` : `/actuator/prometheus` des pods étiquetés `part-of=bloodlink` dans `staging` et `demo` ; métriques du nœud par node-exporter ; état des pods par kube-state-metrics |
-| NetworkPolicy | `monitoring.enabled=true` dans le chart ajoute `autoriser-prometheus` (lecture seule, ports 8080 à 8087, depuis le seul pod Prometheus) |
-| Alertes | `ServiceArrete` (`up == 0` pendant 2 min) et `MemoireVmElevee` (mémoire > 85 % pendant 5 min), visibles dans Grafana (pas d'Alertmanager : rien à héberger en plus) |
+| NetworkPolicy | `monitoring.enabled=true` dans le chart ajoute `autoriser-prometheus` (lecture seule, ports des services Java lus dans `services.*` (dont 8888 et 8761), pods `component=backend`, depuis le seul pod Prometheus) |
+| Alertes | `ServiceArrete` (`up == 0` pendant 2 min), `DeploymentSansReplique` (staging : aucune réplique disponible ; couvre le pod qui disparaît, que `up` ne voit pas), `CpuReserveEleve` (requêtes CPU > 85 % de la VM pendant 5 min : l'incident du 30/12 était à 98 %) et `MemoireVmElevee` (mémoire > 85 % pendant 5 min), visibles dans Grafana (pas d'Alertmanager : rien à héberger en plus) |
 | Grafana | **non exposé** : pas d'Ingress ; accès par tunnel SSH puis `kubectl port-forward`. Mot de passe admin dans le Secret `grafana-admin`, généré sur la VM et jamais affiché |
 | Ressources | requêtes CPU totales ≈ 170 m (Prometheus 100 m, Grafana 50 m, exporters 20 m) : la VM n'a que 2 vCPU, à vérifier avec `describe node` avant installation |
 | Mesure demandée | le script affiche la mémoire de la VM avant et après l'installation |
 
 Le namespace `monitoring` est en profil Pod Security `privileged` (et non `restricted`) : node-exporter lit le système de la VM. Les pods Prometheus et Grafana, eux, ont un contexte de sécurité restreint (non-root, sans privilèges, `seccomp`).
 Le tableau de bord exporté (JSON) et les captures des 10 services viendront après le déploiement.
+
+Sur **staging**, la NetworkPolicy `autoriser-prometheus` (`monitoring.enabled=true`) est dans le chart : elle passe par une release puis une promotion Flux, car Flux annule les changements manuels. Sur demo (hors Flux), `--set monitoring.enabled=true` suffit.
 
 ## Journaux : Loki et Grafana Alloy [SCRUM-265]
 

@@ -133,7 +133,7 @@ data:
                 "type": "prometheus",
                 "uid": "${ds_prometheus}"
               },
-              "expr": "sum(kube_pod_container_resource_requests{resource=\"cpu\"}) / sum(kube_node_status_allocatable{resource=\"cpu\"})",
+              "expr": "sum(kube_pod_container_resource_requests{resource=\"cpu\"} * on(namespace, pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / sum(kube_node_status_allocatable{resource=\"cpu\"})",
               "instant": true
             }
           ],
@@ -162,7 +162,7 @@ data:
             },
             "overrides": []
           },
-          "description": "Panne du 30/12 : 98 %. Alerte CpuReserveEleve au-delà de 85 %."
+          "description": "Pods Running ou Pending seulement (les pods terminés gardent leurs requêtes dans kube-state-metrics). Même chiffre que kubectl describe node. Panne du 30/12 : 98 %. Alerte CpuReserveEleve au-delà de 85 %."
         },
         {
           "id": 3,

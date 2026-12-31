@@ -53,6 +53,7 @@ Un faux positif est une alerte qui ne correspond à aucune faille réelle. Ce n'
 | **Trivy** | Ajouter l'identifiant CVE dans `.trivyignore`, avec au-dessus un commentaire : justification et date de révision. |
 | **OWASP Dependency-Check** | Ajouter un bloc `<suppress>` **limité à un composant précis** dans `.dependency-check-suppressions.xml`, avec une note. |
 | **Gitleaks** | Ajouter l'empreinte (*fingerprint*) de l'alerte dans un fichier `.gitleaksignore`, avec un commentaire. Uniquement pour une valeur qui n'est **pas** un secret (exemple, donnée de test). |
+| **Dependabot** | Dans GitHub : *Security* → *Dependabot* → l'alerte → **Dismiss** (*Vulnerable code is not actually used* ou *Risk is tolerable*), avec un commentaire qui renvoie au registre. |
 | **Falco** (exécution) | Ajouter une condition à la macro d'exception de la règle (`bl_shell_exceptions`, `bl_sensitive_read_exceptions`, `bl_egress_exceptions`) dans `infra/falco/bloodlink-rules.yaml`, avec au-dessus un commentaire : justification et date de révision. Ne jamais désactiver la règle. Voir [falco.md](falco.md). |
 
 ## 4. Registre unique des exceptions
@@ -65,6 +66,7 @@ Toute exception est inscrite ici. Une exception présente dans un outil mais abs
 | Dependency-Check | CVE-2026-53914 | `kotlin-stdlib` (matching-service) | Non applicable : la faille concerne les outils de build Kotlin, pas la bibliothèque d'exécution. Aucun build Kotlin dans le projet. | À confirmer | 2027-03-01 |
 | Trivy | AZU-0047 | `infra/terraform/reseau.tf` (règle web) | Application web publique : seuls les ports 80 et 443 sont ouverts à Internet. SSH et API K3s jamais ouverts à Internet. | Chaimaa, Sara | 2027-01-15 |
 | SonarQube Cloud | terraform:S6329 (adresse IP publique) | `infra/terraform/vm.tf` (VM BloodLink) | Application web publique : l'adresse est nécessaire, le NSG n'ouvre que 80 et 443. Acceptée dans SonarQube Cloud le 16/12/2026. | Sara, Chaimaa | 2027-01-15 |
+| Dependabot | CVE-2026-142242 (JWE : décompression sans limite), alertes #16, #17, #18 | `jjwt-impl` 0.12.6 (api-gateway, auth-service, request-service) | Non exploitable : BloodLink n'utilise que des jetons **signés** (`parseSignedClaims`, `verifyWith(clé publique RS256)`) ; aucune clé de déchiffrement n'est configurée, donc un JWE est refusé avant toute décompression. Aucune version corrigée publiée (faille jusqu'à 0.13.0) : mise à jour dès sa sortie. | Chaimaa, Kaoutar (à approuver) | 2027-03-31 |
 
 `.trivyignore` est vide : l'exception Trivy sur Terraform est un commentaire `#trivy:ignore` placé sur la seule règle concernée. Aucune exception à ce jour pour Gitleaks. Les décisions déjà prises dans SonarQube Cloud sont à reporter ici.
 
