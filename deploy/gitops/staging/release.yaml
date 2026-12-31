@@ -1,6 +1,6 @@
 # Release Helm "bloodlink" de STAGING appliquee par Flux [SCRUM-262]
 # Fichier ecrit par .github/scripts/ecrire-gitops.sh : ne pas le modifier a la main.
-# Version : v1.0.4. Les images sont designees par leur DIGEST (digests.txt de la release),
+# Version : v1.0.5. Les images sont designees par leur DIGEST (digests.txt de la release),
 # verifiees par cosign sur chaque PR (gitops-verify.yml) avant la fusion.
 # Aucun secret ici : le chart utilise le Secret bloodlink-secrets deja cree sur la VM.
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -46,26 +46,26 @@ spec:
     - kustomize:
         images:
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-api-gateway
-            digest: sha256:2f1e24714f4cdaa4d9739f97e0c8276587ff5cb2529eade2a6b0aadc35e0cacc
+            digest: sha256:a87663ee5dd87f9849ae362d3596dc3dd04006c098289ac6eceae4148edc60f9
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-auth-service
-            digest: sha256:1d89e630e5b823491d8dfb21b346bbb3a18aa4d2c69cdec6273420b6303175a1
+            digest: sha256:1f8d2174a89ae4f4cfcf8446cecbd2c3e0d13bccd56a66855c93050159e2ae02
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-backup
-            digest: sha256:8be749c1aa2a065e1a81acb41711d08056058b4ca167c90eea5c42924114708f
+            digest: sha256:3a8a882cf44b42c11f5db6bf4c22e1bf21a49c63cd5a00f1e870dad659b4de72
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-center-service
-            digest: sha256:9502e5fc7930d2e9e2c5e1d1c8e841afaa01fcadd162c8d5c16da061c883e794
+            digest: sha256:ab8d287e400913ddaa9e7398677cc30120e1901b8cacedaa72f54bef704cb361
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-config-server
-            digest: sha256:ce27c328b96d1389bd93b275befbe5a055dc445bc45b4d2a3e2ecbb962452e45
+            digest: sha256:09eea51141d9e15d732cb46d9398f7062aba5e09fddd80e251de687821963559
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-donor-service
-            digest: sha256:6cead4dc2e23b3c992cbb15eea6aa6b079ad759616e1bbc081f7d3b291c616b8
+            digest: sha256:89d0f9fac116c9cfc40ea21998bb6ccb96cb29a116be0a535339d0d0315209ef
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-eureka-server
-            digest: sha256:6104407efec79d9d1ec14470fe274f3e51089ba4966c539f1729ac8a56b95f82
+            digest: sha256:8a0a33c466d81613852890ad2f74dfef66da0a36f98ed0889389b01a0b1f715f
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-frontend
-            digest: sha256:2b48bc1a578386efb2dc4e8d60b4bc00021a29e403ff9767f6710862b0b3558e
+            digest: sha256:1ae5ad507e8d629216b5dac0248321b4f465a1008ffd7e05e634586aa2cd56c9
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-loyalty-service
-            digest: sha256:9bf778dff7764b7202d939752931aada88cdbfa50e9049d98659a4a7a7382761
+            digest: sha256:b27e5a776b4f318558df18804e27816679ed6e163e60b24d7f5090afeb2c665f
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-matching-service
-            digest: sha256:2cf8b16ac1680a42180d1d70058b2e16f35f1321b0babd75b34cf9ed049410c5
+            digest: sha256:fecfdba8e2a3d2014e8c3786031cf18df6fc24715644ed45250564401aa55168
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-notification-service
-            digest: sha256:fd8b77aeda472016ffdf655bf7242aaa0ba6fb8c194b6d9797ba5ac9d26beb97
+            digest: sha256:f724f3febcc2638a773c7f6db44f32b0ae1eabb17cb17014822b68e0f0c67a6f
           - name: ghcr.io/chaimaaelgadaoui/bloodlink-request-service
-            digest: sha256:77e47e27ebebb092f289d56333ded91dc9763a29d08706843cdcb577864cfa14
+            digest: sha256:b2b62e8ce6c9134b7ae8b6ad257fe715db386be4af81c76cf88a8f1a2d23f4da
