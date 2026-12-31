@@ -30,6 +30,8 @@ spec:
   # Volume ReadWriteOnce : l'ancien pod doit s'arreter avant que le nouveau demarre
   strategy:
     type: Recreate
+  {{- else }}
+  {{- include "bloodlink.strategieSansSurplus" $ | nindent 2 }}
   {{- end }}
   selector:
     matchLabels:

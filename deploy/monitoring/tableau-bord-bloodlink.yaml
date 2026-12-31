@@ -1,0 +1,408 @@
+# Tableau de bord Grafana « BloodLink - santé et sécurité » [SCRUM-264, SCRUM-265]
+# ConfigMap chargee par le sidecar de Grafana (etiquette grafana_dashboard=1, values-grafana.yaml) : rien a cliquer.
+# Applique par installer-monitoring.sh. Pour le modifier : editer dans Grafana, exporter en JSON, remplacer ci-dessous.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tableau-bord-bloodlink
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  bloodlink-sante-securite.json: |
+    {
+      "title": "BloodLink - santé et sécurité",
+      "uid": "bloodlink-sante-securite",
+      "tags": [
+        "bloodlink",
+        "securite"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "refresh": "1m",
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "editable": true,
+      "templating": {
+        "list": [
+          {
+            "name": "ds_prometheus",
+            "label": "Prometheus",
+            "type": "datasource",
+            "query": "prometheus",
+            "hide": 2,
+            "current": {}
+          },
+          {
+            "name": "ds_loki",
+            "label": "Loki",
+            "type": "datasource",
+            "query": "loki",
+            "hide": 2,
+            "current": {}
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 100,
+          "type": "row",
+          "title": "Santé de staging (Prometheus)",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 1,
+          "title": "Pods prêts par service (staging)",
+          "type": "bargauge",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 1,
+            "w": 10,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+              },
+              "expr": "sum by (deployment) (kube_deployment_status_replicas_available{namespace=\"staging\"})",
+              "legendFormat": "{{deployment}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "showUnfilled": true
+          },
+          "description": "0 = aucun pod disponible (alerte DeploymentSansReplique après 2 min)."
+        },
+        {
+          "id": 2,
+          "title": "CPU réservé sur la VM",
+          "type": "gauge",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "gridPos": {
+            "x": 10,
+            "y": 1,
+            "w": 7,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+              },
+              "expr": "sum(kube_pod_container_resource_requests{resource=\"cpu\"} * on(namespace, pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / sum(kube_node_status_allocatable{resource=\"cpu\"})",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.85
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "description": "Pods Running ou Pending seulement (les pods terminés gardent leurs requêtes dans kube-state-metrics). Même chiffre que kubectl describe node. Panne du 30/12 : 98 %. Alerte CpuReserveEleve au-delà de 85 %."
+        },
+        {
+          "id": 3,
+          "title": "Mémoire utilisée sur la VM",
+          "type": "gauge",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "gridPos": {
+            "x": 17,
+            "y": 1,
+            "w": 7,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+              },
+              "expr": "1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.85
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "description": "Alerte MemoireVmElevee au-delà de 85 %."
+        },
+        {
+          "id": 4,
+          "title": "Services Java joignables par Prometheus (up)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 10,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+              },
+              "expr": "up{job=\"bloodlink\"}",
+              "legendFormat": "{{environnement}} / {{service}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "max": 1.1,
+              "custom": {
+                "lineWidth": 2
+              }
+            },
+            "overrides": []
+          },
+          "description": "1 = /actuator/prometheus répond. Alerte ServiceArrete si 0 pendant 2 min."
+        },
+        {
+          "id": 5,
+          "title": "Redémarrages de conteneurs (staging, 1 h)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 10,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+              },
+              "expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"staging\"}[1h]))",
+              "legendFormat": "{{pod}}"
+            }
+          ],
+          "description": "Un service qui redémarre en boucle (crash, mémoire) apparaît ici."
+        },
+        {
+          "id": 101,
+          "type": "row",
+          "title": "Sécurité (journaux Loki)",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 18,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 6,
+          "title": "Attaques bloquées par le WAF (403, par 5 min)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 19,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+              },
+              "expr": "sum(count_over_time({namespace=\"staging\", app=\"waf\"} |= \"Access denied with code 403\" [5m]))",
+              "legendFormat": "bloquées"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80
+              },
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "red"
+              }
+            },
+            "overrides": []
+          },
+          "description": "ModSecurity + OWASP CRS : injection SQL, XSS, etc."
+        },
+        {
+          "id": 7,
+          "title": "Requêtes refusées sans authentification valide (401, par 5 min)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 19,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+              },
+              "expr": "sum(count_over_time({namespace=\"staging\", app=\"waf\"} |~ `HTTP/1\\.[01]\" 401 ` [5m]))",
+              "legendFormat": "401"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80
+              },
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              }
+            },
+            "overrides": []
+          },
+          "description": "Jetons absents, expirés ou falsifiés (dont alg none). Un pic = tentative d'accès."
+        },
+        {
+          "id": 8,
+          "title": "Dernières attaques bloquées (détail)",
+          "type": "logs",
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 27,
+            "w": 24,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+              },
+              "expr": "{namespace=\"staging\", app=\"waf\"} |= \"Access denied with code 403\""
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending"
+          },
+          "description": "Règle déclenchée, URI et score d'anomalie. E-mails et jetons masqués par Alloy avant stockage."
+        }
+      ]
+    }

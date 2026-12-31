@@ -1,0 +1,59 @@
+<!--
+  Regles de detection Wazuh reliees au registre des risques [SCRUM-270]
+  Format Wazuh 4.14, numeros 100100 a 100199 (plage locale 100000-120000).
+  Copiees dans /var/ossec/etc/rules/local_rules.xml par installer-manager.sh (SCRUM-267),
+  verifiees par /var/ossec/bin/wazuh-analysisd -t avant le redemarrage du manager.
+  Chaque regle porte le risque dans son groupe (risque_XX-N) et au debut de sa description.
+  Sources : regles Wazuh d'origine (sshd 5712/5715/5720, integrite 550/553/554, rootcheck 510)
+  et agent.conf (repertoires surveillés en temps reel : /etc/ssh, /etc/sudoers.d, /etc/rancher/k3s, comptes).
+-->
+<group name="bloodlink,">
+
+  <!-- SE-7 : regle SSH oubliee ou cle volee : acces administrateur a la VM -->
+  <rule id="100100" level="12">
+    <if_sid>5712,5720</if_sid>
+    <description>SE-7 : force brute SSH sur la VM BloodLink (echecs d'authentification repetes)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>risque_SE-7,authentication_failures,</group>
+  </rule>
+
+  <rule id="100101" level="8">
+    <if_sid>5715</if_sid>
+    <description>SE-7 : connexion SSH reussie sur la VM BloodLink (verifier l'adresse d'origine)</description>
+    <mitre><id>T1078</id></mitre>
+    <group>risque_SE-7,authentication_success,</group>
+  </rule>
+
+  <rule id="100102" level="12">
+    <if_sid>550,553,554</if_sid>
+    <match>/etc/ssh/</match>
+    <description>SE-7 : configuration SSH modifiee sur la VM BloodLink</description>
+    <mitre><id>T1098</id></mitre>
+    <group>risque_SE-7,syscheck,</group>
+  </rule>
+
+  <rule id="100103" level="12">
+    <if_sid>550,553,554</if_sid>
+    <match>/etc/passwd|/etc/shadow|/etc/group|/etc/sudoers</match>
+    <description>SE-7 : comptes ou droits sudo modifies sur la VM BloodLink</description>
+    <mitre><id>T1136</id></mitre>
+    <group>risque_SE-7,syscheck,</group>
+  </rule>
+
+  <rule id="100104" level="10">
+    <if_sid>510</if_sid>
+    <description>SE-7 : anomalie systeme detectee (rootcheck) sur la VM BloodLink</description>
+    <mitre><id>T1014</id></mitre>
+    <group>risque_SE-7,rootcheck,</group>
+  </rule>
+
+  <!-- CE-10 / KK-12 : prise de controle du cluster (droits de deploiement, controleurs Flux) -->
+  <rule id="100110" level="12">
+    <if_sid>550,553,554</if_sid>
+    <match>/etc/rancher/k3s</match>
+    <description>CE-10 / KK-12 : configuration de K3s modifiee (identifiants ou options du cluster)</description>
+    <mitre><id>T1610</id></mitre>
+    <group>risque_CE-10,risque_KK-12,syscheck,</group>
+  </rule>
+
+</group>

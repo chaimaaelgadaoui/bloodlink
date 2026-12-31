@@ -14,12 +14,20 @@ image:
 
 ingress:
   enabled: true
-  # Fourni au deploiement : --set ingress.host=demo.<IP>.nip.io
+  # Fourni au deploiement : --set ingress.host=bloodlink-demo.<region>.cloudapp.azure.com
+  # (un nom nip.io ne peut pas recevoir de certificat Let's Encrypt)
   host: ""
+  tls:
+    enabled: true
 
 # Pas de faux serveur SMTP en demo
 mailpit:
   enabled: false
+
+# Isolation reseau [SCRUM-261] : active comme en staging (validee sur staging le 30/12/2026).
+# Sans Mailpit, auth-service et notification-service sortent vers Gmail (587, hors reseaux prives).
+networkPolicy:
+  enabled: true
 
 services:
   auth-service:

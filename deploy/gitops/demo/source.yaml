@@ -1,0 +1,17 @@
+# Source du chart Helm de DEMO, figee au tag de la release [SCRUM-262]
+# Fichier ecrit par .github/scripts/ecrire-gitops.sh : ne pas le modifier a la main.
+# Une modification du chart sur main ne part jamais seule : il faut une PR de promotion approuvee.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: bloodlink-chart
+  namespace: demo
+spec:
+  interval: 5m
+  url: https://github.com/chaimaaelgadaoui/bloodlink
+  ref:
+    tag: v1.0.4
+  # Seul le chart est telecharge
+  ignore: |
+    /*
+    !/deploy/helm/bloodlink/

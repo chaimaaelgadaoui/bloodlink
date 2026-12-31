@@ -18,7 +18,8 @@ fi
 $KUBECTL get namespace "$NS" >/dev/null 2>&1 || $KUBECTL create namespace "$NS"
 $KUBECTL label namespace "$NS" --overwrite \
   pod-security.kubernetes.io/enforce=restricted \
-  pod-security.kubernetes.io/warn=restricted >/dev/null
+  pod-security.kubernetes.io/warn=restricted \
+  pod-security.kubernetes.io/audit=restricted >/dev/null
 
 umask 077
 TMP="$(mktemp -d)"

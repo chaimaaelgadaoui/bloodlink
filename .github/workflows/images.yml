@@ -5,7 +5,7 @@
 #    infrastructure reconnue par Trivy (Helm, Kubernetes, Terraform). Rouge sur une alerte HIGH ou CRITICAL.
 #    Trivy ne lit pas les fichiers Docker Compose : le job verifie aussi que les images du Compose
 #    ont une version exacte (pas de :latest) et qu'aucun conteneur n'est lance en mode privilegie.
-# 2. Images (trivy image) : les 11 images sont construites sans etre publiees, puis scannees.
+# 2. Images (trivy image) : les 12 images sont construites sans etre publiees, puis scannees.
 #    Sur main, chaque lundi, et sur les PR qui modifient un Dockerfile ou des dependances
 #    (economie de minutes GitHub Actions). Rouge sur une CVE CRITICAL ; les HIGH sont listees.
 # 3. « Sécurité des images » : resultat global, a rendre obligatoire dans la protection de main.
@@ -122,6 +122,7 @@ jobs:
       matrix:
         service:
           - api-gateway
+          - backup
           - auth-service
           - center-service
           - config-server

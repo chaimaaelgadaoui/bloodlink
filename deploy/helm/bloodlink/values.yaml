@@ -36,8 +36,11 @@ java:
   # Mesures N-21 (docker stats, au repos) : 245 a 470 Mo par service Java
   # ephemeral-storage : espace disque temporaire du conteneur (/tmp, journaux), borne pour qu'un
   # conteneur ne puisse pas remplir le disque du noeud
+  # CPU : la VM a 2 vCPU pour staging + demo + Flux + K3s ; reserver 50m par service depassait 92 %
+  # (pods Pending a la mise a jour du 30/12). Un service Java au repos consomme 5 a 20m ; la limite
+  # (1 CPU) reste disponible pour le demarrage. [SCRUM-107, suite de l'incident v1.0.2]
   resources:
-    requests: { cpu: 50m, memory: 384Mi, ephemeral-storage: 64Mi }
+    requests: { cpu: 25m, memory: 384Mi, ephemeral-storage: 64Mi }
     limits: { cpu: "1", memory: 640Mi, ephemeral-storage: 256Mi }
   # Demarrage lent sur 2 vCPU : jusqu'a 5 minutes avant la premiere reponse
   startupProbe: { periodSeconds: 10, failureThreshold: 30, timeoutSeconds: 3 }
@@ -55,14 +58,14 @@ services:
     enabled: true
     port: 8888
     resources:
-      requests: { cpu: 50m, memory: 256Mi, ephemeral-storage: 64Mi }
+      requests: { cpu: 25m, memory: 256Mi, ephemeral-storage: 64Mi }
       limits: { cpu: "1", memory: 448Mi, ephemeral-storage: 256Mi }
 
   eureka-server:
     enabled: true
     port: 8761
     resources:
-      requests: { cpu: 50m, memory: 320Mi, ephemeral-storage: 64Mi }
+      requests: { cpu: 25m, memory: 320Mi, ephemeral-storage: 64Mi }
       limits: { cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi }
 
   api-gateway:
@@ -91,7 +94,7 @@ services:
       ADMIN_REINITIALISER_2FA: "false"
       # Adresse du site dans les liens envoyes par e-mail (activation d'un centre) : bloodlink.frontend-url.
       # Avec l'Ingress : le nom d'hote public ; sans (kind + port-forward) : http://localhost:5173.
-      BLOODLINK_FRONTENDURL: '{{ if .Values.ingress.enabled }}http://{{ .Values.ingress.host }}{{ else }}http://localhost:5173{{ end }}'
+      BLOODLINK_FRONTENDURL: '{{ if .Values.ingress.enabled }}{{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}{{ else }}http://localhost:5173{{ end }}'
       # Staging : e-mails captures par Mailpit (values-demo.yaml passe a Gmail)
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
@@ -204,12 +207,43 @@ frontend:
     requests: { cpu: 10m, memory: 16Mi, ephemeral-storage: 16Mi }
     limits: { cpu: 200m, memory: 64Mi, ephemeral-storage: 128Mi }
 
+# Pare-feu applicatif devant l'API [N-24] : ModSecurity v3 + OWASP Core Rule Set.
+# Desactive par defaut (kind) ; active sur K3s avec l'Ingress. Image epinglee par son digest.
+waf:
+  enabled: false
+  image:
+    repository: owasp/modsecurity-crs
+    # Image nginx-alpine (ModSecurity 3.0.19, CRS 4), digest releve le 30/12/2026 : obligatoire quand enabled=true
+    digest: "sha256:9b03c9dc266f944e2383c8ed7d941ad02493cdc931b254122925d54e0861c76d"
+  # Utilisateur non-root de l'image officielle (nginx)
+  uid: 101
+  gid: 101
+  # On = bloque les attaques ; DetectionOnly = journalise seulement
+  ruleEngine: "On"
+  # Niveau de paranoia de la CRS (1 = peu de faux positifs) et seuil de blocage
+  paranoia: "1"
+  anomalyInbound: "5"
+  allowedMethods: "GET HEAD POST PUT PATCH DELETE OPTIONS"
+  resources:
+    requests: { cpu: 50m, memory: 96Mi, ephemeral-storage: 16Mi }
+    limits: { cpu: 500m, memory: 256Mi, ephemeral-storage: 256Mi }
+
 # Acces depuis Internet (Traefik, integre a K3s) : un seul nom d'hote pour le frontend et l'API.
 # HTTP seulement : HTTPS releve de N-9 (les NetworkPolicy : voir networkPolicy ci-dessous).
 ingress:
   enabled: false
   className: traefik
   host: ""
+  # HTTPS [SCRUM-261] : certificat Let's Encrypt obtenu et renouvele par cert-manager (docs/https.md).
+  # Redirection HTTP -> HTTPS et en-tete HSTS par Traefik. Le nom d'hote doit etre un vrai nom public
+  # (bloodlink-demo.<region>.cloudapp.azure.com) : Let's Encrypt refuse les noms nip.io.
+  tls:
+    enabled: false
+    issuer: letsencrypt-prod      # ClusterIssuer cree par deploy/https/installer-cert-manager.sh (letsencrypt-staging pour essayer)
+
+# Monitoring [SCRUM-264] : autorise Prometheus (namespace monitoring, deploy/monitoring/) a lire les metriques.
+monitoring:
+  enabled: false
 
 # Isolation reseau [SCRUM-261] : tout est refuse, seuls les flux de docs/flux-reseau.md sont autorises.
 # Les flux eureka, kafka, config-server, base de donnees, redis et mailpit sont deduits des services ci-dessus.
@@ -258,13 +292,24 @@ postgres:
     - { name: loyalty_db, user: loyalty }
     - { name: notification_db, user: notification }
 
+# Sauvegarde chiffree quotidienne [SCRUM-266] : desactivee tant que l'image bloodlink-backup n'est pas publiee
+# et que le Secret bloodlink-sauvegarde n'existe pas (docs/sauvegarde.md).
+sauvegarde:
+  enabled: false
+  schedule: "0 2 * * *"         # tous les jours a 2 h (heure du Maroc)
+  delaiMaxSecondes: 1800
+  espaceTemporaire: 256Mi       # fichier chiffre en cours d'envoi (un seul a la fois)
+  resources:
+    requests: { cpu: 20m, memory: 64Mi, ephemeral-storage: 64Mi }
+    limits: { cpu: 500m, memory: 192Mi, ephemeral-storage: 320Mi }
+
 kafka:
   enabled: true
   image: apache/kafka:3.8.0
   storage: 2Gi
   heapOpts: "-Xmx384m -Xms384m"
   resources:
-    requests: { cpu: 100m, memory: 512Mi, ephemeral-storage: 128Mi }
+    requests: { cpu: 50m, memory: 512Mi, ephemeral-storage: 128Mi }
     limits: { cpu: "1", memory: 768Mi, ephemeral-storage: 512Mi }
   topics: [demande-creee, donneurs-trouves, don-valide, points-credites, centre-statut]
 
