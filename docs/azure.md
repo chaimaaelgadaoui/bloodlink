@@ -147,3 +147,58 @@ Après la soutenance, vérifier dans le portail qu'il ne reste aucune ressource.
 | Ports depuis Internet | 80 et 443 autorisés ; 22, 6443, 5432, 9092 et 8080 injoignables |
 | État Terraform | compte `rg-bloodlink-etat`, conteneur `etat`, clé `bloodlink.tfstate` |
 | Reste à faire | test `destroy` puis `apply`, en fin de projet seulement (capacité non garantie) |
+
+## 9. Wazuh : détection d'intrusion sur la VM (SCRUM-267)
+
+But : repérer une attaque contre **l'hôte** (connexion SSH forcée, fichier système modifié, élévation de
+privilèges, rootkit) que les outils de l'application (WAF, Falco, Prometheus) ne voient pas.
+
+| Élément | Choix |
+| --- | --- |
+| Version | Wazuh **4.14** (branche 4.x maintenue), paquets signés puis bloqués (`apt-mark hold`). Wazuh 5.0 (15/12/2026) change le format des règles : écarté pour ce sprint |
+| Manager | Tout-en-un (indexeur, serveur, tableau de bord) sur `vm-wazuh-<env>` (`B2ms`, 2 vCPU / 8 Go) |
+| Agent | Sur la VM K3s, relié au manager par le **réseau privé** (`10.10.2.x`, ports 1514 et 1515) |
+| Inscription | Protégée par mot de passe (`authd.pass`, généré sur le manager, jamais affiché ni commité) |
+| Configuration des agents | Centralisée et versionnée : `deploy/wazuh/agent.conf` (groupe `default`) |
+| Règles locales | `deploy/wazuh/local_rules.xml` (SCRUM-270, une règle par risque du registre), copiées par `installer-manager.sh` et vérifiées par `wazuh-analysisd -t` |
+| Surveillé | Journaux SSH et système (`/var/log/auth.log`, `syslog`) ; intégrité de `/etc` (temps réel : `/etc/ssh`, comptes, `sudoers`, `/etc/rancher/k3s`) et des binaires ; rootkits (toutes les 12 h) |
+| Accès au tableau de bord | **Tunnel SSH uniquement** : aucun port Wazuh ouvert sur Internet |
+
+### 9.1 Mise en service (une fois, avec Sara)
+
+1. Sara : `activer_wazuh = true` dans `terraform.tfvars`, `plan`, `apply` (sortie `ip_privee_wazuh`),
+   et la règle SSH temporaire pour une seule IP.
+2. Sur la VM Wazuh (rebond par la VM BloodLink), depuis un clone du dépôt :
+   ```bash
+   ssh -J bloodlink@<etiquette_dns>.<region>.cloudapp.azure.com bloodlink@<ip_privee_wazuh>
+   sudo bash deploy/wazuh/installer-manager.sh
+   ```
+   Le script affiche la version installée et la commande de l'agent. Il n'affiche aucun mot de passe.
+3. Sur la VM BloodLink : `sudo bash deploy/wazuh/installer-agent.sh <ip_privee_wazuh> <version>`.
+   Il vérifie l'empreinte de la clé de signature Wazuh, demande le mot de passe d'inscription sans
+   l'afficher, puis attend l'état `connected`.
+4. Tableau de bord, depuis le PC (la règle SSH temporaire doit être active) :
+   ```bash
+   ssh -N -L 8443:<ip_privee_wazuh>:443 bloodlink@<etiquette_dns>.<region>.cloudapp.azure.com
+   ```
+   puis `https://localhost:8443` (certificat auto-signé de Wazuh). Compte `admin` : mot de passe lu sur
+   la VM Wazuh (commande affichée à la fin de l'installation), **jamais** collé dans un chat ni commité.
+5. Capture : *Agents* → l'agent de la VM K3s en **Active** (critère d'acceptation).
+
+### 9.2 Preuves pendant l'exercice commun (SCRUM-271)
+
+| Scénario | Action de test | Alerte attendue |
+| --- | --- | --- |
+| Tentatives SSH répétées | Depuis une IP autorisée : plusieurs connexions avec un utilisateur inexistant | Règles `sshd` : échecs d'authentification, puis attaque par force brute (règle 5712 ou 5763) |
+| Fichier surveillé ajouté puis supprimé | Sur la VM K3s : `echo '# test SCRUM-271' \| sudo tee /etc/ssh/sshd_config.d/99-test.conf`, puis `sudo rm` du même fichier (un commentaire seulement : SSH inchangé) | Intégrité des fichiers en temps réel : fichier ajouté (règle 554), puis supprimé (553) |
+| Élévation de privilèges | `sudo` avec un mauvais mot de passe, ou par un utilisateur hors du groupe `sudo` | Règles du groupe `sudo` (par exemple 5401 : 3 mots de passe incorrects) |
+
+Aucune réponse active (blocage automatique d'IP) : elle pourrait couper l'accès SSH de l'équipe.
+
+### 9.3 Coûts et arrêt
+
+- `B2ms` : environ 0,10 $ par heure allumée en Europe, soit environ 30 $ sur 30 jours avec l'arrêt de
+  20 h (déjà compté dans les 83 $ de la section 6). L'arrêt automatique de 20 h s'applique aussi à cette VM.
+- **VM Wazuh désallouée en dehors des séances** : `az vm deallocate -g rg-bloodlink-<env> -n vm-wazuh-<env>`.
+  Redémarrage : `az vm start …`. Les alertes sont conservées sur son disque.
+- Quand la VM Wazuh est arrêtée, l'agent garde les événements en file d'attente puis se reconnecte seul.
