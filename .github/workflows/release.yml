@@ -1,5 +1,5 @@
 # Release de BloodLink [SCRUM-259 (N-7) + SCRUM-260 (N-8)]
-# Declenchee par un tag vX.Y.Z. Pour chacune des 11 images :
+# Declenchee par un tag vX.Y.Z. Pour chacune des 12 images :
 #   1. construction (sans publication) ;
 #   2. controle avec les regles de N-6 (images.yml) : utilisateur non-root, pas de JDK/Maven/source,
 #      aucune CVE CRITICAL hors .trivyignore. Si le controle echoue, l'image n'est PAS publiee ;
@@ -7,7 +7,7 @@
 #   4. SBOM CycloneDX avec Trivy (meme outil que N-6, aucun nouvel outil) ;
 #   5. [N-8] signature Cosign, attestations SBOM et provenance, verification immediate.
 # Puis un dernier job cree la release GitHub : notes de version (PR et tickets inclus),
-# les 11 SBOM et digests.txt (les references par digest a utiliser pour le deploiement, N-10).
+# les 12 SBOM et digests.txt (les references par digest a utiliser pour le deploiement, N-10).
 # Secrets requis : COSIGN_PRIVATE_KEY, COSIGN_PASSWORD (voir docs/supply-chain.md).
 name: Release
 
@@ -40,6 +40,7 @@ jobs:
       matrix:
         service:
           - api-gateway
+          - backup
           - auth-service
           - center-service
           - config-server
@@ -57,7 +58,13 @@ jobs:
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bloodlink-${{ matrix.service }}" >> "$GITHUB_ENV"
 
       - name: Construire l'image (sans la publier)
-        run: docker build -t "${IMAGE}:${GITHUB_REF_NAME}" "${{ matrix.service }}"
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          # Frontend : API appelee sur la meme origine (/api via l'Ingress Kubernetes) [SCRUM-107]
+          ARGS=()
+          if [ "$SERVICE" = "frontend" ]; then ARGS=(--build-arg VITE_API_URL=); fi
+          docker build "${ARGS[@]}" -t "${IMAGE}:${GITHUB_REF_NAME}" "$SERVICE"
 
       # ---- Controle N-6 : memes regles que images.yml, AVANT toute publication ----
       - name: Utilisateur non-root et image sans outils de compilation
@@ -172,7 +179,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Recuperer les SBOM et les digests des 11 images
+      - name: Recuperer les SBOM et les digests des 12 images
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "${GITHUB_RUN_ID}" --repo "${GITHUB_REPOSITORY}" --dir artefacts
@@ -181,7 +188,7 @@ jobs:
         run: |
           cat artefacts/*/digest-*.txt | sort > digests.txt
           cat digests.txt
-          test "$(wc -l < digests.txt)" -eq 11 || { echo "::error::11 images attendues"; exit 1; }
+          test "$(wc -l < digests.txt)" -eq 12 || { echo "::error::12 images attendues"; exit 1; }
 
       - name: Creer la release (notes de version + SBOM + digests)
         env:

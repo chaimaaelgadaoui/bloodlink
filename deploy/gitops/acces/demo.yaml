@@ -1,0 +1,85 @@
+# Branchement de Flux sur DEMO [SCRUM-262 (N-10), risque CE-10]
+# Applique UNE fois par un administrateur sur la VM (sudo bash deploy/gitops/installer-flux.sh demo),
+# jamais par Flux lui-meme : les droits de Flux ne changent que par une action d'administration, pas par une PR.
+#   - flux-deployer : compte limite au namespace demo (role "edit" : pas de RBAC, pas de cluster),
+#     plus les Middlewares Traefik du HTTPS (Role flux-deployer-traefik, demo seulement) ;
+#   - bloodlink-etat : le depot public, branche main, reduit au dossier deploy/gitops/demo/ ;
+#   - bloodlink (Kustomization) : applique ce dossier avec le compte flux-deployer.
+#     prune: false : supprimer un fichier par erreur n'efface pas l'application.
+# A brancher seulement quand deploy/gitops/demo/ existe sur main (promotion depuis staging).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-deployer
+  namespace: demo
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-deployer
+  namespace: demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: flux-deployer
+    namespace: demo
+---
+# HTTPS de demo (SCRUM-261) : le chart cree 2 Middlewares Traefik (redirection HTTPS, en-tetes HSTS).
+# Le role "edit" ne couvre pas les ressources Traefik : sans ce Role, la HelmRelease echoue
+# (« cannot get resource middlewares in API group traefik.io », 31/12). Limite a demo et aux middlewares.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-deployer-traefik
+  namespace: demo
+rules:
+  - apiGroups: ["traefik.io"]
+    resources: ["middlewares"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-deployer-traefik
+  namespace: demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-deployer-traefik
+subjects:
+  - kind: ServiceAccount
+    name: flux-deployer
+    namespace: demo
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: bloodlink-etat
+  namespace: demo
+spec:
+  interval: 2m
+  url: https://github.com/chaimaaelgadaoui/bloodlink
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/deploy/gitops/demo/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: bloodlink
+  namespace: demo
+spec:
+  interval: 5m
+  path: ./deploy/gitops/demo
+  prune: false
+  serviceAccountName: flux-deployer
+  sourceRef:
+    kind: GitRepository
+    name: bloodlink-etat

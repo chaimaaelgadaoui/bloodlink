@@ -1,0 +1,5 @@
+# Fichiers de secrets locaux : jamais dans le paquet du chart
+*.secrets.yaml
+values-secrets*.yaml
+*.tgz
+.DS_Store
