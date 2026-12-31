@@ -50,11 +50,11 @@ PostgreSQL ──pg_dump──▶ age (clé PUBLIQUE) ──▶ fichier .age ─
    être ni affiché dans un terminal partagé, ni collé dans un message ou un ticket.
 4. **Créer le Secret sur la VM** (par SSH temporaire, voir `docs/azure.md`) :
    `sudo bash deploy/helm/creer-secret-sauvegarde.sh staging` (la clé publique et l'URL sont saisies au clavier).
-5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release) :
-   ```bash
-   helm upgrade bloodlink deploy/helm/bloodlink -n staging --reuse-values \
-     --set sauvegarde.enabled=true --set sauvegarde.tag=<tag-de-la-release>
-   ```
+5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release et le Secret créé à l'étape 4).
+   Sur **staging**, Flux annule les changements manuels (`helm upgrade --set` ne tient pas) : passer par une PR qui met
+   `sauvegarde.enabled: true` dans `deploy/helm/bloodlink/values-staging.yaml`, puis par une release et une promotion.
+   L'image est celle de la release promue (son digest figure dans `digests.txt`). **Créer le Secret avant la promotion** :
+   sans lui, le Job reste en erreur `CreateContainerConfigError`.
 6. **Premier essai à la main**, sans attendre 2 h :
    ```bash
    kubectl create job --from=cronjob/sauvegarde sauvegarde-essai -n staging
@@ -144,6 +144,8 @@ de test**, vérifier, puis décider de remplacer la base en service.
 | --- | --- | --- |
 | **RPO** (perte de données maximale) | Écart entre deux sauvegardes réussies | **24 h au maximum** (une sauvegarde par jour). Pas de sauvegarde continue : tout ce qui est saisi après 2 h est perdu si la panne a lieu avant la sauvegarde suivante. |
 | **RTO** (temps de remise en service) | Durée de la restauration d'une base, mesurée | **À mesurer** sur staging (section 8) |
+
+**Sur staging, la sauvegarde est programmée à 19 h** (`values-staging.yaml`) et non à 2 h : la VM s'arrête à 20 h (arrêt automatique, `docs/azure.md`), donc un CronJob à 2 h ne s'exécuterait pas la nuit. Le RPO de 24 h suppose que la VM est allumée à 19 h : un jour où elle reste éteinte, il n'y a pas de sauvegarde (le CronJob manqué est rattrapé une fois au redémarrage). Le défaut du chart (2 h) convient à une VM qui tourne en continu.
 
 ## 7. Limites connues
 

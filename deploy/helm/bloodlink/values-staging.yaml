@@ -31,3 +31,10 @@ waf:
 # Prometheus (namespace monitoring) peut lire /actuator/prometheus des services Java [SCRUM-264]
 monitoring:
   enabled: true
+
+# Sauvegarde quotidienne chiffree des bases [SCRUM-266]. A activer seulement APRES la creation du Secret
+# bloodlink-sauvegarde (deploy/helm/creer-secret-sauvegarde.sh staging), sinon le Job ne demarre pas.
+sauvegarde:
+  enabled: true
+  # 19 h (heure du Maroc) : la VM s'arrete a 20 h (docs/azure.md), une sauvegarde a 2 h ne tournerait jamais.
+  schedule: "0 19 * * *"
