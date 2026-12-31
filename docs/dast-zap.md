@@ -12,6 +12,7 @@ Le DAST attaque BloodLink **en fonctionnement**, sans voir le code (boîte noire
 | Idem | `donor`, `request`, `center`, `loyalty` (`/v3/api-docs`) | ZAP API (OpenAPI/Swagger) | Rapport HTML |
 | Idem | Tous les rapports | Barrière | **Une alerte HIGH fait échouer `dast-staging` : la promotion vers la demo est bloquée** |
 | Après chaque déploiement en **demo** | URL publique (`DEMO_URL`, HTTPS obligatoire) | ZAP baseline | HTTPS, en-têtes de sécurité ; une alerte HIGH échoue le job |
+| Idem (demo) | Rapport JSON du scan | [`zap-vers-issues.py`](../.github/scripts/zap-vers-issues.py) | Une issue « securite » par alerte, sans doublon ([indicateurs.md](indicateurs.md), section 3, SCRUM-272) |
 
 Le job `dast-staging` tourne sur le **runner auto-hébergé de la VM Azure** et rejoint le réseau Docker du staging : le staging n'est pas exposé sur Internet. Les rapports HTML (et JSON) sont joints au run (artefact `rapport-dast-staging` ou `rapport-dast-demo`, 30 jours).
 
@@ -70,3 +71,4 @@ Rapports HTML : [premier scan baseline](dast/premier-scan-baseline.html), [premi
 - Les scans d'API ne sont **pas authentifiés** : les routes protégées répondent 401, seules les routes publiques sont réellement testées. Un jeton dédié au staging est une évolution possible.
 - Le premier run du job `dast-staging` sur la VM Azure sera joint au ticket dès que le staging (SCRUM-258) et `deploy.yml` existeront.
 - `deploy.yml` n'existe pas encore dans le dépôt : le branchement du §2 est à faire dans le ticket de déploiement.
+- **Écart (31/12/2026)** : le job `dast-staging` a été écrit pour l'ancien staging Docker Compose (réseau Docker `infra_default`, noms `frontend:8080`, `api-gateway:8080`, runner auto-hébergé). Le staging tourne maintenant dans **K3s**, déployé par Flux (SCRUM-262) : ces noms n'existent plus. Les mesures ZAP de la boucle de feedback (SCRUM-272) sont donc faites sur la **demo** (`dast-demo`, runner GitHub, URL publique HTTPS). Pour scanner le staging : adapter les URL au K3s (Ingress de staging), ou lancer ZAP dans le cluster.
