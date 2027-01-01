@@ -76,6 +76,9 @@ start)
   # Prêt quand les 6 services sont inscrits dans Eureka puis que la passerelle répond
   attendre eureka "[ \$(curl -s localhost:8761/eureka/apps -H 'Accept: application/json' | grep -o '\"app\":\"[A-Z-]*\"' | sort -u | wc -l) -ge 6 ]"
   attendre passerelle "curl -fs localhost:8080/api/public/reserves"
+  # La passerelle doit aussi connaitre l'auth-service (sinon 503 au premier login des tests) :
+  # cle publique des jetons, route publique servie par l'auth-service a travers la passerelle
+  attendre auth-service "curl -fs localhost:8080/api/auth/.well-known/jwks.json"
   echo "Pile prête. Variables : source $STACK_DIR/env"
   ;;
 stop)
