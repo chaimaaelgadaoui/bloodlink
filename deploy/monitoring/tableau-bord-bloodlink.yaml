@@ -1,4 +1,4 @@
-# Tableau de bord Grafana « BloodLink - santé et sécurité » [SCRUM-264, SCRUM-265]
+# Tableau de bord Grafana « BloodLink - santé et sécurité » [SCRUM-264, SCRUM-265, SCRUM-272]
 # ConfigMap chargee par le sidecar de Grafana (etiquette grafana_dashboard=1, values-grafana.yaml) : rien a cliquer.
 # Applique par installer-monitoring.sh. Pour le modifier : editer dans Grafana, exporter en JSON, remplacer ci-dessous.
 apiVersion: v1
@@ -403,6 +403,82 @@ data:
             "sortOrder": "Descending"
           },
           "description": "Règle déclenchée, URI et score d'anomalie. E-mails et jetons masqués par Alloy avant stockage."
+        },
+        {
+          "id": 9,
+          "title": "Alertes Falco par jour (7 derniers jours)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 37,
+            "w": 24,
+            "h": 8
+          },
+          "interval": "1d",
+          "timeFrom": "7d",
+          "maxDataPoints": 7,
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+              },
+              "expr": "sum(count_over_time({namespace=\"falco\"} |= \"BloodLink - Shell lance dans un conteneur\" [$__interval]))",
+              "legendFormat": "shell dans un conteneur (CE-8)"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+              },
+              "expr": "sum(count_over_time({namespace=\"falco\"} |= \"BloodLink - Lecture d'un fichier sensible\" [$__interval]))",
+              "legendFormat": "fichier sensible lu (CE-8, KK-6)"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+              },
+              "expr": "sum(count_over_time({namespace=\"falco\"} |= \"BloodLink - Connexion sortante inattendue\" [$__interval]))",
+              "legendFormat": "connexion sortante (CE-5)"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              },
+              "unit": "short",
+              "decimals": 0,
+              "noValue": "0"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "description": "Règles Falco BloodLink (infra/falco/bloodlink-rules.yaml, SCRUM-269), relayées par Loki. 0 tant que Falco n'est pas installé. Mêmes requêtes que les alertes CE-8 et CE-5 (alertes-securite.yaml)."
         }
       ]
     }
