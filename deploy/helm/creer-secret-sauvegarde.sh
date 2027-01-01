@@ -26,6 +26,12 @@ if [[ "$PERMISSIONS" != "cw" ]]; then
   echo "Le jeton doit avoir exactement les permissions cw (creer, ecrire) : ni lecture, ni suppression, ni liste."
   exit 1
 fi
+# Signature (parametre sig) : exactement UNE fois. Un jeton colle plusieurs fois donne une signature invalide (erreur 403 a l'envoi)
+NB_SIG="$(printf '%s' "$SAS_URL" | grep -o '[?&]sig=' | wc -l)"
+if [[ "$NB_SIG" -ne 1 ]]; then
+  echo "Le jeton doit contenir le parametre sig exactement une fois (il en contient $NB_SIG) : il a probablement ete colle plusieurs fois."
+  exit 1
+fi
 
 $KUBECTL -n "$NS" create secret generic bloodlink-sauvegarde \
   --from-literal=age-cle-publique="$CLE_PUBLIQUE" \
