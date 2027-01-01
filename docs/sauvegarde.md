@@ -16,8 +16,10 @@ PostgreSQL ──pg_dump──▶ age (clé PUBLIQUE) ──▶ fichier .age ─
   matching-service n'a pas de base. Le ticket annonçait 7 bases).
 - Chaque base est sauvegardée avec **son propre compte** (moindre privilège), pas avec l'administrateur.
 - Le dump n'est **jamais écrit en clair** sur le disque : il passe par un tube direct vers `age`.
-- Seule la **clé publique** `age` est sur le cluster. La **clé privée** reste hors du cluster : même si la VM est
-  piratée, l'attaquant ne peut pas relire les anciennes sauvegardes.
+- Seule la **clé publique** `age` est sur le cluster. La **clé privée** reste hors du cluster, **sauf le temps d'une
+  restauration** : elle est alors placée dans un Secret temporaire, supprimé dès la fin (comme lors de l'essai du
+  01/01/2027). En dehors d'une restauration, même si la VM est piratée, l'attaquant ne peut pas relire les anciennes
+  sauvegardes.
 - Le jeton SAS du CronJob ne permet que **créer et écrire** (`cw`) : il ne permet ni de lire, ni de lister, ni de
   supprimer. Un attaquant qui le vole ne peut pas effacer les sauvegardes existantes. Les noms de fichiers
   contiennent la date et l'heure : une nouvelle sauvegarde n'écrase jamais l'ancienne.
