@@ -30,7 +30,7 @@ services:
 
   mailpit:
     # Faux serveur SMTP : attrape tous les e-mails (codes OTP, alertes) -> http://localhost:8025
-    image: axllent/mailpit:v1.21
+    image: axllent/mailpit:v1.35.1
     container_name: bloodlink-mailpit
     profiles: ["full"]
     environment:
