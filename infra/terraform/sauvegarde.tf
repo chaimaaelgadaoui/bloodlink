@@ -1,5 +1,5 @@
 # Stockage des sauvegardes chiffrees des bases de donnees [SCRUM-266]
-# - acces prive : aucun acces anonyme, pare-feu du compte limite a l'IP publique de la VM ;
+# - acces prive : aucun acces anonyme, pare-feu du compte limite au sous-reseau de la VM (service endpoint) et a son IP publique ;
 # - suppression automatique des copies de plus de 7 jours (variable retention_sauvegardes_jours) ;
 # - suppression "douce" de 7 jours : un blob efface par erreur ou par un attaquant reste recuperable.
 # Les sauvegardes sont chiffrees AVANT d'arriver ici (age) : Azure ne voit que des fichiers illisibles.
@@ -48,11 +48,13 @@ resource "azurerm_storage_account" "sauvegardes" {
     }
   }
 
-  # Refus par defaut : seule la VM (IP publique de sortie) peut ecrire. Les services Azure de confiance restent admis.
+  # Refus par defaut : seule la VM peut ecrire, reconnue par son sous-reseau (la VM et le stockage sont dans la meme
+  # region, donc l'IP publique seule ne suffit pas). Les services Azure de confiance restent admis.
   network_rules {
-    default_action = "Deny"
-    bypass         = ["AzureServices"]
-    ip_rules       = [azurerm_public_ip.application.ip_address]
+    default_action             = "Deny"
+    bypass                     = ["AzureServices"]
+    ip_rules                   = [azurerm_public_ip.application.ip_address]
+    virtual_network_subnet_ids = [azurerm_subnet.application.id]
   }
 
   tags = local.balises

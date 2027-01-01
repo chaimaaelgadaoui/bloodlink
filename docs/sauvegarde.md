@@ -76,7 +76,7 @@ Avec les NetworkPolicy (SCRUM-261), le pod `sauvegarde` doit pouvoir joindre `po
 (443, vers le stockage Blob), et rien d'autre. Ces deux règles sont **générées par le chart quand
 `sauvegarde.enabled=true`** (`templates/networkpolicies.yaml`) : une entrée sur PostgreSQL pour `sauvegarde`, et une
 sortie vers Internet hors réseaux privés sur le port 443. Sans l'activation du CronJob, les 25 politiques existantes
-ne changent pas. Le pare-feu du compte de stockage n'accepte de toute façon que l'IP publique de la VM.
+ne changent pas. Le pare-feu du compte de stockage ne laisse passer que le sous-réseau de la VM (service endpoint) et son IP publique.
 
 ⚠️ Le **pod de restauration** (section 5) a besoin des mêmes flux ; il porte l'étiquette `app.kubernetes.io/name:
 restauration`, qui n'est pas autorisée : pour une restauration, l'exécuter dans un namespace sans isolation de
