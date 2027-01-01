@@ -40,9 +40,11 @@ N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR 
 | Vérifications obligatoires sur `main` | 8 | 8 (PR #245, 31/12/2026) | *Settings > Rules* (règles de `main`), liste des vérifications requises |
 | Alertes ZAP (DAST) | 0 HIGH sur staging (13/12/2026, ancien staging Docker Compose) | **demo** : **0 HIGH, 0 MEDIUM**, 4 LOW, 4 INFO ; barrière verte ; **2 issues créées automatiquement** : #264 corrigée (PR #265), #263 justifiée (PR #266) ([run du 31/12/2026](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53055909624)) | résumé du job `dast-demo` ; staging non scanné depuis le passage à K3s (écart, [dast-zap.md](dast-zap.md) § 5) |
 | Attaques de test bloquées par le WAF | 2/2 (403) | **2/2 (403)** le 31/12/2026, staging en v1.0.5 (requête normale : 200) | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
-| Flux interdits refusés par les NetworkPolicies | 14/14, et 7/7 entre namespaces | *à relever* | tests de [kubernetes.md](kubernetes.md) § NetworkPolicies (SCRUM-261) |
+| Flux interdits refusés par les NetworkPolicies | 14/14 (intrus dans le namespace) | **14/14** pour l'intrus dans `staging` et **14/14** pour l'intrus dans un autre namespace (`default`), le 31/12/2026 en v1.0.6 : « aucun intrus n'atteint un composant » | `deploy/helm/tester-isolation.sh staging` (SCRUM-261), lancé par Sara |
 
 **La baisse est visible** : 17 à 20 vulnérabilités Dependabot le 30/12 (3 alertes HIGH publiées dans la journée), **0** après N-22 ; 3 vulnérabilités SonarQube Cloud (note D), **0** (note A) le 31/12 après la boucle ci-dessous.
+
+> **NetworkPolicies : « 7/7 entre namespaces ».** Ce chiffre de la description Jira n'a pas pu être retrouvé ni reproduit : le script `tester-isolation.sh` teste toujours **14 cibles** (10 services Java, une route interne, Kafka, PostgreSQL et Redis) pour chacun des deux intrus. On garde donc uniquement les chiffres reproductibles du script (décision du 31/12/2026).
 
 > **Comptage manuel de Jira : 15.** Ce chiffre (2 critiques, 7 élevées, 5 moyennes, 1 faible) vient du message affiché par GitHub lors d'un `git push` le 30/12, sans heure précise. Il n'est pas recalculable ; on garde donc les chiffres du workflow comme référence (décision d'équipe, 31/12/2026).
 
