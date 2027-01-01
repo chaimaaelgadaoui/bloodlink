@@ -1,8 +1,8 @@
 # Sauvegarde chiffrée et restauration des bases de données [SCRUM-266]
 
-> Statut : code écrit et validé (`helm lint`, syntaxe des scripts, `terraform validate` et `plan`).
-> **Rien n'a encore été déployé ni restauré.** Le RPO réel, le RTO mesuré et la preuve de restauration
-> (critères 4 et 5) restent à produire sur staging : voir la section 8.
+> Statut (1er janvier 2027) : déployé sur **staging** en v1.0.6. Essai manuel réussi (6 bases sauvegardées,
+> chiffrées et envoyées), restauration de `auth_db` prouvée dans une base de test (section 6). Le RTO mesuré
+> ne vaut que pour une très petite base ; il reste des points ouverts en section 8.
 
 ## 1. Principe
 
@@ -50,11 +50,11 @@ PostgreSQL ──pg_dump──▶ age (clé PUBLIQUE) ──▶ fichier .age ─
    être ni affiché dans un terminal partagé, ni collé dans un message ou un ticket.
 4. **Créer le Secret sur la VM** (par SSH temporaire, voir `docs/azure.md`) :
    `sudo bash deploy/helm/creer-secret-sauvegarde.sh staging` (la clé publique et l'URL sont saisies au clavier).
-5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release) :
-   ```bash
-   helm upgrade bloodlink deploy/helm/bloodlink -n staging --reuse-values \
-     --set sauvegarde.enabled=true --set sauvegarde.tag=<tag-de-la-release>
-   ```
+5. **Activer le CronJob** (une fois l'image `bloodlink-backup` publiée par une release et le Secret créé à l'étape 4).
+   Sur **staging**, Flux annule les changements manuels (`helm upgrade --set` ne tient pas) : passer par une PR qui met
+   `sauvegarde.enabled: true` dans `deploy/helm/bloodlink/values-staging.yaml`, puis par une release et une promotion.
+   L'image est celle de la release promue (son digest figure dans `digests.txt`). **Créer le Secret avant la promotion** :
+   sans lui, le Job reste en erreur `CreateContainerConfigError`.
 6. **Premier essai à la main**, sans attendre 2 h :
    ```bash
    kubectl create job --from=cronjob/sauvegarde sauvegarde-essai -n staging
@@ -76,11 +76,12 @@ Avec les NetworkPolicy (SCRUM-261), le pod `sauvegarde` doit pouvoir joindre `po
 (443, vers le stockage Blob), et rien d'autre. Ces deux règles sont **générées par le chart quand
 `sauvegarde.enabled=true`** (`templates/networkpolicies.yaml`) : une entrée sur PostgreSQL pour `sauvegarde`, et une
 sortie vers Internet hors réseaux privés sur le port 443. Sans l'activation du CronJob, les 25 politiques existantes
-ne changent pas. Le pare-feu du compte de stockage n'accepte de toute façon que l'IP publique de la VM.
+ne changent pas. Le pare-feu du compte de stockage ne laisse passer que le sous-réseau de la VM (service endpoint) et son IP publique.
 
-⚠️ Le **pod de restauration** (section 5) a besoin des mêmes flux ; il porte l'étiquette `app.kubernetes.io/name:
-restauration`, qui n'est pas autorisée : pour une restauration, l'exécuter dans un namespace sans isolation de
-sortie, ou ajouter temporairement ces deux règles à la main.
+⚠️ Le **pod de restauration** (section 5) a besoin des mêmes flux. Une étiquette `app.kubernetes.io/name:
+restauration` n'est pas autorisée par les NetworkPolicy. Lors de l'essai du 01/01/2027, le pod a donc porté
+l'étiquette **`app.kubernetes.io/name: sauvegarde`** (et `component: backup`), qui hérite des deux règles
+existantes. Cela ne convient que pour un essai : en situation réelle, ajouter une règle dédiée à la restauration.
 
 ## 5. Restaurer pas à pas
 
@@ -143,7 +144,29 @@ de test**, vérifier, puis décider de remplacer la base en service.
 | Mesure | Définition | Valeur |
 | --- | --- | --- |
 | **RPO** (perte de données maximale) | Écart entre deux sauvegardes réussies | **24 h au maximum** (une sauvegarde par jour). Pas de sauvegarde continue : tout ce qui est saisi après 2 h est perdu si la panne a lieu avant la sauvegarde suivante. |
-| **RTO** (temps de remise en service) | Durée de la restauration d'une base, mesurée | **À mesurer** sur staging (section 8) |
+| **RTO** (temps de remise en service) | Durée de la restauration d'une base, mesurée | **1 s** pour `auth_db` sur staging (01/01/2027), **7 s** pour le pod entier (démarrage compris). Mesure sur une très petite base (4 tables, 35 lignes) : elle prouve la chaîne, pas une durée réaliste en production. |
+
+**Sur staging, la sauvegarde est programmée à 19 h** (`values-staging.yaml`) et non à 2 h : la VM s'arrête à 20 h (arrêt automatique, `docs/azure.md`), donc un CronJob à 2 h ne s'exécuterait pas la nuit. Le RPO de 24 h suppose que la VM est allumée à 19 h : un jour où elle reste éteinte, il n'y a pas de sauvegarde (le CronJob manqué est rattrapé une fois au redémarrage). Le défaut du chart (2 h) convient à une VM qui tourne en continu.
+
+### Preuve de restauration (staging, 01/01/2027, v1.0.6)
+
+- **Sauvegarde manuelle** : `kubectl create job --from=cronjob/sauvegarde` → Job *Complete* en 7 s, 6 bases chiffrées
+  envoyées (`2027-01-01/<base>-013751.dump.age`, de 4 à 13 Ko chacune).
+- **Restauration** de `auth_db` (`2027-01-01/auth_db-013751.dump.age`) dans la base de test `restauration_auth`,
+  avec un jeton de lecture d'une heure et la clé privée montée dans un Secret temporaire : 1 s.
+- **Comparaison des lignes** de chaque table entre `auth_db` et `restauration_auth` : identiques
+  (`code_secours` 30, `token_activation` 1, `token_verification` 0, `utilisateur` 4).
+- **Nettoyage** : pod, Secret (clé privée comprise) et base de test supprimés. Les cinq autres bases n'ont pas été
+  restaurées lors de cet essai.
+
+### Trois défauts trouvés par l'essai (corrigés)
+
+1. Le Job lançait `pg_dump` avant que le pare-feu des pods autorise le pod neuf (« Connection refused » sur les 6 bases) :
+   `pg_isready` attend désormais PostgreSQL, 60 s au plus (PR #257).
+2. Le stockage et la VM sont dans la même région : Azure ignore alors la règle « adresse IP » du pare-feu du stockage
+   (403). Un service endpoint `Microsoft.Storage` et une règle de sous-réseau l'ont corrigé (PR #259).
+3. Le jeton SAS du Secret avait été enregistré trois fois de suite (signature invalide) : Secret recréé. Le script
+   `creer-secret-sauvegarde.sh` ne vérifie pas encore qu'il n'y a qu'un seul paramètre `sig`.
 
 ## 7. Limites connues
 
@@ -156,7 +179,10 @@ de test**, vérifier, puis décider de remplacer la base en service.
 
 ## 8. Reste à faire pour fermer SCRUM-266
 
-1. Fusion de la PR, publication d'une release contenant l'image `bloodlink-backup` (tag `vX.Y.Z`).
-2. `terraform apply` du stockage, création des clés et du Secret, activation du CronJob sur staging.
-3. **Restauration complète chronométrée** sur staging (captures avant et après) : renseigner le RTO ci-dessus.
+1. **Fait** : image `bloodlink-backup` publiée dans les releases (v1.0.6 pour la version corrigée).
+2. **Fait** sur staging : stockage créé (`terraform apply`), clés et Secret créés, CronJob activé (PR #247).
+3. **Fait** : restauration de `auth_db` chronométrée sur staging (1 s), tables identiques (section 6). **Reste** :
+   restaurer les cinq autres bases et chronométrer une base plus volumineuse pour un RTO réaliste.
 4. Alerte (section 3) quand le monitoring SCRUM-264 existe. Les règles réseau (section 4) sont faites.
+5. Constater la première exécution **automatique** du CronJob (19 h, VM allumée) : `kubectl -n staging get jobs`.
+6. Faire refuser un jeton SAS répété par `creer-secret-sauvegarde.sh`, et prévoir une règle réseau dédiée à la restauration.

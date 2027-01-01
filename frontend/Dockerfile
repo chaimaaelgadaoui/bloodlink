@@ -9,7 +9,8 @@ WORKDIR /app
 
 # Les dépendances d'abord : cette couche reste en cache tant que package*.json ne change pas.
 COPY package.json package-lock.json ./
-RUN npm ci --legacy-peer-deps --no-audit --no-fund
+# --ignore-scripts : aucun script d'installation d'une dependance ne s'execute (seul fsevents en a un, Mac uniquement)
+RUN npm ci --legacy-peer-deps --no-audit --no-fund --ignore-scripts
 
 COPY . .
 
