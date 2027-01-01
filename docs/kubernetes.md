@@ -14,7 +14,7 @@ Un chart Helm unique, `deploy/helm/bloodlink/`, déploie toute l'application dan
 | PostgreSQL 16 | StatefulSet (volume 2 Gi) | `postgres:16` |
 | Kafka 3.8 (KRaft, 1 nœud) | StatefulSet (volume 2 Gi) + Job de création des topics | `apache/kafka:3.8.0` |
 | Redis 7.4 | Deployment (sans persistance) | `redis:7.4-alpine` |
-| Mailpit (staging seulement) | Deployment | `axllent/mailpit:v1.21` |
+| Mailpit (staging seulement) | Deployment | `axllent/mailpit:v1.35.1` |
 | Entrée HTTP | Ingress Traefik : `/` → frontend, `/api` → gateway | — |
 
 | Fichier de valeurs | Usage |
@@ -102,7 +102,7 @@ kubectl label namespace staging pod-security.kubernetes.io/enforce=restricted po
 # 2. Images : celles de BloodLink se chargent directement ; les images publiques multi-plateformes
 #    passent par un fichier (sinon kind load echoue avec "content digest ... not found")
 foreach ($s in "config-server","eureka-server","api-gateway","auth-service","donor-service","request-service","matching-service","center-service","notification-service","loyalty-service","frontend") { kind load docker-image "bloodlink/${s}:dev" --name bloodlink }
-foreach ($i in "postgres:16","apache/kafka:3.8.0","redis:7.4-alpine","axllent/mailpit:v1.21") { docker save --platform linux/amd64 -o "$env:TEMP\image.tar" $i; kind load image-archive "$env:TEMP\image.tar" --name bloodlink }
+foreach ($i in "postgres:16","apache/kafka:3.8.0","redis:7.4-alpine","axllent/mailpit:v1.35.1") { docker save --platform linux/amd64 -o "$env:TEMP\image.tar" $i; kind load image-archive "$env:TEMP\image.tar" --name bloodlink }
 
 # 3. Secrets locaux (mots de passe aleatoires + secrets de infra/.env ; fichier ignore par Git)
 powershell -ExecutionPolicy Bypass -File deploy\helm\creer-secrets-local.ps1
