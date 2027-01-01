@@ -14,11 +14,11 @@ KUBECONFIG_K3S="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
 mkdir -p "$DOSSIER"
 cd "$DOSSIER"
 
-if [ ! -x "$DOSSIER/trivy" ] || ! "$DOSSIER/trivy" --version | grep -q "Version: $VERSION"; then
+if [[ ! -x "$DOSSIER/trivy" ]] || ! "$DOSSIER/trivy" --version | grep -q "Version: $VERSION"; then
   ARCHIVE="trivy_${VERSION}_Linux-64bit.tar.gz"
   BASE="https://github.com/aquasecurity/trivy/releases/download/v${VERSION}"
-  curl -fsSL -o "$ARCHIVE" "$BASE/$ARCHIVE"
-  curl -fsSL -o "trivy_${VERSION}_checksums.txt" "$BASE/trivy_${VERSION}_checksums.txt"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$ARCHIVE" "$BASE/$ARCHIVE"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "trivy_${VERSION}_checksums.txt" "$BASE/trivy_${VERSION}_checksums.txt"
   # Verification de l'empreinte SHA256 publiee par l'editeur : arret immediat si elle ne correspond pas
   grep " $ARCHIVE\$" "trivy_${VERSION}_checksums.txt" | sha256sum -c -
   tar -xzf "$ARCHIVE" trivy
