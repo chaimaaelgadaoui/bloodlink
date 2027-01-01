@@ -27,6 +27,8 @@ server {
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         add_header X-Content-Type-Options "nosniff" always;
+        # Permissions-Policy aussi sur les fichiers statiques : alerte ZAP 10063 sur /assets/*.js (issue #264) [SCRUM-272]
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
         try_files $uri =404;
     }
 
