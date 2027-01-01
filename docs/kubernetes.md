@@ -417,7 +417,7 @@ Requêtes de sécurité (Grafana → Explore → Loki) :
 | --- | --- |
 | Attaques bloquées par le WAF | `{namespace="staging", app="waf"} \|= "ruleId"` |
 | Connexions refusées | `{namespace="staging", app="auth-service"} \|~ "(?i)echec\|failed\|refus"` |
-| Alertes Falco | `{namespace="falco"} \|= "Priority"` |
+| Alertes Falco | `{namespace="falco"} \|= "BloodLink"` |
 | Accès aux données d'un donneur (audit) | `{namespace="staging", app="donor-service"} \|= "audit"` |
 
 ## Tableau de bord « BloodLink - santé et sécurité » [SCRUM-264, SCRUM-265]

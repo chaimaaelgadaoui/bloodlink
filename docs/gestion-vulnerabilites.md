@@ -55,6 +55,7 @@ Un faux positif est une alerte qui ne correspond à aucune faille réelle. Ce n'
 | **OWASP ZAP** (DAST) | Ajouter une ligne `IGNORE` dans `.zap/rules.tsv`, avec au-dessus un commentaire : justification et date de révision. Voir [dast-zap.md](dast-zap.md). |
 | **Gitleaks** | Ajouter l'empreinte (*fingerprint*) de l'alerte dans un fichier `.gitleaksignore`, avec un commentaire. Uniquement pour une valeur qui n'est **pas** un secret (exemple, donnée de test). |
 | **Dependabot** | Dans GitHub : *Security* → *Dependabot* → l'alerte → **Dismiss** (*Vulnerable code is not actually used* ou *Risk is tolerable*), avec un commentaire qui renvoie au registre. |
+| **Falco** (exécution) | Ajouter une condition à la macro d'exception de la règle (`bl_shell_exceptions`, `bl_sensitive_read_exceptions`, `bl_egress_exceptions`) dans `infra/falco/bloodlink-rules.yaml`, avec au-dessus un commentaire : justification et date de révision. Ne jamais désactiver la règle. Voir [falco.md](falco.md). |
 
 ## 4. Registre unique des exceptions
 
