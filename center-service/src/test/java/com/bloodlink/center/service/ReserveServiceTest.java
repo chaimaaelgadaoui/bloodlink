@@ -52,4 +52,15 @@ class ReserveServiceTest {
                 .isEqualTo(7);
         assertThat(reserves.get(1).stock()).allSatisfy(g -> assertThat(g.quantitePoches()).isZero());
     }
+
+    @Test
+    void centreDesactiveParLAdministrateur_nApparaitPas() {
+        Centre actif = centre(1L, "Centre A");
+        Centre desactive = centre(2L, "Centre B");
+        desactive.setActif(false);
+        when(centreRepository.findAll()).thenReturn(List.of(actif, desactive));
+        when(stockRepository.findAll()).thenReturn(List.of(stock(desactive, GroupeSanguin.O_NEGATIF, 4, 5)));
+
+        assertThat(service.reservesPubliques()).extracting(r -> r.centre().nom()).containsExactly("Centre A");
+    }
 }
