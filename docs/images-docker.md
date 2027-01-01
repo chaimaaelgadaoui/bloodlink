@@ -48,9 +48,9 @@ Résultats du 01/01/2027 sur `staging` (v1.0.6) :
 | Configuration HIGH | Aucune dans `staging` et `demo` ; uniquement dans `kube-system` (composants K3s : svclb-traefik, coredns, local-path-provisioner, metrics-server) |
 | RBAC CRITICAL/HIGH | Uniquement les rôles intégrés et ceux des outils (cluster-admin, flux, cert-manager, traefik, grafana, loki, alloy, kube-state-metrics) |
 | Images BloodLink (10 services Java) | 0 CRITICAL, 5 à 20 HIGH par service |
-| Images tierces | `apache/kafka:3.8.0` : 9 CRITICAL, 68 HIGH ; `postgres:16` : 2 CRITICAL, 115 HIGH ; `mailpit v1.21` : 3 CRITICAL, 87 HIGH ; `redis` : 13 HIGH ; frontend et WAF : aucune |
+| Images tierces | `apache/kafka:3.8.0` : 9 CRITICAL, 68 HIGH ; `postgres:16` : 2 CRITICAL, 115 HIGH ; `mailpit v1.21` (avant la mise à jour) : 3 CRITICAL, 87 HIGH ; `redis` : 13 HIGH ; frontend et WAF : aucune |
 
-Les CRITICAL des images tierces ne sont **pas encore traitées** : pour chacune, soit mise à jour de l'image, soit exception au registre de `docs/gestion-vulnerabilites.md` (justification, date de révision, validation du responsable du service et de Chaimaa). Aucune ligne n'est ajoutée au registre tant que les identifiants CVE ne sont pas relevés.
+Les CRITICAL des images tierces sont **traitées** (01/01/2027) : Kafka 3.8.0 (6 CVE) et PostgreSQL 16.16 (2 CVE : `gosu` et `libxml2`, la dernière image 16.x a les mêmes) sont en **exception** au registre de `docs/gestion-vulnerabilites.md`, révision au 24/01/2027 ; Mailpit est mis à jour en `v1.35.1` (0 CRITICAL). Le tableau ci-dessus décrit l'état avant correction.
 
 ## Exceptions
 
