@@ -38,7 +38,7 @@ N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR 
 | Vulnérabilités SonarQube Cloud (branche `main`) | **3** (note de sécurité **D**), 0 Security Hotspot | **0** (note de sécurité **A**), 0 Security Hotspot : #251 corrigée (PR #246), #249 et #250 justifiées ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)) | workflow « Indicateurs de sécurité », lignes SonarQube Cloud |
 | Issues « securite » ouvertes / fermées | 0 / 0 | **0 / 3** : #249 et #250 (*not planned*, justifiées), #251 (corrigée) ; délai moyen de traitement **0,1 jour** ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)) | workflow « Indicateurs de sécurité » |
 | Vérifications obligatoires sur `main` | 8 | 8 (PR #245, 31/12/2026) | *Settings > Rules* (règles de `main`), liste des vérifications requises |
-| Alertes ZAP sur staging | 0 | *à relever* | résumé du job DAST, tableau de la barrière ([dast-zap.md](dast-zap.md)) |
+| Alertes ZAP (DAST) | 0 HIGH sur staging (13/12/2026, ancien staging Docker Compose) | **demo** : **0 HIGH, 0 MEDIUM**, 4 LOW, 4 INFO ; barrière verte ; **2 issues créées automatiquement** : #264 corrigée (PR #265), #263 justifiée (PR #266) ([run du 31/12/2026](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53055909624)) | résumé du job `dast-demo` ; staging non scanné depuis le passage à K3s (écart, [dast-zap.md](dast-zap.md) § 5) |
 | Attaques de test bloquées par le WAF | 2/2 (403) | **2/2 (403)** le 31/12/2026, staging en v1.0.5 (requête normale : 200) | injection SQL et XSS de test → 403 (registre CE-12), alerte Grafana « CE-12 / B-1 » |
 | Flux interdits refusés par les NetworkPolicies | 14/14 (intrus dans le namespace) | **14/14** pour l'intrus dans `staging` et **14/14** pour l'intrus dans un autre namespace (`default`), le 31/12/2026 en v1.0.6 : « aucun intrus n'atteint un composant » | `deploy/helm/tester-isolation.sh staging` (SCRUM-261), lancé par Sara |
 
@@ -48,7 +48,7 @@ N-22 (SCRUM-283) a corrigé les dépendances vulnérables le **31/12/2026** (PR 
 
 > **Comptage manuel de Jira : 15.** Ce chiffre (2 critiques, 7 élevées, 5 moyennes, 1 faible) vient du message affiché par GitHub lors d'un `git push` le 30/12, sans heure précise. Il n'est pas recalculable ; on garde donc les chiffres du workflow comme référence (décision d'équipe, 31/12/2026).
 
-### La boucle en pratique : les 3 vulnérabilités SonarQube Cloud du 31/12/2026
+### La boucle en pratique : les alertes réelles du 31/12/2026 (SonarQube Cloud et ZAP)
 
 Le premier run du workflow a montré **3 vulnérabilités ouvertes sur `main`** (note D), que la barrière SAST ne voyait pas : elle ne juge que le **nouveau code** de chaque PR. Chaque alerte est devenue une issue « securite », puis a été traitée le jour même (délai moyen 0,1 jour). Résultat : **0 vulnérabilité, note A** ([run du 31/12/2026, 18 h 21 UTC](https://github.com/chaimaaelgadaoui/bloodlink/actions/runs/53016145323)).
 
@@ -57,6 +57,10 @@ Le premier run du workflow a montré **3 vulnérabilités ouvertes sur `main`** 
 | #249 | CSRF désactivé, `auth-service` `SecurityConfig.java` (High) | **justifiée** : API stateless, aucun cookie de session (registre, révision 31/03/2027) | fermée *not planned* le 31/12 ; « False positive » dans SonarQube Cloud (Chaimaa), avec renvoi au registre |
 | #250 | `HmacSHA1`, `auth-service` `TotpService.java` (High) | **justifiée** : TOTP RFC 6238, HMAC non concerné par les collisions (registre, révision 31/03/2027) | fermée *not planned* le 31/12 ; « Accepted » dans SonarQube Cloud (Chaimaa), avec renvoi au registre |
 | #251 | `npm ci` sans `--ignore-scripts`, `frontend/Dockerfile` (Medium) | **corrigée** : PR #246 | fermée automatiquement à la fusion de la #246 (`Closes #251`), le 31/12 |
+| #263 | ZAP 90004 : COEP, COOP et CORP absents (LOW, demo), **issue créée automatiquement** | **justifiée** : COEP casserait les tuiles OpenStreetMap et Google Fonts ; pas d'isolation cross-origin utilisée (registre, révision 31/03/2027) | fermée *not planned* après la PR #266 |
+| #264 | ZAP 10063 : Permissions-Policy absent sur `/assets/*.js` (LOW, demo), **issue créée automatiquement** | **corrigée** : le bloc `/assets/` du Nginx n'héritait pas de l'en-tête | fermée automatiquement à la fusion de la PR #265 (`Closes #264`) |
+
+Les issues #263 et #264 ont été **créées automatiquement** par le scan DAST de la demo (`zap-vers-issues.py`, PR #261), sans intervention humaine : c'est la boucle complète (détecter, créer la tâche, traiter, mesurer).
 
 ## 3. Alertes ZAP → issues « securite »
 
@@ -127,9 +131,9 @@ Le jeton n'est jamais affiché ni écrit dans le dépôt ; à son expiration, le
 
 ## 7. Critères d'acceptation
 
-- [ ] Au moins **1 issue « securite » créée automatiquement** à partir d'une alerte ZAP, puis **traitée** (corrigée ou justifiée).
+- [x] Au moins **1 issue « securite » créée automatiquement** à partir d'une alerte ZAP, puis **traitée** : scan de la demo du 31/12/2026, #264 (Permissions-Policy, LOW) **corrigée** par la PR #265, #263 (COEP, LOW) **justifiée** (PR #266, registre, révision 31/03/2027).
 - [x] Indicateurs mesurés **avant et après N-22** (SCRUM-283) : la baisse des vulnérabilités est visible (§ 2 : Dependabot 17 à 20 → 0).
 - [ ] Le tableau Grafana affiche les **attaques bloquées par le WAF** et les **alertes Falco par jour** (§ 5).
 - [x] Workflow « Indicateurs de sécurité » fusionné (PR #245), premier run vert, résumé publié.
 - [x] Boucle démontrée sur 3 alertes réelles (SonarQube Cloud, issues #249, #250, #251) : 2 justifiées, 1 corrigée, note de sécurité **D → A** le 31/12/2026 (§ 2).
-- [ ] Cases *à relever* du § 2 complétées.
+- [x] Cases *à relever* du § 2 complétées (WAF, NetworkPolicies, ZAP sur la demo).

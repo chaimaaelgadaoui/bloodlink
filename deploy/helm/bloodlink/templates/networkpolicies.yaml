@@ -225,7 +225,7 @@ spec:
     {{- end }}
     {{- if eq $source "sauvegarde" }}
     # Stockage Blob Azure (HTTPS 443) : Internet, hors reseaux privés. Le pare-feu du compte de stockage
-    # n'accepte de toute facon que l'IP publique de la VM.
+    # ne laisse passer que le sous-reseau de la VM (service endpoint) et son IP publique.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

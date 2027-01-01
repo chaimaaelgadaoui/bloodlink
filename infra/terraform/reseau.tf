@@ -19,6 +19,9 @@ resource "azurerm_subnet" "application" {
   resource_group_name  = azurerm_resource_group.principal.name
   virtual_network_name = azurerm_virtual_network.principal.name
   address_prefixes     = ["10.10.1.0/24"]
+  # Le stockage des sauvegardes est dans la meme region : Azure ignore alors la regle "IP publique" et ne reconnait
+  # la VM que par son sous-reseau (service endpoint + regle de reseau virtuel dans sauvegarde.tf) [SCRUM-266].
+  service_endpoints = ["Microsoft.Storage"]
 }
 
 # Les regles sont des ressources separees : la regle SSH temporaire s'ajoute et se retire seule.
