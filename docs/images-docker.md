@@ -36,6 +36,22 @@ Trivy ne lit pas les fichiers Docker Compose : les règles du Compose sont véri
 
 Aucune CVE critique n'est inscrite au registre d'exceptions.
 
+## Analyse du cluster en fonctionnement (`trivy k8s`) [SCRUM-261]
+
+La CI contrôle les 12 images BloodLink avant publication, mais pas les images tierces ni le cluster réel. Le script `deploy/helm/trivy-k8s.sh` (lecture seule, Trivy 0.77.0 comme la CI, empreinte SHA256 vérifiée, collecteur de nœud désactivé pour ne rien créer dans le cluster) analyse un namespace : `sudo bash deploy/helm/trivy-k8s.sh staging`.
+
+Résultats du 01/01/2027 sur `staging` (v1.0.6) :
+
+| Analyse | Résultat |
+|---|---|
+| Secrets en clair dans le cluster | Aucun |
+| Configuration HIGH | Aucune dans `staging` et `demo` ; uniquement dans `kube-system` (composants K3s : svclb-traefik, coredns, local-path-provisioner, metrics-server) |
+| RBAC CRITICAL/HIGH | Uniquement les rôles intégrés et ceux des outils (cluster-admin, flux, cert-manager, traefik, grafana, loki, alloy, kube-state-metrics) |
+| Images BloodLink (10 services Java) | 0 CRITICAL, 5 à 20 HIGH par service |
+| Images tierces | `apache/kafka:3.8.0` : 9 CRITICAL, 68 HIGH ; `postgres:16` : 2 CRITICAL, 115 HIGH ; `mailpit v1.21` : 3 CRITICAL, 87 HIGH ; `redis` : 13 HIGH ; frontend et WAF : aucune |
+
+Les CRITICAL des images tierces ne sont **pas encore traitées** : pour chacune, soit mise à jour de l'image, soit exception au registre de `docs/gestion-vulnerabilites.md` (justification, date de révision, validation du responsable du service et de Chaimaa). Aucune ligne n'est ajoutée au registre tant que les identifiants CVE ne sont pas relevés.
+
 ## Exceptions
 
 Une CVE CRITICAL sans correctif ou non exploitable est ajoutée à `.trivyignore` avec sa justification et sa date de révision, et inscrite au registre de `docs/gestion-vulnerabilites.md`.
