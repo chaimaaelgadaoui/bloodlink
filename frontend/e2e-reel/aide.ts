@@ -45,6 +45,12 @@ export async function dansJournal(service: string, re: RegExp): Promise<string> 
 
 /** Consigne dans un fichier chaque réponse HTTP >= 400 reçue par la page (pour le rapport). */
 export function tracerErreurs(page: Page, etiquette: string) {
+  // Violations de la politique de sécurité de contenu (CSP) vues par le navigateur.
+  page.on("console", (m) => {
+    if (/Content Security Policy|Refused to (load|connect|apply|execute)/i.test(m.text())) {
+      appendFileSync(`${SORTIE}/csp-violations.log`, `${etiquette} ${m.text()}\n`);
+    }
+  });
   page.on("response", (r) => {
     if (r.status() >= 400 && r.url().includes(":8080")) {
       appendFileSync(
