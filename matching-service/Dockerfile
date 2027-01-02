@@ -13,7 +13,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests
 
 # ---- Etape 2 : runtime (JRE 21 seul, utilisateur non-root) ----
-FROM eclipse-temurin:21.0.13_9-jre-noble
+FROM eclipse-temurin:24.0.2_12-jre-noble
 WORKDIR /app
 # Heure du Maroc : evite le decalage d'une heure sur les dates d'expiration
 ENV TZ=Africa/Casablanca
