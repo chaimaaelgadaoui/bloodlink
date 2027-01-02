@@ -1,0 +1,94 @@
+# terraform plan sur les pull requests, par connexion OIDC a Azure [SCRUM-258, critere 7].
+# Lecture seule : le plan ne modifie rien. Jamais d'"apply" ici (critere 8 : apply manuel apres relecture).
+# Aucun secret : la connexion OIDC n'a pas de mot de passe ; les identifiants ci-dessous sont des
+# "variables" du depot (Settings > Secrets and variables > Actions > Variables), pas des secrets.
+# Le depot est public : le journal n'affiche QUE l'action et l'adresse de chaque ressource, jamais le detail du plan.
+# Mise en place Azure (par l'administratrice) : voir docs/azure.md, section "Plan automatique sur les PR (OIDC)".
+name: Terraform plan
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform-plan.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # demande du jeton OIDC (aucun secret stocke)
+
+concurrency:
+  group: terraform-plan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Terraform plan (lecture seule)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Jamais pour une PR venant d'un fork : elle n'aurait pas acces a la connexion OIDC
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD_AUTH: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_INPUT: "false"
+    steps:
+      - name: Variables Azure presentes ?
+        run: |
+          for v in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID; do
+            if [[ -z "${!v}" ]]; then
+              echo "::error::La variable du depot ${v/ARM_/AZURE_} est absente : la connexion OIDC n'est pas encore configuree (docs/azure.md)."
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: "1.14.x"
+          terraform_wrapper: false
+
+      - name: Valeurs des variables Terraform (variable du depot TF_VARS, sans secret)
+        env:
+          TF_VARS: ${{ vars.TF_VARS }}
+        run: printf '%s\n' "$TF_VARS" > "$RUNNER_TEMP/ci.tfvars"
+
+      - name: Init (etat distant, lecture)
+        working-directory: infra/terraform
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=rg-bloodlink-etat" \
+            -backend-config="storage_account_name=stbloodlinketat3273" \
+            -backend-config="container_name=etat" \
+            -backend-config="key=bloodlink.tfstate" \
+            -backend-config="use_oidc=true" \
+            -backend-config="use_azuread_auth=true"
+
+      # -lock=false : le plan ne prend pas de verrou d'ecriture sur l'etat (il ne fait que le lire).
+      # Les valeurs de la VM Wazuh sont celles du depot ; pas de regle SSH (ip_ssh absent) : SSH ferme.
+      - name: Plan
+        working-directory: infra/terraform
+        run: |
+          terraform plan -lock=false -input=false -no-color \
+            -var-file="$RUNNER_TEMP/ci.tfvars" \
+            -var activer_wazuh=true -var taille_vm_wazuh=Standard_D2s_v5 \
+            -out="$RUNNER_TEMP/plan.bin" > "$RUNNER_TEMP/plan.txt" || { echo "::error::terraform plan a echoue (details masques : depot public)"; exit 1; }
+          terraform show -json "$RUNNER_TEMP/plan.bin" > "$RUNNER_TEMP/plan.json"
+
+      - name: Resume (actions et adresses seulement)
+        run: |
+          {
+            echo "### Terraform plan"
+            n=$(jq '[.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"])] | length' "$RUNNER_TEMP/plan.json")
+            if [[ "$n" == "0" ]]; then
+              echo "Aucun changement : l'infrastructure Azure correspond au code."
+            else
+              echo "$n ressource(s) changeraient :"
+              jq -r '.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | "- \(.change.actions | join("+")) : \(.address)"' "$RUNNER_TEMP/plan.json"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
