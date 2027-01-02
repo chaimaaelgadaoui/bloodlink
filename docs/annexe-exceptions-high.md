@@ -2,7 +2,7 @@
 
 Relevé du 02/01/2027 (Trivy 0.77.0, `trivy image --severity HIGH` sur chaque image de `staging` en v1.0.7, et `trivy k8s` sur `kube-system`). Les lignes du registre de [gestion-vulnerabilites.md](gestion-vulnerabilites.md) (section 4) renvoient à cette annexe : **une exception par image ou composant**, jamais globale.
 
-**Pourquoi des exceptions :** la politique demande de corriger une HIGH sous 7 jours. La mise à jour des images est reportée après le rendu (trop risquée avant la démo) ; les services sont isolés par les NetworkPolicy (14/14 connexions refusées depuis `staging` et depuis `default`) et ne sont pas joignables depuis Internet, sauf via le WAF et le frontend (0 HIGH) : la passerelle `api-gateway` ne reçoit que le trafic filtré par le WAF. Révision le **24/01/2027**, acceptée par Chaimaa et Sara.
+**Pourquoi des exceptions :** la politique demande de corriger une HIGH sous 7 jours. La mise à jour des images est reportée après le rendu (trop risquée avant la démo) ; les services sont isolés par les NetworkPolicy (14/14 connexions refusées depuis `staging` et depuis `default`) et ne sont pas joignables depuis Internet, sauf via le WAF et le frontend (0 HIGH) : la passerelle `api-gateway` ne reçoit que le trafic filtré par le WAF. Révision le **24/01/2027**, acceptée par la responsable du service (voir la colonne « Acceptée par » du registre) et par Chaimaa.
 
 | Image ou composant | CVE HIGH distinctes |
 | --- | --- |
@@ -21,6 +21,8 @@ Relevé du 02/01/2027 (Trivy 0.77.0, `trivy image --severity HIGH` sur chaque im
 | `axllent/mailpit:v1.35.1` | 1 |
 | `redis:7.4-alpine` | 5 |
 | `kube-system` (K3s, configuration) | 6 règles |
+
+**Sans exception (0 HIGH, 0 CRITICAL au 02/01/2027) :** `bloodlink-frontend`, le WAF et `bloodlink-backup` (image de la sauvegarde).
 
 ## bloodlink-api-gateway
 
