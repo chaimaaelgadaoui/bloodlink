@@ -229,13 +229,15 @@ az ad app federated-credential create --id "$APP_ID" --parameters '{
   "subject": "repo:chaimaaelgadaoui/bloodlink:pull_request",
   "audiences": ["api://AzureADTokenExchange"] }'
 
-# 2. Droits en LECTURE seulement : ressources (Reader) et état Terraform (Storage Blob Data Reader)
+# 2. Droits en LECTURE seulement : le groupe de ressources (Reader, PAS l'abonnement) et l'état Terraform (Storage Blob Data Reader)
 SUB=$(az account show --query id -o tsv)
-az role assignment create --assignee "$APP_ID" --role Reader --scope "/subscriptions/$SUB"
+az role assignment create --assignee "$APP_ID" --role Reader --scope "/subscriptions/$SUB/resourceGroups/rg-bloodlink-staging"
 az role assignment create --assignee "$APP_ID" --role "Storage Blob Data Reader" \
   --scope "$(az storage account show -n stbloodlinketat3273 -g rg-bloodlink-etat --query id -o tsv)"
 ```
 
 Puis, dans GitHub (Settings, Secrets and variables, Actions, onglet **Variables**, pas Secrets) : `AZURE_CLIENT_ID` (= `$APP_ID`), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, et `TF_VARS` (le contenu de `terraform.tfvars` : région, taille, étiquette DNS, balises, clé SSH **publique** ; rien de secret).
+
+Limites connues : le rôle Reader ne permet ni d'enregistrer des fournisseurs ni de lister les clés de stockage ; le workflow lit donc le stockage avec l'identité OIDC (`ARM_STORAGE_USE_AZUREAD`). Si le premier plan échoue sur un droit manquant, le message le dit ; ajouter alors le droit minimal, jamais un rôle d'écriture.
 
 Un plan sans changement affiche « Aucun changement » : le code correspond à l'infrastructure. La règle SSH temporaire n'est pas dans le plan (`ip_ssh` absent), donc elle doit être fermée pour que le plan soit vide.
