@@ -240,4 +240,8 @@ Puis, dans GitHub (Settings, Secrets and variables, Actions, onglet **Variables*
 
 Limites connues : le rôle Reader ne permet ni d'enregistrer des fournisseurs ni de lister les clés de stockage ; le workflow lit donc le stockage avec l'identité OIDC (`ARM_STORAGE_USE_AZUREAD`). Si le premier plan échoue sur un droit manquant, le message le dit ; ajouter alors le droit minimal, jamais un rôle d'écriture.
 
+Risque connu (faible) : l'état Terraform peut contenir des valeurs sensibles, et le dépôt est public. Une PR qui modifierait le workflow pourrait les afficher dans un journal public. Aujourd'hui seules les 4 personnes de l'équipe créent des branches dans ce dépôt (les forks n'ont pas accès à l'identité OIDC) ; relire tout changement de `terraform-plan.yml` avec soin, et ne jamais ajouter d'étape qui affiche le plan ou l'état.
+
+Le workflow ne se lance que sur les pull requests : l'identité fédérée n'accepte que `repo:chaimaaelgadaoui/bloodlink:pull_request`. Un lancement manuel ou sur `main` demanderait une seconde identité (`ref:refs/heads/main`), qui n'est pas créée.
+
 Un plan sans changement affiche « Aucun changement » : le code correspond à l'infrastructure. La règle SSH temporaire n'est pas dans le plan (`ip_ssh` absent), donc elle doit être fermée pour que le plan soit vide.
