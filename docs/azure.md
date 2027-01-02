@@ -212,3 +212,36 @@ Aucune réponse active (blocage automatique d'IP) : elle pourrait couper l'accè
 - **VM Wazuh désallouée en dehors des séances** : `az vm deallocate -g rg-bloodlink-<env> -n vm-wazuh-<env>`.
   Redémarrage : `az vm start …`. Les alertes sont conservées sur son disque.
 - Quand la VM Wazuh est arrêtée, l'agent garde les événements en file d'attente puis se reconnecte seul.
+
+## Plan automatique sur les PR (OIDC) [SCRUM-258, critère 7]
+
+Le workflow `.github/workflows/terraform-plan.yml` lance `terraform plan` sur chaque PR qui modifie `infra/`. Il se connecte à Azure par **OIDC** : aucun mot de passe ni secret n'est stocké dans GitHub. Le plan est en **lecture seule** (`-lock=false`, jamais d'`apply`), et le journal, public, n'affiche que l'action et l'adresse de chaque ressource.
+
+**Mise en place (une fois, par l'administratrice, avec `az` connecté) :**
+
+```bash
+# 1. Application Entra ID et identité fédérée limitée aux pull requests de CE dépôt
+APP_ID=$(az ad app create --display-name bloodlink-github-plan --query appId -o tsv)
+az ad sp create --id "$APP_ID"
+az ad app federated-credential create --id "$APP_ID" --parameters '{
+  "name": "pull-request",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:chaimaaelgadaoui/bloodlink:pull_request",
+  "audiences": ["api://AzureADTokenExchange"] }'
+
+# 2. Droits en LECTURE seulement : le groupe de ressources (Reader, PAS l'abonnement) et l'état Terraform (Storage Blob Data Reader)
+SUB=$(az account show --query id -o tsv)
+az role assignment create --assignee "$APP_ID" --role Reader --scope "/subscriptions/$SUB/resourceGroups/rg-bloodlink-staging"
+az role assignment create --assignee "$APP_ID" --role "Storage Blob Data Reader" \
+  --scope "$(az storage account show -n stbloodlinketat3273 -g rg-bloodlink-etat --query id -o tsv)"
+```
+
+Puis, dans GitHub (Settings, Secrets and variables, Actions, onglet **Variables**, pas Secrets) : `AZURE_CLIENT_ID` (= `$APP_ID`), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, et `TF_VARS` (le contenu de `terraform.tfvars` : région, taille, étiquette DNS, balises, clé SSH **publique** ; rien de secret).
+
+Limites connues : le rôle Reader ne permet ni d'enregistrer des fournisseurs ni de lister les clés de stockage ; le workflow lit donc le stockage avec l'identité OIDC (`ARM_STORAGE_USE_AZUREAD`). Si le premier plan échoue sur un droit manquant, le message le dit ; ajouter alors le droit minimal, jamais un rôle d'écriture.
+
+Risque connu (faible) : l'état Terraform peut contenir des valeurs sensibles, et le dépôt est public. Une PR qui modifierait le workflow pourrait les afficher dans un journal public. Aujourd'hui seules les 4 personnes de l'équipe créent des branches dans ce dépôt (les forks n'ont pas accès à l'identité OIDC) ; relire tout changement de `terraform-plan.yml` avec soin, et ne jamais ajouter d'étape qui affiche le plan ou l'état.
+
+Le workflow ne se lance que sur les pull requests : l'identité fédérée n'accepte que `repo:chaimaaelgadaoui/bloodlink:pull_request`. Un lancement manuel ou sur `main` demanderait une seconde identité (`ref:refs/heads/main`), qui n'est pas créée.
+
+Un plan sans changement affiche « Aucun changement » : le code correspond à l'infrastructure. La règle SSH temporaire n'est pas dans le plan (`ip_ssh` absent), donc elle doit être fermée pour que le plan soit vide.
